@@ -12,7 +12,7 @@ C PIPE-C1n-claim-mark-no-owner-mb
  * gives up, and the owner doesn't see the mark (1:r1=0), so nobody tells
  * the reader that the claim is gone.
  *
- * Code (work.pipe.mutex.legible at 0d5958ff9f4f, fs/pipe.c):
+ * Code (work.pipe.mutex.legible at a5847e22f0ed, fs/pipe.c):
  *    443   if (likely(!READ_ONCE(pipe->claimed)))
  *    446   WRITE_ONCE(pipe->claim_waiters, true);
  *    448   smp_mb();

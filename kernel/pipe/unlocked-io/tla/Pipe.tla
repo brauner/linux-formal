@@ -1,6 +1,6 @@
 -------------------------------- MODULE Pipe --------------------------------
 (***************************************************************************)
-(* A pipe as work.pipe.mutex.legible leaves it at 0d5958ff9f4f: nobody     *)
+(* A pipe as work.pipe.mutex.legible leaves it at a5847e22f0ed: nobody     *)
 (* holds the pipe lock across a page fault, a splice source or a splice    *)
 (* sink.                                                                   *)
 (*                                                                         *)
@@ -22,8 +22,9 @@
 (* - pipe_release() doesn't take the pipe lock.                            *)
 (* - Who is told about room: a slot per task that waits for room, the      *)
 (*   SOCK_NOSPACE-like mark and its SIGIO twin for those who don't sleep,  *)
-(*   the race breaker in poll().  Who is told about data: the mark a claim *)
-(*   leaves for those it turns away.                                       *)
+(*   the race breaker in poll(), and the lockless room checks loading     *)
+(*   ->max_usage before ->head_tail.  Who is told about data: the mark a   *)
+(*   claim leaves for those it turns away.                                 *)
 (*                                                                         *)
 (* Every locked section is one step: nothing in the modelled paths sleeps  *)
 (* with the pipe locked anymore, so the mutex is the atomicity of those    *)
@@ -43,7 +44,7 @@ CONSTANTS
     Torn,           \* pipe_writable()'s loads of ->head_tail and
                     \* ->max_usage are steps of their own, in either order
     Parity,         \* keep tog, which the fairness of LiveSpec needs
-    \* The switches.  TRUE is the code at 0d5958ff9f4f, see README.md.
+    \* The switches.  TRUE is the code at a5847e22f0ed, see README.md.
     FIX_RESERVE,        \* splice() and vmsplice() reserve room before they
                         \* fill without the lock
     FIX_WRITE_RESERVE,  \* a write that faults reserves the room of what it
@@ -67,9 +68,9 @@ CONSTANTS
                         \* room, not if slots were left over
     FIX_UNRESERVE_WAKE, \* giving back a reservation wakes a waiting resize
     FIX_SNAPSHOT,       \* opipe_prep() reads head and tail in one go
-    \* A proposal, FALSE is the code at 0d5958ff9f4f: pipe_writable() loads
-    \* ->max_usage first and ->head_tail after it (smp_rmb() between).
-    WRITABLE_MAX_FIRST
+    FIX_MAX_FIRST       \* pipe_writable() and poll()'s second look load
+                        \* ->max_usage, then ->head_tail, smp_rmb() between
+                        \* (pipe_is_full_lockless())
 
 VARIABLES
     pc,     \* pc[t]: where task t is
@@ -800,13 +801,15 @@ Wait(t, qn, ex, ok, pp, okpc, intrpc) ==
 
 \* wait_event*(pipe->wr_wait, pipe_writable(pipe)), whose return value
 \* everybody ignores.  With Torn the two loads of pipe_writable() are two
-\* steps in either order: the task is on the queue after the first one.
-\* With WRITABLE_MAX_FIRST ->max_usage is always the first.
+\* steps: ->max_usage first with FIX_MAX_FIRST, as the smp_rmb() of
+\* pipe_is_full_lockless() orders them, in either order without it.  The
+\* task is on the queue before the first one.
+LoadOrder == IF FIX_MAX_FIRST THEN {"m"} ELSE {"u", "m"}
 RoomWait(t, ex, okpc) ==
     IF ~Torn THEN Wait(t, "wr", ex, Writable(p), p, okpc, okpc)
     ELSE /\ ~Asleep(t)
          /\ q' = Enq(q, "wr", t, ex)
-         /\ \E which \in (IF WRITABLE_MAX_FIRST THEN {"m"} ELSE {"u", "m"}) :
+         /\ \E which \in LoadOrder :
                L' = [L EXCEPT ![t].tu = IF which = "u" THEN Len(p.ring) ELSE -1,
                               ![t].tm = IF which = "m" THEN p.maxu ELSE -1]
          /\ Go(t, pc[t] \o "2")
@@ -852,7 +855,8 @@ Kill(t) ==
 
 \* A killed task that is between calls or waits in userspace exits.
 DiePcs == {"w_begin", "r_begin", "d_begin", "f_begin", "v_begin", "t_begin", "z_begin",
-           "e_wait", "e_mark", "e_poll", "e_pmark", "e_psleep", "e_pdone", "e_sig"}
+           "e_wait", "e_mark", "e_mark2", "e_poll", "e_pmark", "e_pmark2", "e_psleep",
+           "e_pdone", "e_sig"}
 Die(t) ==
     /\ pc[t] \in DiePcs /\ L[t].kill
     /\ q' = [n \in {"rd", "wr"} |-> [q[n] EXCEPT !.pl = @ \ {t}]]
@@ -1281,11 +1285,34 @@ E_Wait(t) ==
     /\ UNCHANGED <<L, q, sg, h>>
 
 \* pipe_poll_room(): leave the marks, then the race breaker's second look.
+\* With Torn the second look is the two loads of pipe_is_full_lockless(),
+\* in the order of RoomWait(): the first one here, the second one in
+\* PollLook2().  The first look stays one step: whatever it gets wrong ends
+\* in the second look or in a retry.
+PollLook1(t, pp, okpc, nopc, tornpc) ==
+    IF ~FIX_POLL_RECHECK THEN Go(t, nopc) /\ UNCHANGED L
+    ELSE IF ~Torn THEN Go(t, IF PollOK(t, pp) THEN okpc ELSE nopc) /\ UNCHANGED L
+    ELSE /\ \E which \in LoadOrder :
+               L' = [L EXCEPT ![t].tu = IF which = "u" THEN Len(pp.ring) ELSE -1,
+                              ![t].tm = IF which = "m" THEN pp.maxu ELSE -1]
+         /\ Go(t, tornpc)
+
+PollLook2(t, okpc, nopc) ==
+    LET u == IF L[t].tu >= 0 THEN L[t].tu ELSE Len(p.ring)
+        m == IF L[t].tm >= 0 THEN L[t].tm ELSE p.maxu
+    IN /\ Go(t, IF u < m \/ p.readers = 0 THEN okpc ELSE nopc)
+       /\ L' = [L EXCEPT ![t].tu = -1, ![t].tm = -1]
+
 E_Mark(t) ==
     /\ At(t, "e_mark")
     /\ p' = SetNospace(p)
-    /\ Go(t, IF FIX_POLL_RECHECK /\ PollOK(t, SetNospace(p)) THEN L[t].retry ELSE "e_wait")
-    /\ UNCHANGED <<L, q, ev, sg, h>>
+    /\ PollLook1(t, SetNospace(p), L[t].retry, "e_wait", "e_mark2")
+    /\ UNCHANGED <<q, ev, sg, h>>
+
+E_Mark2(t) ==
+    /\ At(t, "e_mark2")
+    /\ PollLook2(t, L[t].retry, "e_wait")
+    /\ UNCHANGED <<p, q, ev, sg, h>>
 
 \* poll(): poll_wait() puts the entry on the queue, then pipe_poll().
 E_Poll(t) ==
@@ -1299,8 +1326,13 @@ E_Poll(t) ==
 E_PMark(t) ==
     /\ At(t, "e_pmark")
     /\ p' = SetNospace(p)
-    /\ Go(t, IF FIX_POLL_RECHECK /\ PollOK(t, SetNospace(p)) THEN "e_pdone" ELSE "e_psleep")
-    /\ UNCHANGED <<L, q, ev, sg, h>>
+    /\ PollLook1(t, SetNospace(p), "e_pdone", "e_psleep", "e_pmark2")
+    /\ UNCHANGED <<q, ev, sg, h>>
+
+E_PMark2(t) ==
+    /\ At(t, "e_pmark2")
+    /\ PollLook2(t, "e_pdone", "e_psleep")
+    /\ UNCHANGED <<p, q, ev, sg, h>>
 
 \* Asleep in poll() until a wakeup hits the entry, then pipe_poll() again.
 E_PSleep(t) ==
@@ -1338,7 +1370,8 @@ TaskStep(t) ==
     \/ T_Prep(t) \/ T_PLock(t) \/ T_Wait(t) \/ T_Wait2(t) \/ T_WRelock(t) \/ T_Lock(t)
     \/ T_Ret(t)
     \/ Z_Lock(t) \/ Z_WCl(t) \/ Z_WRs(t) \/ Z_Ret(t)
-    \/ E_Wait(t) \/ E_Mark(t) \/ E_Poll(t) \/ E_PMark(t) \/ E_PSleep(t)
+    \/ E_Wait(t) \/ E_Mark(t) \/ E_Mark2(t) \/ E_Poll(t) \/ E_PMark(t) \/ E_PMark2(t)
+    \/ E_PSleep(t)
     \/ E_PDone(t) \/ E_Sig(t)
 
 \* Steps decided by the environment, by kind.
@@ -1384,7 +1417,8 @@ AlwaysPcs == {"post", "w_lock", "w_wait2", "w_relock", "w_flock", "w_ret",
               "f_lock", "f_wait2", "f_wrelock", "f_link", "f_ret",
               "v_lock", "v_wait2", "v_wrelock", "v_link", "v_ret",
               "t_prep", "t_plock", "t_wait2", "t_wrelock", "t_lock", "t_ret",
-              "z_lock", "z_ret", "e_mark", "e_poll", "e_pmark", "e_pdone"}
+              "z_lock", "z_ret", "e_mark", "e_mark2", "e_poll", "e_pmark", "e_pmark2",
+              "e_pdone"}
 WaitPcs == {"w_wait", "f_wait", "v_wait", "t_wait", "r_wait", "d_wait", "z_wcl", "z_wrs"}
 BeginPcs == {"w_begin", "r_begin", "d_begin", "f_begin", "v_begin", "t_begin", "z_begin"}
 
@@ -1521,6 +1555,7 @@ NeverSlotLeft == \A t \in Tasks : ~(pc[t] = "f_read" /\ p.rw > 0 /\ Room(p) > 0)
 NeverSleepsForRoom == \A t \in Tasks : ~(Asleep(t) /\ pc[t] = "w_wait")
 NeverSleepsForData == \A t \in Tasks : ~(Asleep(t) /\ pc[t] = "r_wait")
 NeverEdgeWait == \A t \in Tasks : pc[t] \notin {"e_wait", "e_psleep", "e_sig"}
+NeverPollTorn == \A t \in Tasks : pc[t] \notin {"e_mark2", "e_pmark2"}
 NeverShrinkWaits == \A t \in Tasks : pc[t] \notin {"z_wcl", "z_wrs"}
 NeverMergedIntoClaim == ~(p.clm > 0 /\ p.clm = Len(p.ring) /\ Track
                           /\ Len(p.ring[p.clm].d) > Len(L[p.cown].snap[p.clm]))

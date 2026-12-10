@@ -1,0 +1,56 @@
+C PIPE-R1-room-check-max-first
+
+(*
+ * Expected: Never
+ *
+ * The lockless room check of pipe_writable() and of poll()'s second
+ * look, pipe_is_full_lockless(), against F8: a read takes a buffer out
+ * of a pipe that isn't full under the pipe lock (P0), then a reservation
+ * lowers ->max_usage under the pipe lock (P1, after P0: it sees P0's
+ * tail).  The check (P2) loads ->max_usage, has smp_rmb() and loads
+ * ->head_tail.  tail and maxu stand for the two words: maxu 2 -> 1,
+ * tail 0 -> 1, the head stays at 1.
+ *
+ * Bad outcome: the check sees the lowered ->max_usage (2:r1=1) with the
+ * old tail (2:r2=0), a full pipe that never was, after the reservation
+ * saw the read (1:r0=1).
+ *
+ * Code (work.pipe.mutex.legible at a5847e22f0ed): pipe_is_full_lockless()
+ * in include/linux/pipe_fs_i.h 254-263; fs/pipe.c 943-946
+ * pipe_writable(), 1429 pipe_poll_room(), 653-673 anon_pipe_consume(),
+ * 321-326 __pipe_reserve().
+ *)
+
+{
+	tail=0;
+	maxu=2;
+}
+
+P0(int *tail, spinlock_t *lck)
+{
+	spin_lock(lck);
+	WRITE_ONCE(*tail, 1);
+	spin_unlock(lck);
+}
+
+P1(int *tail, int *maxu, spinlock_t *lck)
+{
+	int r0;
+
+	spin_lock(lck);
+	r0 = READ_ONCE(*tail);
+	WRITE_ONCE(*maxu, 1);
+	spin_unlock(lck);
+}
+
+P2(int *tail, int *maxu)
+{
+	int r1;
+	int r2;
+
+	r1 = READ_ONCE(*maxu);
+	smp_rmb();
+	r2 = READ_ONCE(*tail);
+}
+
+exists (1:r0=1 /\ 2:r1=1 /\ 2:r2=0)

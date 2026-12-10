@@ -10,9 +10,9 @@ expected: violation: Integrity or NoBad (claim-mismatch), as two_no_claim for th
   4 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
     w1 post->w_fcopy
   5 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
-    d1 d_begin->d_lock
-  6 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
     w1 w_fcopy->w_flock
+  6 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
+    d1 d_begin->d_lock
   7 Next        [w1.1 w1.2 | w1.3+] max=2 r/w=2/1 rd:- wr:-
     w1 w_flock->post; w1 owes rd1,sigr
   8 Next        [w1.1 w1.2 | w1.3+] max=2 r/w=2/1 rd:- wr:-
@@ -25,11 +25,11 @@ expected: violation: Integrity or NoBad (claim-mismatch), as two_no_claim for th
     r1 r_begin->r_lock
  12 Next        [w1.1 w1.2 | w1.3+] max=2 r/w=2/1 rd:- wr:-
     r1 r_lock->post
- 13 Next        [w1.2 | w1.3+] max=2 r/w=2/1 rd:- wr:-
+ 13 Next        [w1.3+] max=2 r/w=2/1 rd:- wr:-
     d1 d_relock->post
- 14 Next        [w1.2 | w1.3+] max=2 r/w=2/1 rd:- wr:-
+ 14 Next        [w1.3+] max=2 r/w=2/1 rd:- wr:-
     r1 post->r_copy
- 15 Next        [w1.2 | w1.3+] max=2 r/w=2/1 rd:- wr:-
+ 15 Next        [w1.3+] max=2 r/w=2/1 rd:- wr:-
     r1 r_copy->r_frelock
- 16 Next        [w1.3+] max=2 r/w=2/1 rd:- wr:-
-    r1 r_frelock->post; r1 owes sigw,wr1; BAD claim-mismatch
+ 16 Next        [] max=2 r/w=2/1 rd:- wr:-
+    r1 r_frelock->post; r1 owes sigw; BAD claim-mismatch

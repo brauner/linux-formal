@@ -4,17 +4,17 @@ expected: deadlock: vmsplice() returns a short count because a reservation has t
   1 Initial     [] max=3 r/w=1/2 rd:- wr:-
     f1:f_begin r1:r_begin v1:v_begin
   2 Next        [] max=3 r/w=1/2 rd:- wr:-
-    r1 r_begin->r_lock
-  3 Next        [] max=3 r/w=1/2 rd:- wr:-
     f1 f_begin->f_lock
-  4 Next        [] max=1 rsv=2 r/w=1/2 rd:- wr:-
+  3 Next        [] max=1 rsv=2 r/w=1/2 rd:- wr:-
     f1 f_lock->post
+  4 Next        [] max=1 rsv=2 r/w=1/2 rd:- wr:-
+    r1 r_begin->r_lock
   5 Next        [] max=1 rsv=2 r/w=1/2 rd:- wr:-
     f1 post->f_read
   6 Next        [] max=1 rsv=2 r/w=1/2 rd:- wr:-
-    f1 f_read->f_link
-  7 Next        [] max=1 rsv=2 r/w=1/2 rd:- wr:-
     v1 v_begin->v_lock
+  7 Next        [] max=1 rsv=2 r/w=1/2 rd:- wr:-
+    f1 f_read->f_link
   8 Next        [] max=0 rsv=3 r/w=1/2 rd:- wr:-
     v1 v_lock->post
   9 Next        [] max=2 rsv=1 r/w=1/2 rd:- wr:-
@@ -38,23 +38,23 @@ expected: deadlock: vmsplice() returns a short count because a reservation has t
  18 Next        [v1.2] max=3 r/w=1/1 rd:- wr:-
     r1 post->r_ret
  19 Next        [v1.2] max=3 r/w=1/1 rd:- wr:-
-    v1 post->v_ret
+    r1 r_ret->r_begin
  20 Next        [v1.2] max=3 r/w=1/1 rd:- wr:-
-    r1 r_ret->r_begin
- 21 Next        [v1.2] max=3 r/w=1/1 rd:- wr:-
     r1 r_begin->r_lock
- 22 Next        [] max=3 r/w=1/1 rd:- wr:-
+ 21 Next        [] max=3 r/w=1/1 rd:- wr:-
     r1 r_lock->post; r1 owes sigw
- 23 Next        [] max=3 r/w=1/1 rd:- wr:-
+ 22 Next        [] max=3 r/w=1/1 rd:- wr:-
     r1 post->r_ret
- 24 Next        [] max=3 r/w=1/1 rd:- wr:-
+ 23 Next        [] max=3 r/w=1/1 rd:- wr:-
     r1 r_ret->r_begin
- 25 Next        [] max=3 r/w=1/1 rd:- wr:-
-    v1 v_ret->e_wait
- 26 Next        [] max=3 r/w=1/1 rd:- wr:-
+ 24 Next        [] max=3 r/w=1/1 rd:- wr:-
     r1 r_begin->r_lock
- 27 Next        [] max=3 r/w=1/1 rd:- wr:-
+ 25 Next        [] max=3 r/w=1/1 rd:- wr:-
     r1 r_lock->post
- 28 Next        [] max=3 r/w=1/1 rd:- wr:-
+ 26 Next        [] max=3 r/w=1/1 rd:- wr:-
     r1 post->r_wait
+ 27 Next        [] max=3 r/w=1/1 rd:- wr:-
+    v1 post->v_ret
+ 28 Next        [] max=3 r/w=1/1 rd:<r1> wr:-
  29 Next        [] max=3 r/w=1/1 rd:<r1> wr:-
+    v1 v_ret->e_wait

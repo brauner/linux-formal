@@ -20,7 +20,7 @@ C PIPE-C3-claim-mark-cleared-next-claim
  * (0:r0=2), A didn't wake W (1:r1=0 or 1:r2=0) and B's end doesn't see
  * the mark (2:r3=0).  m is the pipe lock.
  *
- * Code (work.pipe.mutex.legible at 0d5958ff9f4f, fs/pipe.c): 423-438
+ * Code (work.pipe.mutex.legible at a5847e22f0ed, fs/pipe.c): 423-438
  * (the comment "Claims"), 441-450 pipe_claimed(), 466-480 pipe_unclaim().
  *)
 

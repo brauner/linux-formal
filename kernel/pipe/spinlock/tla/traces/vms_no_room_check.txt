@@ -4,25 +4,25 @@ expected: deadlock: a reader makes room while vmsplice() gets its pages, the cal
   1 Initial     [] max=2 r/w=1/2 rd:- wr:-
     r1:r_begin v1:v_begin w1:w_begin
   2 Next        [] max=2 r/w=1/2 rd:- wr:-
-    v1 v_begin->v_lock
-  3 Next        [] max=2 r/w=1/2 rd:- wr:-
-    r1 r_begin->r_lock
-  4 Next        [] max=2 r/w=1/2 rd:- wr:-
     w1 w_begin->w_lock
-  5 Next        [] max=1 rsv=1 r/w=1/2 rd:- wr:-
+  3 Next        [] max=2 r/w=1/2 rd:- wr:-
+    v1 v_begin->v_lock
+  4 Next        [] max=1 rsv=1 r/w=1/2 rd:- wr:-
     w1 w_lock->post
-  6 Next        [] max=1 rsv=1 r/w=1/2 rd:- wr:-
-    w1 post->w_fcopy
-  7 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+  5 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
     v1 v_lock->post
-  8 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+  6 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
     v1 post->v_get
+  7 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    v1 v_get->v_link
+  8 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    w1 post->w_fcopy
   9 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
     w1 w_fcopy->w_flock
- 10 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
-    v1 v_get->v_link
- 11 Next        [w1.1+] max=1 rsv=1 r/w=1/2 rd:- wr:-
+ 10 Next        [w1.1+] max=1 rsv=1 r/w=1/2 rd:- wr:-
     w1 w_flock->post; w1 owes rd1,sigr
+ 11 Next        [w1.1+] max=1 rsv=1 r/w=1/2 rd:- wr:-
+    r1 r_begin->r_lock
  12 Next        [w1.1+] max=1 rsv=1 r/w=1/2 rd:- wr:-
     w1 post->w_ret
  13 Next        [w1.1+] max=1 rsv=1 r/w=1/2 rd:- wr:-
@@ -42,43 +42,43 @@ expected: deadlock: a reader makes room while vmsplice() gets its pages, the cal
  20 Next        [v1.1 v1.2] max=2 nsp r/w=1/1 rd:- wr:-
     v1 v_link->post; v1 owes rd1,sigr
  21 Next        [v1.1 v1.2] max=2 nsp r/w=1/1 rd:- wr:-
-    v1 post->v_ret
+    r1 post->r_ret
  22 Next        [v1.1 v1.2] max=2 nsp r/w=1/1 rd:- wr:-
-    v1 v_ret->e_wait
+    r1 r_ret->r_begin
  23 Next        [v1.1 v1.2] max=2 nsp r/w=1/1 rd:- wr:-
-    r1 post->r_ret
- 24 Next        [v1.1 v1.2] max=2 nsp r/w=1/1 rd:- wr:-
-    r1 r_ret->r_begin
- 25 Next        [v1.1 v1.2] max=2 nsp r/w=1/1 rd:- wr:-
     r1 r_begin->r_lock
+ 24 Next        [v1.1 v1.2] max=2 clm=1:r1 nsp r/w=1/1 rd:- wr:-
+    r1 r_lock->post
+ 25 Next        [v1.1 v1.2] max=2 clm=1:r1 nsp r/w=1/1 rd:- wr:-
+    r1 post->r_copy
  26 Next        [v1.1 v1.2] max=2 clm=1:r1 nsp r/w=1/1 rd:- wr:-
-    r1 r_lock->post
- 27 Next        [v1.1 v1.2] max=2 clm=1:r1 nsp r/w=1/1 rd:- wr:-
-    r1 post->r_copy
- 28 Next        [v1.1 v1.2] max=2 clm=1:r1 nsp r/w=1/1 rd:- wr:-
     r1 r_copy->r_frelock
+ 27 Next        [v1.2] max=2 nsp r/w=1/1 rd:- wr:-
+    r1 r_frelock->post; r1 owes sigw
+ 28 Next        [v1.2] max=2 nsp r/w=1/1 rd:- wr:-
+    r1 post->r_ret
  29 Next        [v1.2] max=2 nsp r/w=1/1 rd:- wr:-
-    r1 r_frelock->post; r1 owes sigw
+    r1 r_ret->r_begin
  30 Next        [v1.2] max=2 nsp r/w=1/1 rd:- wr:-
-    r1 post->r_ret
- 31 Next        [v1.2] max=2 nsp r/w=1/1 rd:- wr:-
-    r1 r_ret->r_begin
- 32 Next        [v1.2] max=2 nsp r/w=1/1 rd:- wr:-
     r1 r_begin->r_lock
- 33 Next        [v1.2] max=2 clm=1:r1 nsp r/w=1/1 rd:- wr:-
+ 31 Next        [v1.2] max=2 clm=1:r1 nsp r/w=1/1 rd:- wr:-
     r1 r_lock->post
- 34 Next        [v1.2] max=2 clm=1:r1 nsp r/w=1/1 rd:- wr:-
+ 32 Next        [v1.2] max=2 clm=1:r1 nsp r/w=1/1 rd:- wr:-
     r1 post->r_copy
- 35 Next        [v1.2] max=2 clm=1:r1 nsp r/w=1/1 rd:- wr:-
+ 33 Next        [v1.2] max=2 clm=1:r1 nsp r/w=1/1 rd:- wr:-
     r1 r_copy->r_frelock
- 36 Next        [] max=2 nsp r/w=1/1 rd:- wr:-
+ 34 Next        [] max=2 nsp r/w=1/1 rd:- wr:-
     r1 r_frelock->post; r1 owes sigw
- 37 Next        [] max=2 nsp r/w=1/1 rd:- wr:-
+ 35 Next        [] max=2 nsp r/w=1/1 rd:- wr:-
     r1 post->r_ret
- 38 Next        [] max=2 nsp r/w=1/1 rd:- wr:-
+ 36 Next        [] max=2 nsp r/w=1/1 rd:- wr:-
     r1 r_ret->r_begin
- 39 Next        [] max=2 nsp r/w=1/1 rd:- wr:-
+ 37 Next        [] max=2 nsp r/w=1/1 rd:- wr:-
+    v1 post->v_ret
+ 38 Next        [] max=2 nsp r/w=1/1 rd:- wr:-
     r1 r_begin->r_lock
+ 39 Next        [] max=2 nsp r/w=1/1 rd:- wr:-
+    v1 v_ret->e_wait
  40 Next        [] max=2 nsp r/w=1/1 rd:- wr:-
     r1 r_lock->post
  41 Next        [] max=2 nsp r/w=1/1 rd:- wr:-

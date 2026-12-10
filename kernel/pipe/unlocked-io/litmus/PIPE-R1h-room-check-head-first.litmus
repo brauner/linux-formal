@@ -1,0 +1,47 @@
+C PIPE-R1h-room-check-head-first
+
+(*
+ * Expected: Sometimes
+ *
+ * PIPE-R1 with the loads of the check as they were before the fix
+ * (work.pipe.mutex.legible at 0d5958ff9f4f, pipe_writable() fs/pipe.c
+ * 943-950, pipe_poll_room() 1433-1434): ->head_tail, then ->max_usage,
+ * nothing between them.  This is F8 of the TLA+ model.
+ *
+ * Bad outcome: as in PIPE-R1.
+ *
+ * Code: as PIPE-R1, the loads as they were at 0d5958ff9f4f.
+ *)
+
+{
+	tail=0;
+	maxu=2;
+}
+
+P0(int *tail, spinlock_t *lck)
+{
+	spin_lock(lck);
+	WRITE_ONCE(*tail, 1);
+	spin_unlock(lck);
+}
+
+P1(int *tail, int *maxu, spinlock_t *lck)
+{
+	int r0;
+
+	spin_lock(lck);
+	r0 = READ_ONCE(*tail);
+	WRITE_ONCE(*maxu, 1);
+	spin_unlock(lck);
+}
+
+P2(int *tail, int *maxu)
+{
+	int r1;
+	int r2;
+
+	r2 = READ_ONCE(*tail);
+	r1 = READ_ONCE(*maxu);
+}
+
+exists (1:r0=1 /\ 2:r1=1 /\ 2:r2=0)

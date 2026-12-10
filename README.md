@@ -200,23 +200,23 @@ finding. In short:
   protection of the series on nothing is lost, duplicated or reordered,
   write() and vmsplice() return what they added, and nobody sleeps on
   room or data that is there, also while someone else's page fault or
-  splice I/O never ends, with one exception. Every rule of who is told
-  is load-bearing. On weakly ordered CPUs the end of a reservation has
-  to tell whenever the pipe has room and not only when slots were left
-  over, which it does. The exception: pipe_writable() loads the head
-  before max_usage, and a writer whose two loads straddle a read from a
-  pipe that isn't full and the start of a reservation sleeps on room
-  that is there until the reservation ends, which it may never do.
-  Loading max_usage first closes it. A task that sleeps for room next
-  to a splice loop has no progress guarantee: a single free slot goes
-  to whoever is first, and that can be the splice for ever. Mainline
-  has the same exposure, and a pipe lock taken in order doesn't help
-  either of them.
+  splice I/O never ends. Every rule of who is told is load-bearing.
+  The end of a reservation has to tell whenever the pipe has room and
+  not only when slots were left over, which it does. The model found
+  that pipe_writable() and poll()'s second look loaded the head before
+  max_usage, so that a writer whose two loads straddled a read from a
+  pipe that isn't full and the start of a reservation slept on room
+  that is there until the reservation ended, which it may never do.
+  The series loads max_usage first now. A task that sleeps for room
+  next to a splice loop has no progress guarantee: a single free slot
+  goes to whoever is first, and that can be the splice for ever.
+  Mainline has the same exposure, and a pipe lock taken in order
+  doesn't help either of them.
   [`kernel/pipe/unlocked-io/`](kernel/pipe/unlocked-io/),
   [`kernel/pipe/mainline/`](kernel/pipe/mainline/)
 - **The pipe with a spinlock as the pipe lock**: the design keeps every
-  property of the series, including that exception, and with it no
-  locked step sleeps or copies from or to user memory. A read whose copy
+  property of the series, and with it no locked step sleeps or copies
+  from or to user memory. A read whose copy
   needs a page fault has to take out what it copied and tell the writers
   before it takes the fault, which the pipe being full hides from the
   lost-wakeup property. An O_NONBLOCK read that finds the tail claimed

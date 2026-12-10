@@ -1,0 +1,69 @@
+expected: violation: NoLostWakeup, with ->head_tail and ->max_usage loaded in either order a writer queues, loads the head of a pipe with one buffer, a reader takes it out of a pipe that isn't full and wakes nobody, a write that faults lowers max_usage, the writer loads that and sleeps on room that is there until the reservation ends, which it never does
+
+** Temporal properties were violated
+  1 Initial     [] max=2 r/w=1/3 rd:- wr:-
+    r1:r_begin w0:w_begin w1:w_begin w2:w_begin
+  2 Next        [] max=2 r/w=1/3 rd:- wr:-
+    w2 w_begin->w_lock
+  3 Next        [] max=2 r/w=1/3 rd:- wr:-
+    r1 r_begin->r_lock
+  4 Next        [] max=2 r/w=1/3 rd:- wr:-
+    w0 w_begin->w_lock
+  5 Next        [] max=2 r/w=1/3 rd:- wr:-
+    w1 w_begin->w_lock
+  6 Next        [] max=1 rsv=1 r/w=1/3 rd:- wr:-
+    w1 w_lock->post
+  7 Next        [] max=1 rsv=1 r/w=1/3 rd:- wr:-
+    w1 post->w_fcopy
+  8 Next        [] max=0 rsv=2 r/w=1/3 rd:- wr:-
+    w0 w_lock->post
+  9 Next        [] max=0 rsv=2 r/w=1/3 rd:- wr:-
+    w0 post->w_fcopy
+ 10 Next        [] max=0 rsv=2 r/w=1/3 rd:- wr:-
+    w0 w_fcopy->w_flock
+ 11 Next        [] max=0 rsv=2 r/w=1/3 rd:- wr:-
+    w1 w_fcopy->w_flock
+ 12 Next        [x x] max=1 rsv=1 r/w=1/3 rd:- wr:-
+    w1 w_flock->post; w1 owes rd1,sigr
+ 13 Next        [x x] max=1 rsv=1 r/w=1/3 rd:- wr:-
+    w1 post->w_ret
+ 14 Next        [x x] max=1 rsv=1 clm=1:r1 r/w=1/3 rd:- wr:-
+    r1 r_lock->post
+ 15 Next        [x x] max=1 rsv=1 clm=1:r1 r/w=1/3 rd:- wr:-
+    w1 w_ret->w_begin
+ 16 Next        [x x] max=1 rsv=1 clm=1:r1 r/w=1/3 rd:- wr:-
+    r1 post->r_copy
+ 17 Next        [x x | x x] max=2 clm=1:r1 rw=1 r/w=1/3 rd:- wr:-
+    w0 w_flock->post; w0 owes sigr
+ 18 Next        [x x | x x] max=2 clm=1:r1 rw=1 r/w=1/3 rd:- wr:-
+    w0 post->w_wait
+ 19 Next        [x x | x x] max=2 clm=1:r1 rw=1 r/w=1/3 rd:- wr:-
+    r1 r_copy->r_frelock
+ 20 Next        [x x] max=2 rw=1 r/w=1/3 rd:- wr:-
+    r1 r_frelock->post; r1 owes sigw,wr1
+ 21 Next        [x x] max=2 rw=1 r/w=1/3 rd:- wr:-
+    r1 post->r_ret
+ 22 Next        [x x] max=2 rw=1 r/w=1/3 rd:- wr:-
+    r1 r_ret->r_begin
+ 23 Next        [x x] max=2 rw=1 r/w=1/3 rd:- wr:-
+    r1 r_begin->r_lock
+ 24 Next        [x x] max=2 clm=1:r1 rw=1 r/w=1/3 rd:- wr:-
+    r1 r_lock->post
+ 25 Next        [x x] max=2 clm=1:r1 rw=1 r/w=1/3 rd:- wr:-
+    r1 post->r_copy
+ 26 Next        [x x] max=2 clm=1:r1 rw=1 r/w=1/3 rd:- wr:-
+    r1 r_copy->r_frelock
+ 27 Next        [x x] max=2 clm=1:r1 rw=1 r/w=1/3 rd:- wr:<w0>
+    w0 w_wait->w_wait2
+ 28 Next        [] max=2 rw=1 r/w=1/3 rd:- wr:<w0>
+    r1 r_frelock->post; r1 owes sigw
+ 29 Next        [] max=2 rw=1 r/w=1/3 rd:- wr:<w0>
+    r1 post->r_ret
+ 30 Next        [] max=2 rw=1 r/w=1/3 rd:- wr:<w0>
+    r1 r_ret->r_begin
+ 31 Next        [] max=1 rsv=1 rw=1 r/w=1/3 rd:- wr:<w0>
+    w2 w_lock->post
+ 32 Next        [] max=1 rsv=1 rw=1 r/w=1/3 rd:- wr:<w0>
+    w0 w_wait2->w_wait
+ 33 Next        [] max=1 rsv=1 rw=1 r/w=1/3 rd:- wr:<w0>
+    w2 post->w_fcopy

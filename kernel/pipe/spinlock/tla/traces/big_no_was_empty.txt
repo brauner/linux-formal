@@ -10,23 +10,23 @@ expected: deadlock: as rw_no_was_empty
   4 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
     w1 post->w_fcopy
   5 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
-    w2 w_begin->w_lock
-  6 Next        [] max=0 rsv=2 rw=1 r/w=1/2 rd:- wr:-
-    w2 w_lock->post; w2 owes rd1,sigr
-  7 Next        [] max=0 rsv=2 rw=1 r/w=1/2 rd:- wr:-
     w1 w_fcopy->w_flock
+  6 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    w2 w_begin->w_lock
+  7 Next        [] max=0 rsv=2 rw=1 r/w=1/2 rd:- wr:-
+    w2 w_lock->post; w2 owes rd1,sigr
   8 Next        [] max=0 rsv=2 rw=1 r/w=1/2 rd:- wr:-
     w2 post->w_wait
   9 Next        [] max=0 rsv=2 rw=1 r/w=1/2 rd:- wr:<w2>
     w2 w_wait->w_wait2
  10 Next        [] max=0 rsv=2 rw=1 r/w=1/2 rd:- wr:<w2>
-    r1 r_begin->r_lock
- 11 Next        [] max=0 rsv=2 rw=1 r/w=1/2 rd:- wr:<w2>
-    r1 r_lock->post
- 12 Next        [] max=0 rsv=2 rw=1 r/w=1/2 rd:- wr:<w2>
-    r1 post->r_wait
- 13 Next        [] max=0 rsv=2 rw=1 r/w=1/2 rd:- wr:<w2>
     w2 w_wait2->w_wait
+ 11 Next        [] max=0 rsv=2 rw=1 r/w=1/2 rd:- wr:<w2>
+    r1 r_begin->r_lock
+ 12 Next        [] max=0 rsv=2 rw=1 r/w=1/2 rd:- wr:<w2>
+    r1 r_lock->post
+ 13 Next        [] max=0 rsv=2 rw=1 r/w=1/2 rd:- wr:<w2>
+    r1 post->r_wait
  14 Next        [] max=0 rsv=2 rw=1 r/w=1/2 rd:<r1> wr:<w2>
  15 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 rw=1 r/w=1/2 rd:<r1> wr:<w2>
     w1 w_flock->post; w1 owes sigr

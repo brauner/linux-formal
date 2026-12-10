@@ -13,10 +13,10 @@ expected: deadlock: F_SETPIPE_SZ waits for a claim to go and isn't woken up when
     w1 post->w_fcopy
   6 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
     w1 w_fcopy->w_flock
-  7 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
-    d1 d_begin->d_lock
-  8 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 r/w=1/2 rd:- wr:-
+  7 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 r/w=1/2 rd:- wr:-
     w1 w_flock->post; w1 owes rd1,sigr
+  8 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 r/w=1/2 rd:- wr:-
+    d1 d_begin->d_lock
   9 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 r/w=1/2 rd:- wr:-
     w1 post->w_ret
  10 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 r/w=1/2 rd:- wr:-

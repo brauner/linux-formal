@@ -6,54 +6,53 @@ expected: violation: NoLostWakeup, the reader a claim turned away isn't woken up
   2 Next        [] max=2 r/w=2/1 rd:- wr:-
     d1 d_begin->d_lock
   3 Next        [] max=2 r/w=2/1 rd:- wr:-
-    d1 d_lock->post
+    r1 r_begin->r_lock
   4 Next        [] max=2 r/w=2/1 rd:- wr:-
-    d1 post->d_wait
-  5 Next        [] max=2 r/w=2/1 rd:- wr:-
-    r1 r_begin->r_lock
-  6 Next        [] max=2 r/w=2/1 rd:- wr:-
     w1 w_begin->w_lock
-  7 Next        [] max=2 r/w=2/1 rd:d1 wr:-
-  8 Next        [] max=1 rsv=1 r/w=2/1 rd:d1 wr:-
+  5 Next        [] max=2 r/w=2/1 rd:- wr:-
+    d1 d_lock->post
+  6 Next        [] max=1 rsv=1 r/w=2/1 rd:- wr:-
     w1 w_lock->post
-  9 Next        [] max=1 rsv=1 r/w=2/1 rd:d1 wr:-
+  7 Next        [] max=1 rsv=1 r/w=2/1 rd:- wr:-
     w1 post->w_fcopy
- 10 Next        [] max=1 rsv=1 r/w=2/1 rd:d1 wr:-
+  8 Next        [] max=1 rsv=1 r/w=2/1 rd:- wr:-
+    d1 post->d_wait
+  9 Next        [] max=1 rsv=1 r/w=2/1 rd:- wr:-
     w1 w_fcopy->w_flock
- 11 Next        [x x] max=2 r/w=2/1 rd:d1 wr:-
+ 10 Next        [x x] max=2 r/w=2/1 rd:- wr:-
     w1 w_flock->post; w1 owes rd1,sigr
- 12 Next        [x x] max=2 clm=1:r1 r/w=2/1 rd:d1 wr:-
-    r1 r_lock->post
- 13 Next        [x x] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
+ 11 Next        [x x] max=2 r/w=2/1 rd:- wr:-
     w1 post->w_ret
- 14 Next        [x x] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
-    r1 post->r_copy
- 15 Next        [x x] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
+ 12 Next        [x x] max=2 r/w=2/1 rd:- wr:-
     w1 w_ret->w_begin
- 16 Next        [x x] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
+ 13 Next        [x x] max=2 r/w=2/1 rd:- wr:-
     w1 w_begin->fin
- 17 Next        [x x] max=2 clm=1:r1 r/w=2/0 rd:- wr:-
-    w1 fin->done
- 18 Next        [x x] max=2 clm=1:r1 r/w=2/0 rd:d1 wr:-
- 19 Next        [x x] max=2 clm=1:r1 r/w=2/0 rd:d1 wr:-
-    r1 r_copy->r_frelock
- 20 Next        [x] max=2 r/w=2/0 rd:d1 wr:-
-    r1 r_frelock->post; r1 owes sigw
- 21 Next        [x] max=2 r/w=2/0 rd:d1 wr:-
-    r1 post->r_ret
- 22 Next        [x] max=2 r/w=2/0 rd:d1 wr:-
-    r1 r_ret->r_begin
- 23 Next        [x] max=2 r/w=2/0 rd:d1 wr:-
-    r1 r_begin->r_lock
- 24 Next        [x] max=2 clm=1:r1 r/w=2/0 rd:d1 wr:-
+ 14 Next        [x x] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
     r1 r_lock->post
- 25 Next        [x] max=2 clm=1:r1 r/w=2/0 rd:d1 wr:-
+ 15 Next        [x x] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
     r1 post->r_copy
- 26 Next        [x] max=2 clm=1:r1 r/w=2/0 rd:d1 wr:-
+ 16 Next        [x x] max=2 clm=1:r1 r/w=2/0 rd:- wr:-
+    w1 fin->done
+ 17 Next        [x x] max=2 clm=1:r1 r/w=2/0 rd:- wr:-
     r1 r_copy->r_frelock
- 27 Next        [] max=2 r/w=2/0 rd:d1 wr:-
+ 18 Next        [x x] max=2 clm=1:r1 r/w=2/0 rd:d1 wr:-
+ 19 Next        [x] max=2 r/w=2/0 rd:d1 wr:-
     r1 r_frelock->post; r1 owes sigw
- 28 Next        [] max=2 r/w=2/0 rd:d1 wr:-
+ 20 Next        [x] max=2 r/w=2/0 rd:d1 wr:-
     r1 post->r_ret
- 29 Next        [] max=2 r/w=2/0 rd:d1 wr:-
+ 21 Next        [x] max=2 r/w=2/0 rd:d1 wr:-
+    r1 r_ret->r_begin
+ 22 Next        [x] max=2 r/w=2/0 rd:d1 wr:-
+    r1 r_begin->r_lock
+ 23 Next        [x] max=2 clm=1:r1 r/w=2/0 rd:d1 wr:-
+    r1 r_lock->post
+ 24 Next        [x] max=2 clm=1:r1 r/w=2/0 rd:d1 wr:-
+    r1 post->r_copy
+ 25 Next        [x] max=2 clm=1:r1 r/w=2/0 rd:d1 wr:-
+    r1 r_copy->r_frelock
+ 26 Next        [] max=2 r/w=2/0 rd:d1 wr:-
+    r1 r_frelock->post; r1 owes sigw
+ 27 Next        [] max=2 r/w=2/0 rd:d1 wr:-
+    r1 post->r_ret
+ 28 Next        [] max=2 r/w=2/0 rd:d1 wr:-
     r1 r_ret->r_begin

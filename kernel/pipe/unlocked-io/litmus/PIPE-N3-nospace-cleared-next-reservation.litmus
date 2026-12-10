@@ -21,9 +21,9 @@ C PIPE-N3-nospace-cleared-next-reservation
  * didn't wake W (1:r1=0 or 1:r2=0) and B's end doesn't see a mark
  * (2:r3=0).  m is the pipe lock.
  *
- * Code (work.pipe.mutex.legible at 0d5958ff9f4f, fs/pipe.c): 350-364
+ * Code (work.pipe.mutex.legible at a5847e22f0ed, fs/pipe.c): 350-364
  * (the comment "Who is told about room"), 367-372 pipe_set_nospace(),
- * 379-408 pipe_check_space() and pipe_end_reserve(), 1422-1435
+ * 379-408 pipe_check_space() and pipe_end_reserve(), 1418-1430
  * pipe_poll_room(), 329-348 pipe_reserve() and pipe_unreserve().
  *)
 

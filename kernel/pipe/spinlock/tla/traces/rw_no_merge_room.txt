@@ -18,17 +18,17 @@ expected: violation: Accounting, the merge units of a write that faulted take th
   8 Next        [w2.1+] max=1 rsv=1 r/w=1/2 rd:- wr:-
     w1 w_lock->post
   9 Next        [w2.1+] max=1 rsv=1 r/w=1/2 rd:- wr:-
-    w1 post->w_fcopy
- 10 Next        [w2.1+] max=1 rsv=1 r/w=1/2 rd:- wr:-
-    w1 w_fcopy->w_flock
- 11 Next        [w2.1+] max=1 rsv=1 r/w=1/2 rd:- wr:-
     w2 post->w_ret
- 12 Next        [w2.1+] max=1 rsv=1 r/w=1/2 rd:- wr:-
+ 10 Next        [w2.1+] max=1 rsv=1 r/w=1/2 rd:- wr:-
     w2 w_ret->w_begin
- 13 Next        [w2.1+] max=1 rsv=1 r/w=1/2 rd:- wr:-
+ 11 Next        [w2.1+] max=1 rsv=1 r/w=1/2 rd:- wr:-
     w2 w_begin->w_lock
- 14 Next        [w2.1+] max=1 rsv=1 r/w=1/2 rd:- wr:-
+ 12 Next        [w2.1+] max=1 rsv=1 r/w=1/2 rd:- wr:-
     w2 w_lock->post
+ 13 Next        [w2.1+] max=1 rsv=1 r/w=1/2 rd:- wr:-
+    w1 post->w_fcopy
+ 14 Next        [w2.1+] max=1 rsv=1 r/w=1/2 rd:- wr:-
+    w1 w_fcopy->w_flock
  15 Next        [w2.1+] max=1 rsv=1 r/w=1/2 rd:- wr:-
     w2 post->w_fcopy
  16 Next        [w2.1+] max=1 rsv=1 r/w=1/2 rd:- wr:-

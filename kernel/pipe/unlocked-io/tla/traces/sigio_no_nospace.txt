@@ -20,13 +20,13 @@ expected: deadlock: as edge_no_nospace for SIGIO
   9 Next        [] max=2 r/w=1/2 rd:- wr:-
     r1 post->r_ret; SIGIO:w1
  10 Next        [] max=2 r/w=1/2 rd:- wr:-
-    r1 r_ret->r_begin
- 11 Next        [] max=2 r/w=1/2 rd:- wr:-
-    r1 r_begin->r_lock
- 12 Next        [] max=2 r/w=1/2 rd:- wr:-
-    r1 r_lock->post
- 13 Next        [] max=2 r/w=1/2 rd:- wr:-
     f1 post->f_ret
+ 11 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 r_ret->r_begin
+ 12 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 r_begin->r_lock
+ 13 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 r_lock->post
  14 Next        [] max=2 r/w=1/2 rd:- wr:-
     r1 post->r_wait
  15 Next        [] max=2 r/w=1/2 rd:- wr:-
@@ -40,24 +40,24 @@ expected: deadlock: as edge_no_nospace for SIGIO
  19 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
     f1 post->f_read
  20 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
-    f1 f_read->f_link
- 21 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
     w1 w_lock->post; w1 err=EAGAIN; w1 owes rd1,sigr
- 22 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+ 21 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
     w1 post->w_ret
+ 22 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    f1 f_read->f_link
  23 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
     w1 w_ret->e_sig
  24 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
     w1 e_sig->w_lock
  25 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
     w1 w_lock->post; w1 err=EAGAIN; w1 owes rd1,sigr
- 26 Next        [] max=2 r/w=1/2 rd:- wr:-
-    f1 f_link->post
- 27 Next        [] max=2 r/w=1/2 rd:- wr:-
-    f1 post->f_ret
- 28 Next        [] max=2 r/w=1/2 rd:- wr:-
+ 26 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
     w1 post->w_ret
+ 27 Next        [] max=0 rsv=2 r/w=1/2 rd:<r1> wr:-
+ 28 Next        [] max=2 r/w=1/2 rd:<r1> wr:-
+    f1 f_link->post
  29 Next        [] max=2 r/w=1/2 rd:<r1> wr:-
+    f1 post->f_ret
  30 Next        [] max=2 r/w=1/2 rd:<r1> wr:-
     f1 f_ret->f_begin
  31 Next        [] max=2 r/w=1/2 rd:<r1> wr:-

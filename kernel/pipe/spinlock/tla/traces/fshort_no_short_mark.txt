@@ -22,37 +22,37 @@ expected: deadlock: as short_no_short_mark for a splice() whose reservation anot
  10 Next        [f1.1] max=1 rsv=2 r/w=1/2 rd:- wr:-
     f1 f_ret->e_wait
  11 Next        [f1.1] max=1 rsv=2 r/w=1/2 rd:- wr:-
-    f2 post->f_read
+    r1 r_begin->r_lock
  12 Next        [f1.1] max=1 rsv=2 r/w=1/2 rd:- wr:-
+    f2 post->f_read
+ 13 Next        [f1.1] max=1 rsv=2 r/w=1/2 rd:- wr:-
     f2 f_read->f_link
- 13 Next        [f1.1] max=3 r/w=1/2 rd:- wr:-
-    f2 f_link->post
  14 Next        [f1.1] max=3 r/w=1/2 rd:- wr:-
-    f2 post->f_ret
- 15 Next        [f1.1] max=3 r/w=1/2 rd:- wr:-
-    f2 f_ret->f_begin
- 16 Next        [f1.1] max=3 r/w=1/2 rd:- wr:-
-    f2 f_begin->fin
- 17 Next        [f1.1] max=3 r/w=1/1 rd:- wr:-
-    f2 fin->done
- 18 Next        [f1.1] max=3 r/w=1/1 rd:- wr:-
-    r1 r_begin->r_lock
- 19 Next        [f1.1] max=3 clm=1:r1 r/w=1/1 rd:- wr:-
+    f2 f_link->post
+ 15 Next        [f1.1] max=3 clm=1:r1 r/w=1/2 rd:- wr:-
     r1 r_lock->post
- 20 Next        [f1.1] max=3 clm=1:r1 r/w=1/1 rd:- wr:-
+ 16 Next        [f1.1] max=3 clm=1:r1 r/w=1/2 rd:- wr:-
     r1 post->r_copy
- 21 Next        [f1.1] max=3 clm=1:r1 r/w=1/1 rd:- wr:-
+ 17 Next        [f1.1] max=3 clm=1:r1 r/w=1/2 rd:- wr:-
     r1 r_copy->r_frelock
- 22 Next        [] max=3 r/w=1/1 rd:- wr:-
+ 18 Next        [] max=3 r/w=1/2 rd:- wr:-
     r1 r_frelock->post; r1 owes sigw
- 23 Next        [] max=3 r/w=1/1 rd:- wr:-
+ 19 Next        [] max=3 r/w=1/2 rd:- wr:-
+    f2 post->f_ret
+ 20 Next        [] max=3 r/w=1/2 rd:- wr:-
+    f2 f_ret->f_begin
+ 21 Next        [] max=3 r/w=1/2 rd:- wr:-
     r1 post->r_ret
- 24 Next        [] max=3 r/w=1/1 rd:- wr:-
+ 22 Next        [] max=3 r/w=1/2 rd:- wr:-
     r1 r_ret->r_begin
- 25 Next        [] max=3 r/w=1/1 rd:- wr:-
+ 23 Next        [] max=3 r/w=1/2 rd:- wr:-
     r1 r_begin->r_lock
- 26 Next        [] max=3 r/w=1/1 rd:- wr:-
+ 24 Next        [] max=3 r/w=1/2 rd:- wr:-
+    f2 f_begin->fin
+ 25 Next        [] max=3 r/w=1/2 rd:- wr:-
     r1 r_lock->post
- 27 Next        [] max=3 r/w=1/1 rd:- wr:-
+ 26 Next        [] max=3 r/w=1/2 rd:- wr:-
     r1 post->r_wait
+ 27 Next        [] max=3 r/w=1/2 rd:<r1> wr:-
  28 Next        [] max=3 r/w=1/1 rd:<r1> wr:-
+    f2 fin->done

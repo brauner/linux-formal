@@ -1,4 +1,4 @@
-expected: deadlock: a reservation that left a slot for the writer is used up and the pipe has room, but the writer put the head after the link together with the max_usage before the unreserve, went to sleep, and the end of the reservation only tells when slots were left over
+expected: deadlock: a reservation that left a slot for the writer is used up and the pipe has room, but the writer loaded max_usage before the unreserve and the head after the link, which loading max_usage first allows on every CPU, went to sleep, and the end of the reservation only tells when slots were left over
 
 ** Deadlock reached
   1 Initial     [] max=2 r/w=1/2 rd:- wr:-
@@ -36,21 +36,21 @@ expected: deadlock: a reservation that left a slot for the writer is used up and
  17 Next        [] max=2 rw=1 r/w=1/2 rd:- wr:<w1>
     r1 r_lock->post; r1 owes sigw
  18 Next        [] max=2 rw=1 r/w=1/2 rd:- wr:<w1>
-    r1 post->r_ret
- 19 Next        [] max=2 rw=1 r/w=1/2 rd:- wr:<w1>
-    r1 r_ret->r_begin
- 20 Next        [] max=2 rw=1 r/w=1/2 rd:- wr:<w1>
     f1 post->f_ret
+ 19 Next        [] max=2 rw=1 r/w=1/2 rd:- wr:<w1>
+    r1 post->r_ret
+ 20 Next        [] max=2 rw=1 r/w=1/2 rd:- wr:<w1>
+    r1 r_ret->r_begin
  21 Next        [] max=2 rw=1 r/w=1/2 rd:- wr:<w1>
-    f1 f_ret->f_begin
- 22 Next        [] max=2 rw=1 r/w=1/2 rd:- wr:<w1>
     r1 r_begin->r_lock
+ 22 Next        [] max=2 rw=1 r/w=1/2 rd:- wr:<w1>
+    f1 f_ret->f_begin
  23 Next        [] max=2 rw=1 r/w=1/2 rd:- wr:<w1>
-    r1 r_lock->post
- 24 Next        [] max=2 rw=1 r/w=1/2 rd:- wr:<w1>
-    r1 post->r_wait
- 25 Next        [] max=2 rw=1 r/w=1/2 rd:- wr:<w1>
     f1 f_begin->fin
- 26 Next        [] max=2 rw=1 r/w=1/2 rd:<r1> wr:<w1>
- 27 Next        [] max=2 rw=1 r/w=1/1 rd:<r1> wr:<w1>
+ 24 Next        [] max=2 rw=1 r/w=1/2 rd:- wr:<w1>
+    r1 r_lock->post
+ 25 Next        [] max=2 rw=1 r/w=1/1 rd:- wr:<w1>
     f1 fin->done
+ 26 Next        [] max=2 rw=1 r/w=1/1 rd:- wr:<w1>
+    r1 post->r_wait
+ 27 Next        [] max=2 rw=1 r/w=1/1 rd:<r1> wr:<w1>

@@ -9,11 +9,11 @@ expected: violation: NoEagainWithData, with NB_CLAIMED = eagain an O_NONBLOCK re
   4 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
     w1 post->w_fcopy
   5 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
-    w1 w_fcopy->w_flock
-  6 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 r/w=2/1 rd:- wr:-
-    w1 w_flock->post; w1 owes rd1,sigr
-  7 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 r/w=2/1 rd:- wr:-
     r1 r_begin->r_lock
+  6 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
+    w1 w_fcopy->w_flock
+  7 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 r/w=2/1 rd:- wr:-
+    w1 w_flock->post; w1 owes rd1,sigr
   8 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
     r1 r_lock->post
   9 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 clm=1:r1 r/w=2/1 rd:- wr:-

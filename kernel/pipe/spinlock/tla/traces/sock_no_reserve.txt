@@ -10,9 +10,9 @@ expected: violation: NoBad (staged-lost), as fill_no_reserve for a socket
   4 Next        [] max=2 r/w=1/2 rd:- wr:-
     f1 post->f_read
   5 Next        [] max=2 r/w=1/2 rd:- wr:-
-    w1 w_begin->w_lock
-  6 Next        [] max=2 r/w=1/2 rd:- wr:-
     f1 f_read->f_link
+  6 Next        [] max=2 r/w=1/2 rd:- wr:-
+    w1 w_begin->w_lock
   7 Next        [] max=1 rsv=1 r/w=1/2 rd:- wr:-
     w1 w_lock->post
   8 Next        [f1.1] max=1 rsv=1 r/w=1/2 rd:- wr:-

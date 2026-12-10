@@ -15,7 +15,7 @@ C PIPE-C2-claim-mark-queue
  * the owner either doesn't find the mark (1:r1=0) or doesn't find the
  * reader on the queue (1:r2=0).
  *
- * Code (work.pipe.mutex.legible at 0d5958ff9f4f, fs/pipe.c):
+ * Code (work.pipe.mutex.legible at a5847e22f0ed, fs/pipe.c):
  *    906   wait_event_interruptible_exclusive(pipe->rd_wait, pipe_readable(pipe))
  *    292   return !pipe_claimed(pipe);
  *    441-450 pipe_claimed()

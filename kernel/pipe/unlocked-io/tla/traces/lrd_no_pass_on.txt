@@ -17,19 +17,19 @@ expected: violation: NoLostWakeup, as lpass_no_pass_on for readers
     r2 r_lock->post
   8 Next        [] max=2 r/w=2/1 rd:- wr:-
     r2 post->r_wait
-  9 Next        [] max=2 r/w=2/1 rd:<r1> wr:-
- 10 Next        [] max=2 r/w=2/1 rd:<r1> <r2> wr:-
- 11 Next        [x x] max=2 r/w=2/1 rd:<r1> <r2> wr:-
+  9 Next        [] max=2 r/w=2/1 rd:<r2> wr:-
+ 10 Next        [] max=2 r/w=2/1 rd:<r2> <r1> wr:-
+ 11 Next        [x x] max=2 r/w=2/1 rd:<r2> <r1> wr:-
     w1 w_lock->post; w1 owes rd1,sigr
- 12 Next        [x x] max=2 r/w=2/1 rd:<r2> wr:-
+ 12 Next        [x x] max=2 r/w=2/1 rd:<r1> wr:-
     w1 post->w_ret
- 13 Next        [x x] max=2 r/w=2/1 rd:<r2> wr:-
+ 13 Next        [x x] max=2 r/w=2/1 rd:<r1> wr:-
+    r2 r_wait->r_relock
+ 14 Next        [x] max=2 r/w=2/1 rd:<r1> wr:-
+    r2 r_relock->post; r2 owes sigw
+ 15 Next        [x] max=2 r/w=2/1 rd:<r1> wr:-
+    r2 post->r_ret
+ 16 Next        [x] max=2 r/w=2/1 rd:<r1> wr:-
     w1 w_ret->w_begin
- 14 Next        [x x] max=2 r/w=2/1 rd:<r2> wr:-
-    r1 r_wait->r_relock
- 15 Next        [x] max=2 r/w=2/1 rd:<r2> wr:-
-    r1 r_relock->post; r1 owes sigw
- 16 Next        [x] max=2 r/w=2/1 rd:<r2> wr:-
-    r1 post->r_ret
- 17 Next        [x] max=2 r/w=2/1 rd:<r2> wr:-
-    r1 r_ret->r_begin
+ 17 Next        [x] max=2 r/w=2/1 rd:<r1> wr:-
+    r2 r_ret->r_begin

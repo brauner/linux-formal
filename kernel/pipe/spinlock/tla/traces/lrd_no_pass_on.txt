@@ -4,27 +4,27 @@ expected: violation: NoLostWakeup, as lpass_no_pass_on for readers
   1 Initial     [] max=2 r/w=2/1 rd:- wr:-
     r1:r_begin r2:r_begin w1:w_begin
   2 Next        [] max=2 r/w=2/1 rd:- wr:-
-    w1 w_begin->w_lock
-  3 Next        [] max=1 rsv=1 r/w=2/1 rd:- wr:-
-    w1 w_lock->post
-  4 Next        [] max=1 rsv=1 r/w=2/1 rd:- wr:-
     r2 r_begin->r_lock
-  5 Next        [] max=1 rsv=1 r/w=2/1 rd:- wr:-
-    r2 r_lock->post
-  6 Next        [] max=1 rsv=1 r/w=2/1 rd:- wr:-
-    r2 post->r_wait
-  7 Next        [] max=1 rsv=1 r/w=2/1 rd:- wr:-
+  3 Next        [] max=2 r/w=2/1 rd:- wr:-
     r1 r_begin->r_lock
-  8 Next        [] max=1 rsv=1 r/w=2/1 rd:<r2> wr:-
-  9 Next        [] max=1 rsv=1 r/w=2/1 rd:<r2> wr:-
-    w1 post->w_fcopy
- 10 Next        [] max=1 rsv=1 r/w=2/1 rd:<r2> wr:-
+  4 Next        [] max=2 r/w=2/1 rd:- wr:-
+    r2 r_lock->post
+  5 Next        [] max=2 r/w=2/1 rd:- wr:-
+    r2 post->r_wait
+  6 Next        [] max=2 r/w=2/1 rd:- wr:-
     r1 r_lock->post
- 11 Next        [] max=1 rsv=1 r/w=2/1 rd:<r2> wr:-
+  7 Next        [] max=2 r/w=2/1 rd:<r2> wr:-
+  8 Next        [] max=2 r/w=2/1 rd:<r2> wr:-
+    w1 w_begin->w_lock
+  9 Next        [] max=2 r/w=2/1 rd:<r2> wr:-
     r1 post->r_wait
- 12 Next        [] max=1 rsv=1 r/w=2/1 rd:<r2> wr:-
-    w1 w_fcopy->w_flock
+ 10 Next        [] max=1 rsv=1 r/w=2/1 rd:<r2> wr:-
+    w1 w_lock->post
+ 11 Next        [] max=1 rsv=1 r/w=2/1 rd:<r2> wr:-
+    w1 post->w_fcopy
+ 12 Next        [] max=1 rsv=1 r/w=2/1 rd:<r2> <r1> wr:-
  13 Next        [] max=1 rsv=1 r/w=2/1 rd:<r2> <r1> wr:-
+    w1 w_fcopy->w_flock
  14 Next        [x x] max=2 r/w=2/1 rd:<r2> <r1> wr:-
     w1 w_flock->post; w1 owes rd1,sigr
  15 Next        [x x] max=2 r/w=2/1 rd:<r1> wr:-
@@ -34,9 +34,9 @@ expected: violation: NoLostWakeup, as lpass_no_pass_on for readers
  17 Next        [x x] max=2 clm=1:r2 r/w=2/1 rd:<r1> wr:-
     r2 r_relock->post
  18 Next        [x x] max=2 clm=1:r2 r/w=2/1 rd:<r1> wr:-
-    r2 post->r_copy
- 19 Next        [x x] max=2 clm=1:r2 r/w=2/1 rd:<r1> wr:-
     w1 w_ret->w_begin
+ 19 Next        [x x] max=2 clm=1:r2 r/w=2/1 rd:<r1> wr:-
+    r2 post->r_copy
  20 Next        [x x] max=2 clm=1:r2 r/w=2/1 rd:<r1> wr:-
     r2 r_copy->r_fcopy
  21 Next        [x x] max=2 clm=1:r2 r/w=2/1 rd:<r1> wr:-

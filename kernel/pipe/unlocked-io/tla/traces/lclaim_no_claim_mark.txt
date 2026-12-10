@@ -4,36 +4,35 @@ expected: violation: NoLostWakeup, the reader a claim turned away isn't woken up
   1 Initial     [] max=2 r/w=2/1 rd:- wr:-
     d1:d_begin r1:r_begin w1:w_begin
   2 Next        [] max=2 r/w=2/1 rd:- wr:-
-    d1 d_begin->d_lock
-  3 Next        [] max=2 r/w=2/1 rd:- wr:-
     w1 w_begin->w_lock
-  4 Next        [x x] max=2 r/w=2/1 rd:- wr:-
-    w1 w_lock->post; w1 owes rd1,sigr
-  5 Next        [x x] max=2 r/w=2/1 rd:- wr:-
+  3 Next        [] max=2 r/w=2/1 rd:- wr:-
+    d1 d_begin->d_lock
+  4 Next        [] max=2 r/w=2/1 rd:- wr:-
     r1 r_begin->r_lock
-  6 Next        [x x] max=2 r/w=2/1 rd:- wr:-
-    w1 post->w_ret
-  7 Next        [x x] max=2 clm=1:d1 r/w=2/1 rd:- wr:-
-    d1 d_lock->post
-  8 Next        [x x] max=2 clm=1:d1 r/w=2/1 rd:- wr:-
-    w1 w_ret->w_begin
-  9 Next        [x x] max=2 clm=1:d1 r/w=2/1 rd:- wr:-
+  5 Next        [] max=2 r/w=2/1 rd:- wr:-
     r1 r_lock->post
- 10 Next        [x x] max=2 clm=1:d1 r/w=2/1 rd:- wr:-
-    w1 w_begin->fin
- 11 Next        [x x] max=2 clm=1:d1 r/w=2/1 rd:- wr:-
+  6 Next        [] max=2 r/w=2/1 rd:- wr:-
     r1 post->r_wait
- 12 Next        [x x] max=2 clm=1:d1 r/w=2/1 rd:<r1> wr:-
- 13 Next        [x x] max=2 clm=1:d1 r/w=2/1 rd:<r1> wr:-
+  7 Next        [x x] max=2 r/w=2/1 rd:- wr:-
+    w1 w_lock->post; w1 owes rd1,sigr
+  8 Next        [x x] max=2 r/w=2/1 rd:- wr:-
+    w1 post->w_ret
+  9 Next        [x x] max=2 r/w=2/1 rd:- wr:-
+    w1 w_ret->w_begin
+ 10 Next        [x x] max=2 clm=1:d1 r/w=2/1 rd:- wr:-
+    d1 d_lock->post
+ 11 Next        [x x] max=2 clm=1:d1 r/w=2/1 rd:- wr:-
     d1 post->d_io
- 14 Next        [x x] max=2 clm=1:d1 r/w=2/1 rd:<r1> wr:-
+ 12 Next        [x x] max=2 clm=1:d1 r/w=2/1 rd:- wr:-
     d1 d_io->d_relock
- 15 Next        [x x] max=2 clm=1:d1 r/w=2/0 rd:- wr:-
+ 13 Next        [x x] max=2 clm=1:d1 r/w=2/1 rd:- wr:-
+    w1 w_begin->fin
+ 14 Next        [x x] max=2 clm=1:d1 r/w=2/0 rd:- wr:-
     w1 fin->done
- 16 Next        [x x] max=2 clm=1:d1 r/w=2/0 rd:<r1> wr:-
- 17 Next        [] max=2 r/w=2/0 rd:<r1> wr:-
+ 15 Next        [x x] max=2 clm=1:d1 r/w=2/0 rd:<r1> wr:-
+ 16 Next        [] max=2 r/w=2/0 rd:<r1> wr:-
     d1 d_relock->post
- 18 Next        [] max=2 r/w=2/0 rd:<r1> wr:-
+ 17 Next        [] max=2 r/w=2/0 rd:<r1> wr:-
     d1 post->d_ret
- 19 Next        [] max=2 r/w=2/0 rd:<r1> wr:-
+ 18 Next        [] max=2 r/w=2/0 rd:<r1> wr:-
     d1 d_ret->d_begin

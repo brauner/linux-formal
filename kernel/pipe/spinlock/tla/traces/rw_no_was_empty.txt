@@ -8,27 +8,27 @@ expected: deadlock: a write adds its pages to a pipe the reader emptied and went
   3 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
     w1 w_lock->post
   4 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
-    w1 post->w_fcopy
-  5 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
-    w1 w_fcopy->w_flock
-  6 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
     w2 w_begin->w_lock
-  7 Next        [] max=0 rsv=2 rw=1 r/w=1/2 rd:- wr:-
+  5 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    w1 post->w_fcopy
+  6 Next        [] max=0 rsv=2 rw=1 r/w=1/2 rd:- wr:-
     w2 w_lock->post; w2 owes rd1,sigr
-  8 Next        [] max=0 rsv=2 rw=1 r/w=1/2 rd:- wr:-
-    r1 r_begin->r_lock
-  9 Next        [] max=0 rsv=2 rw=1 r/w=1/2 rd:- wr:-
+  7 Next        [] max=0 rsv=2 rw=1 r/w=1/2 rd:- wr:-
     w2 post->w_wait
- 10 Next        [] max=0 rsv=2 rw=1 r/w=1/2 rd:- wr:-
+  8 Next        [] max=0 rsv=2 rw=1 r/w=1/2 rd:- wr:<w2>
+  9 Next        [] max=0 rsv=2 rw=1 r/w=1/2 rd:- wr:<w2>
+    w1 w_fcopy->w_flock
+ 10 Next        [] max=0 rsv=2 rw=1 r/w=1/2 rd:- wr:<w2>
+    r1 r_begin->r_lock
+ 11 Next        [] max=0 rsv=2 rw=1 r/w=1/2 rd:- wr:<w2>
     r1 r_lock->post
- 11 Next        [] max=0 rsv=2 rw=1 r/w=1/2 rd:- wr:-
+ 12 Next        [] max=0 rsv=2 rw=1 r/w=1/2 rd:- wr:<w2>
     r1 post->r_wait
- 12 Next        [] max=0 rsv=2 rw=1 r/w=1/2 rd:<r1> wr:-
- 13 Next        [w1.1 w1.2 | w1.3+] max=2 rw=1 r/w=1/2 rd:<r1> wr:-
+ 13 Next        [] max=0 rsv=2 rw=1 r/w=1/2 rd:<r1> wr:<w2>
+ 14 Next        [w1.1 w1.2 | w1.3+] max=2 rw=1 r/w=1/2 rd:<r1> wr:<w2>
     w1 w_flock->post; w1 owes sigr
- 14 Next        [w1.1 w1.2 | w1.3+] max=2 rw=1 r/w=1/2 rd:<r1> wr:-
-    w1 post->w_ret
  15 Next        [w1.1 w1.2 | w1.3+] max=2 rw=1 r/w=1/2 rd:<r1> wr:<w2>
+    w1 post->w_ret
  16 Next        [w1.1 w1.2 | w1.3+] max=2 rw=1 r/w=1/2 rd:<r1> wr:<w2>
     w1 w_ret->w_begin
  17 Next        [w1.1 w1.2 | w1.3+] max=2 rw=1 r/w=1/2 rd:<r1> wr:<w2>

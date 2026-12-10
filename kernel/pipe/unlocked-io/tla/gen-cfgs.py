@@ -7,14 +7,14 @@ invariants or properties and says what to expect on its first line.
 """
 import os
 
-TREE = "work.pipe.mutex.legible 0d5958ff9f4f"
+TREE = "work.pipe.mutex.legible a5847e22f0ed"
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 SWITCHES = ["FIX_RESERVE", "FIX_WRITE_RESERVE", "FIX_MERGE_ROOM", "FIX_RESIZE_RSV",
             "FIX_CLAIM", "FIX_CLAIM_EOF", "FIX_CLAIM_MARK", "FIX_NOSPACE",
             "FIX_POLL_RECHECK", "FIX_SHORT_MARK", "FIX_SLOT", "FIX_COUNT_TEE", "FIX_PAY",
             "FIX_PASS_ON", "FIX_WAS_EMPTY", "FIX_ROOM_CHECK", "FIX_UNRESERVE_WAKE",
-            "FIX_SNAPSHOT"]
+            "FIX_SNAPSHOT", "FIX_MAX_FIRST"]
 
 SAFETY = ["TypeOK", "Integrity", "Accounting", "RoomWaiters", "Claims", "NoBad"]
 ENV = ["begin", "fault", "io", "src", "kill"]
@@ -218,6 +218,20 @@ LAYOUTS = {
              "pipe_writable() are steps of their own",
         slots=2, torn=True, track=False, unfair=ENV,
         tasks=dict(w0=R("w", 4), f1=R("f", 1, src=2, ops=2), r1=R("r", 4, ops=0))),
+    "lepoll": dict(
+        desc="liveness: an O_NONBLOCK write() of two pages that waits with EPOLLET after "
+             "-EAGAIN or a short count, two splice()s of 1 unit into the pipe from a file "
+             "with 2 units, a vmsplice() of a page, read() of a page until EOF; 3 slots, "
+             "so that two reservations can be held next to a buffer; the two loads of "
+             "pipe_writable() and of poll()'s second look are steps of their own",
+        slots=3, torn=True, track=False, unfair=ENV,
+        tasks=dict(w0=R("w", 4, nb=True, ew="epoll"), f1=R("f", 1, src=2, ops=2),
+                   v1=R("v", 2), r1=R("r", 2, ops=0))),
+    "lpoll": dict(
+        desc="liveness: as lepoll with poll() around each retry",
+        slots=3, torn=True, track=False, unfair=ENV,
+        tasks=dict(w0=R("w", 4, nb=True, ew="poll"), f1=R("f", 1, src=2, ops=2),
+                   v1=R("v", 2), r1=R("r", 2, ops=0))),
     "lvmsr": dict(
         desc="liveness: a write() of two pages, two vmsplice()s of a page, read() of two "
              "pages until EOF; the two loads of pipe_writable() are steps of their own",
@@ -366,8 +380,7 @@ def write_mc(name, lay):
 CONFIGS = {}
 
 
-def add(name, sw, invs=None, props=(), expect="pass", spec=None, deadlock=None, fifo=None,
-        maxfirst=False):
+def add(name, sw, invs=None, props=(), expect="pass", spec=None, deadlock=None, fifo=None):
     layout = name.split("_")[0]
     assert layout in LAYOUTS, name
     assert (fifo is not None) == bool(LAYOUTS[layout].get("fifo")), name
@@ -375,7 +388,7 @@ def add(name, sw, invs=None, props=(), expect="pass", spec=None, deadlock=None, 
         deadlock = not props
     CONFIGS[name] = dict(layout=layout, sw=sw, invs=SAFETY if invs is None else invs,
                          props=list(props), expect=expect, spec=spec, deadlock=deadlock,
-                         fifo=fifo, maxfirst=maxfirst)
+                         fifo=fifo)
 
 
 FIXED = {s: True for s in SWITCHES}
@@ -472,9 +485,10 @@ add("resize_no_unreserve_wake", off("FIX_UNRESERVE_WAKE"), invs=SAFETY,
     expect="deadlock: F_SETPIPE_SZ waits for a reservation and its end doesn't wake it up")
 add("room_no_room_check", off("FIX_ROOM_CHECK"), invs=SAFETY,
     expect="deadlock: a reservation that left a slot for the writer is used up and the "
-           "pipe has room, but the writer put the head after the link together with the "
-           "max_usage before the unreserve, went to sleep, and the end of the reservation "
-           "only tells when slots were left over")
+           "pipe has room, but the writer loaded max_usage before the unreserve and the "
+           "head after the link, which loading max_usage first allows on every CPU, "
+           "went to sleep, and the end of the reservation only tells when slots were "
+           "left over")
 
 # ---- witnesses: the passing configurations reach these ---------------------
 for lay, wit, why in [
@@ -532,35 +546,46 @@ add("ltee_no_snapshot", off("FIX_SNAPSHOT"), invs=["TypeOK", "Accounting", "Room
     expect="pass: as tee_no_snapshot, nobody sleeps on room or data that is there either")
 
 # ---- a writer that sleeps on room that is there while a reservation is held -
-# pipe_writable() loads ->head_tail and then ->max_usage.  A writer queues and
+# F8, fixed in the series by loading ->max_usage first: a writer queues and
 # loads the head of a pipe with one buffer; a reader takes that buffer out of
-# a pipe that isn't full and so wakes nobody; a reservation lowers ->max_usage;
-# the writer loads it and sees a full pipe.  The pipe never was full, nothing
-# that makes room happens, and only the end of the reservation wakes the
-# writer.  With a reservation of splice() this is in the series since
-# 1410865e2680; a write that faults and vmsplice() are two more ways into
-# it.  Loading ->max_usage first leaves only mixes that come with a full pipe
-# getting room, and whoever does that wakes the writers.
-F8 = ("violation: NoLostWakeup, a writer queues, loads the head of a pipe with one "
-      "buffer, a reader takes it out of a pipe that isn't full and wakes nobody, %s "
-      "lowers max_usage, the writer loads that and sleeps on room that is there until "
-      "the reservation ends, which it never does")
-add("ltorn_fixed", FIXED, invs=["TypeOK", "Accounting", "RoomWaiters"],
-    props=["NoLostWakeup"], spec="LiveSpec", expect=F8 % "a write that faults")
-add("lspl_fixed", FIXED, invs=["TypeOK", "Accounting", "RoomWaiters"],
-    props=["NoLostWakeup"], spec="LiveSpec", expect=F8 % "the next splice() reservation")
-add("lvmsr_fixed", FIXED, invs=["TypeOK", "Accounting", "RoomWaiters"],
-    props=["NoLostWakeup"], spec="LiveSpec", expect=F8 % "the next vmsplice() reservation")
-add("ltorn_maxfirst", FIXED, invs=["TypeOK", "Accounting", "RoomWaiters"],
-    props=["NoLostWakeup"], spec="LiveSpec", maxfirst=True,
-    expect="pass: with pipe_writable() loading max_usage first a wrong full pipe always "
-           "comes with a full pipe getting room, which wakes the writer")
-add("lspl_maxfirst", FIXED, invs=["TypeOK", "Accounting", "RoomWaiters"],
-    props=["NoLostWakeup"], spec="LiveSpec", maxfirst=True,
-    expect="pass: as ltorn_maxfirst for splice()")
-add("room_maxfirst_no_room_check", off("FIX_ROOM_CHECK"), invs=SAFETY, maxfirst=True,
-    expect="deadlock: loading max_usage first doesn't make the room check at the end of "
-           "a reservation redundant: room_no_room_check is exactly that order")
+# a pipe that isn't full and so wakes nobody; a reservation lowers
+# ->max_usage; the writer loads it and sees a full pipe.  The pipe never was
+# full, nothing that makes room happens, and only the end of the reservation
+# wakes the writer.  A reservation of splice(), of a write that faults and of
+# vmsplice() each lead into it, and so does the second look of poll().  With
+# ->max_usage first, smp_rmb() and ->head_tail after it, a wrong full pipe
+# needs ->max_usage to have grown between the loads, and whoever makes it
+# grow wakes the writers.
+F8 = ("violation: NoLostWakeup, with ->head_tail and ->max_usage loaded in either "
+      "order a writer queues, loads the head of a pipe with one buffer, a reader takes "
+      "it out of a pipe that isn't full and wakes nobody, %s lowers max_usage, the "
+      "writer loads that and sleeps on room that is there until the reservation "
+      "ends, which it never does")
+for lay, what in [("ltorn", "a write that faults"), ("lspl", "the next splice() reservation"),
+                  ("lvmsr", "the next vmsplice() reservation")]:
+    add(lay + "_fixed", FIXED, invs=["TypeOK", "Accounting", "RoomWaiters"],
+        props=["NoLostWakeup"], spec="LiveSpec",
+        expect="pass: pipe_writable() loads ->max_usage first, so a wrong full pipe comes "
+               "with ->max_usage grown between the loads, and that wakes the writer")
+    add(lay + "_no_max_first", off("FIX_MAX_FIRST"), invs=["TypeOK", "Accounting",
+                                                          "RoomWaiters"],
+        props=["NoLostWakeup"], spec="LiveSpec", expect=F8 % what)
+for lay, how in [("lepoll", "an EPOLLET event"), ("lpoll", "poll()")]:
+    add(lay + "_fixed", FIXED, invs=["TypeOK", "Accounting", "RoomWaiters"],
+        props=["NoLostWakeup"], spec="LiveSpec",
+        expect="pass: poll()'s second look loads ->max_usage first as well")
+    add(lay + "_no_max_first", off("FIX_MAX_FIRST"), invs=["TypeOK", "Accounting",
+                                                           "RoomWaiters"],
+        props=["NoLostWakeup"], spec="LiveSpec",
+        expect=("violation: NoLostWakeup, poll()'s first look sees a full pipe with a "
+                "reservation held, a reader takes a buffer out and tells nobody as the "
+                "mark is cleared, the second look loads the head with one buffer left, "
+                "the reader takes that out of a pipe that isn't full, a second "
+                "reservation lowers max_usage, the second look loads that and the "
+                "writer waits for %s that only the end of a reservation sends, which "
+                "never comes") % how)
+add("lepoll_witness_polltorn", FIXED, invs=["NeverPollTorn"], deadlock=False,
+    expect="violation: NeverPollTorn, poll()'s second look takes its two loads")
 
 # ---- starvation: a task that sleeps for room next to a splice loop --------
 # Not a property of the series: with every fix on there is a fair schedule in
@@ -642,7 +667,6 @@ def write_cfg(name, c):
               "  PG = 2"]
     for s in SWITCHES:
         lines.append("  %s = %s" % (s, tla_val(c["sw"][s])))
-    lines.append("  WRITABLE_MAX_FIRST = %s" % tla_val(c["maxfirst"]))
     if c["fifo"] is not None:
         lines.append("  FIFO = %s" % tla_val(c["fifo"]))
     if c["invs"]:

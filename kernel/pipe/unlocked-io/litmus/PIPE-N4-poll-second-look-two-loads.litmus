@@ -4,18 +4,21 @@ C PIPE-N4-poll-second-look-two-loads
  * Expected: Never
  *
  * PIPE-N1 with the two words that pipe_full() takes.  poll()'s second
- * look loads ->head_tail and then ->max_usage, and nothing orders the
- * two loads.  The end of the reservation stores ->max_usage in
+ * look, pipe_is_full_lockless(), loads ->max_usage, has smp_rmb() and
+ * loads ->head_tail.  The end of the reservation stores ->max_usage in
  * pipe_unreserve() and then ->head when it links what it read, and
- * nothing orders the two stores either.  Here the reservation of 2
- * slots ends with 1 buffer linked: max 0 -> 2, head 0 -> 1.  poll() sees
- * no room when head >= max: (0,0) and (1,0).
+ * nothing orders the two stores.  Here the reservation of 2 slots ends
+ * with 1 buffer linked: max 0 -> 2, head 0 -> 1.  poll() sees no room
+ * when head >= max: (0,0) and (1,0).  With ->max_usage loaded first the
+ * old max and the new head are a mix every CPU can show, and it is the
+ * mark that covers it.
  *
  * Bad outcome: poll() sees an old max (0:r1=0) whatever head it sees,
  * and pipe_check_space() doesn't see the mark (1:r2=0).
  *
- * Code (work.pipe.mutex.legible at 0d5958ff9f4f): fs/pipe.c 1430-1434,
- * 342-343, 384-391; fs/splice.c 1363-1373 (splice_private_to_pipe()).
+ * Code (work.pipe.mutex.legible at a5847e22f0ed): fs/pipe.c 1426-1429,
+ * include/linux/pipe_fs_i.h 254-263, fs/pipe.c 342-343, 384-391;
+ * fs/splice.c 1363-1373 (splice_private_to_pipe()).
  *)
 
 {
@@ -30,8 +33,9 @@ P0(int *max, int *head, int *nsp)
 
 	WRITE_ONCE(*nsp, 1);
 	smp_mb();
-	r0 = READ_ONCE(*head);
 	r1 = READ_ONCE(*max);
+	smp_rmb();
+	r0 = READ_ONCE(*head);
 }
 
 P1(int *max, int *head, int *nsp)

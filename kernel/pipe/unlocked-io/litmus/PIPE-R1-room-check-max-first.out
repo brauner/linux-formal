@@ -1,0 +1,17 @@
+Test PIPE-R1-room-check-max-first Allowed
+States 7
+1:r0=0; 2:r1=1; 2:r2=0;
+1:r0=0; 2:r1=1; 2:r2=1;
+1:r0=0; 2:r1=2; 2:r2=0;
+1:r0=0; 2:r1=2; 2:r2=1;
+1:r0=1; 2:r1=1; 2:r2=1;
+1:r0=1; 2:r1=2; 2:r2=0;
+1:r0=1; 2:r1=2; 2:r2=1;
+No
+Witnesses
+Positive: 0 Negative: 7
+Condition exists (1:r0=1 /\ 2:r1=1 /\ 2:r2=0)
+Observation PIPE-R1-room-check-max-first Never 0 7
+Time PIPE-R1-room-check-max-first 0.01
+Hash=20c0601510b1c4e2d5d3f62e8bee1623
+

@@ -10,9 +10,9 @@ expected: violation: Accounting, a write that faults copies for the room it saw 
   4 Next        [] max=2 r/w=1/2 rd:- wr:-
     w1 post->w_fcopy
   5 Next        [] max=2 r/w=1/2 rd:- wr:-
-    w2 w_begin->w_lock
-  6 Next        [] max=2 r/w=1/2 rd:- wr:-
     w1 w_fcopy->w_flock
+  6 Next        [] max=2 r/w=1/2 rd:- wr:-
+    w2 w_begin->w_lock
   7 Next        [w2.1+] max=2 r/w=1/2 rd:- wr:-
     w2 w_lock->post; w2 owes rd1,sigr
   8 Next        [w2.1+ | w1.1 w1.2 | w1.3+] max=2 r/w=1/2 rd:- wr:-

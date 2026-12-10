@@ -8,11 +8,11 @@ expected: violation: NoBad (staged-lost), as fill_no_reserve for a socket
   3 Next        [] max=2 r/w=1/2 rd:- wr:-
     f1 f_lock->post
   4 Next        [] max=2 r/w=1/2 rd:- wr:-
-    f1 post->f_read
-  5 Next        [] max=2 r/w=1/2 rd:- wr:-
-    f1 f_read->f_link
-  6 Next        [] max=2 r/w=1/2 rd:- wr:-
     w1 w_begin->w_lock
+  5 Next        [] max=2 r/w=1/2 rd:- wr:-
+    f1 post->f_read
+  6 Next        [] max=2 r/w=1/2 rd:- wr:-
+    f1 f_read->f_link
   7 Next        [w1.1+] max=2 r/w=1/2 rd:- wr:-
     w1 w_lock->post; w1 owes rd1,sigr
   8 Next        [w1.1+ | f1.1] max=2 r/w=1/2 rd:- wr:-

@@ -4,11 +4,11 @@ expected: deadlock: a reader that a claim turned away sleeps and the end of the 
   1 Initial     [] max=2 r/w=2/1 rd:- wr:-
     r1:r_begin r2:r_begin w1:w_begin
   2 Next        [] max=2 r/w=2/1 rd:- wr:-
-    r1 r_begin->r_lock
-  3 Next        [] max=2 r/w=2/1 rd:- wr:-
     w1 w_begin->w_lock
-  4 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
+  3 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
     w1 w_lock->post
+  4 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
+    r1 r_begin->r_lock
   5 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
     w1 post->w_fcopy
   6 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
@@ -17,23 +17,23 @@ expected: deadlock: a reader that a claim turned away sleeps and the end of the 
     w1 w_flock->post; w1 owes rd1,sigr
   8 Next        [w1.1 w1.2 | w1.3+] max=2 r/w=2/1 rd:- wr:-
     w1 post->w_ret
-  9 Next        [w1.1 w1.2 | w1.3+] max=2 r/w=2/1 rd:- wr:-
-    w1 w_ret->w_begin
- 10 Next        [w1.1 w1.2 | w1.3+] max=2 r/w=2/1 rd:- wr:-
-    w1 w_begin->fin
- 11 Next        [w1.1 w1.2 | w1.3+] max=2 r/w=2/1 rd:- wr:-
-    r2 r_begin->r_lock
- 12 Next        [w1.1 w1.2 | w1.3+] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
+  9 Next        [w1.1 w1.2 | w1.3+] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
     r1 r_lock->post
- 13 Next        [w1.1 w1.2 | w1.3+] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
-    r2 r_lock->post
- 14 Next        [w1.1 w1.2 | w1.3+] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
+ 10 Next        [w1.1 w1.2 | w1.3+] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
+    w1 w_ret->w_begin
+ 11 Next        [w1.1 w1.2 | w1.3+] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
+    w1 w_begin->fin
+ 12 Next        [w1.1 w1.2 | w1.3+] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
     r1 post->r_copy
- 15 Next        [w1.1 w1.2 | w1.3+] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
-    r2 post->r_wait
- 16 Next        [w1.1 w1.2 | w1.3+] max=2 clm=1:r1 r/w=2/1 rd:<r2> wr:-
- 17 Next        [w1.1 w1.2 | w1.3+] max=2 clm=1:r1 r/w=2/1 rd:<r2> wr:-
+ 13 Next        [w1.1 w1.2 | w1.3+] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
+    r2 r_begin->r_lock
+ 14 Next        [w1.1 w1.2 | w1.3+] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
     r1 r_copy->r_frelock
+ 15 Next        [w1.1 w1.2 | w1.3+] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
+    r2 r_lock->post
+ 16 Next        [w1.1 w1.2 | w1.3+] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
+    r2 post->r_wait
+ 17 Next        [w1.1 w1.2 | w1.3+] max=2 clm=1:r1 r/w=2/1 rd:<r2> wr:-
  18 Next        [w1.2 | w1.3+] max=2 r/w=2/1 rd:<r2> wr:-
     r1 r_frelock->post; r1 owes sigw
  19 Next        [w1.2 | w1.3+] max=2 r/w=2/1 rd:<r2> wr:-

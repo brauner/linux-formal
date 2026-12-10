@@ -4,26 +4,24 @@ expected: violation: Accounting, the merge units of a write that faulted take th
   1 Initial     [] max=2 r/w=1/2 rd:- wr:-
     r1:r_begin w1:w_begin w2:w_begin
   2 Next        [] max=2 r/w=1/2 rd:- wr:-
-    r1 r_begin->r_lock
+    w1 w_begin->w_lock
   3 Next        [] max=2 r/w=1/2 rd:- wr:-
     w2 w_begin->w_lock
-  4 Next        [] max=2 r/w=1/2 rd:- wr:-
-    w1 w_begin->w_lock
-  5 Next        [w2.1+] max=2 r/w=1/2 rd:- wr:-
+  4 Next        [w2.1+] max=2 r/w=1/2 rd:- wr:-
     w2 w_lock->post; w2 owes rd1,sigr
-  6 Next        [w2.1+] max=1 rsv=1 r/w=1/2 rd:- wr:-
+  5 Next        [w2.1+] max=1 rsv=1 r/w=1/2 rd:- wr:-
     w1 w_lock->post
+  6 Next        [w2.1+] max=1 rsv=1 r/w=1/2 rd:- wr:-
+    w1 post->w_fcopy
   7 Next        [w2.1+] max=1 rsv=1 r/w=1/2 rd:- wr:-
     w2 post->w_ret
   8 Next        [w2.1+] max=1 rsv=1 r/w=1/2 rd:- wr:-
-    w1 post->w_fcopy
-  9 Next        [w2.1+] max=1 rsv=1 r/w=1/2 rd:- wr:-
     w2 w_ret->w_begin
- 10 Next        [w2.1+] max=1 rsv=1 r/w=1/2 rd:- wr:-
+  9 Next        [w2.1+] max=1 rsv=1 r/w=1/2 rd:- wr:-
     w2 w_begin->w_lock
- 11 Next        [w2.1 w2.2] max=1 rsv=1 r/w=1/2 rd:- wr:-
+ 10 Next        [w2.1 w2.2] max=1 rsv=1 r/w=1/2 rd:- wr:-
     w2 w_lock->post; w2 owes sigr
- 12 Next        [w2.1 w2.2] max=1 rsv=1 r/w=1/2 rd:- wr:-
+ 11 Next        [w2.1 w2.2] max=1 rsv=1 r/w=1/2 rd:- wr:-
     w1 w_fcopy->w_flock
- 13 Next        [w2.1 w2.2 | w1.1+ | w1.2 w1.3] max=2 r/w=1/2 rd:- wr:-
+ 12 Next        [w2.1 w2.2 | w1.1+ | w1.2 w1.3] max=2 r/w=1/2 rd:- wr:-
     w1 w_flock->post; w1 owes sigr

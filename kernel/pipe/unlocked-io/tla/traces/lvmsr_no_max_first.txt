@@ -1,0 +1,51 @@
+expected: violation: NoLostWakeup, with ->head_tail and ->max_usage loaded in either order a writer queues, loads the head of a pipe with one buffer, a reader takes it out of a pipe that isn't full and wakes nobody, the next vmsplice() reservation lowers max_usage, the writer loads that and sleeps on room that is there until the reservation ends, which it never does
+
+** Temporal properties were violated
+  1 Initial     [] max=2 r/w=1/2 rd:- wr:-
+    r1:r_begin v1:v_begin w0:w_begin
+  2 Next        [] max=2 r/w=1/2 rd:- wr:-
+    v1 v_begin->v_lock
+  3 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 r_begin->r_lock
+  4 Next        [] max=1 rsv=1 r/w=1/2 rd:- wr:-
+    v1 v_lock->post
+  5 Next        [] max=1 rsv=1 r/w=1/2 rd:- wr:-
+    w0 w_begin->w_lock
+  6 Next        [x x] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    w0 w_lock->post; w0 owes rd1,sigr
+  7 Next        [x x] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    v1 post->v_get
+  8 Next        [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    r1 r_lock->post; r1 owes sigw,wr1
+  9 Next        [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    v1 v_get->v_link
+ 10 Next        [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    r1 post->r_ret
+ 11 Next        [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    r1 r_ret->r_begin
+ 12 Next        [x x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    v1 v_link->post; v1 owes rd1,sigr
+ 13 Next        [x x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    v1 post->v_ret
+ 14 Next        [x x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    w0 post->w_wait
+ 15 Next        [x x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    v1 v_ret->v_begin
+ 16 Next        [x x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    v1 v_begin->v_lock
+ 17 Next        [x x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    r1 r_begin->r_lock
+ 18 Next        [x x] max=2 rw=1 r/w=1/2 rd:- wr:<w0>
+    w0 w_wait->w_wait2
+ 19 Next        [] max=2 rw=1 r/w=1/2 rd:- wr:<w0>
+    r1 r_lock->post; r1 owes sigw
+ 20 Next        [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:<w0>
+    v1 v_lock->post
+ 21 Next        [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:<w0>
+    r1 post->r_ret
+ 22 Next        [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:<w0>
+    w0 w_wait2->w_wait
+ 23 Next        [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:<w0>
+    r1 r_ret->r_begin
+ 24 Next        [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:<w0>
+    v1 post->v_get

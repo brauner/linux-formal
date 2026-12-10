@@ -17,10 +17,10 @@ expected: violation: NoEagainWithData, with NB_CLAIMED = spin an O_NONBLOCK read
   8 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
     r1 r_lock->post
   9 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
-    r1 post->r_copy
- 10 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
-    r1 r_copy->r_fcopy
- 11 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
     r2 r_begin->r_lock
+ 10 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
+    r1 post->r_copy
+ 11 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
+    r1 r_copy->r_fcopy
  12 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 clm=1:r1 cw r/w=2/1 rd:- wr:-
     r2 r_lock->post; r2 err=EAGAIN; r2 owes sigw

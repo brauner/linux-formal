@@ -43,9 +43,9 @@ expected: deadlock: as edge_no_nospace for poll()
     w1 w_lock->post; w1 err=EAGAIN; w1 owes rd1,sigr
  21 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
     w1 post->w_ret
- 22 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
-    w1 w_ret->e_poll
+ 22 Next        [] max=0 rsv=2 r/w=1/2 rd:<r1> wr:-
  23 Next        [] max=0 rsv=2 r/w=1/2 rd:<r1> wr:-
+    w1 w_ret->e_poll
  24 Next        [] max=0 rsv=2 r/w=1/2 rd:<r1> wr:-
     w1 e_poll->e_pmark
  25 Next        [] max=0 rsv=2 r/w=1/2 rd:<r1> wr:-

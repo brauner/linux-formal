@@ -1,0 +1,61 @@
+expected: violation: NoLostWakeup, poll()'s first look sees a full pipe with a reservation held, a reader takes a buffer out and tells nobody as the mark is cleared, the second look loads the head with one buffer left, the reader takes that out of a pipe that isn't full, a second reservation lowers max_usage, the second look loads that and the writer waits for poll() that only the end of a reservation sends, which never comes
+
+** Temporal properties were violated
+  1 Initial     [] max=3 r/w=1/3 rd:- wr:-
+    f1:f_begin r1:r_begin v1:v_begin w0:w_begin
+  2 Next        [] max=3 r/w=1/3 rd:- wr:-
+    w0 w_begin->w_lock
+  3 Next        [] max=3 r/w=1/3 rd:- wr:-
+    f1 f_begin->f_lock
+  4 Next        [] max=1 rsv=2 r/w=1/3 rd:- wr:-
+    f1 f_lock->post
+  5 Next        [] max=1 rsv=2 r/w=1/3 rd:- wr:-
+    r1 r_begin->r_lock
+  6 Next        [] max=1 rsv=2 r/w=1/3 rd:- wr:-
+    v1 v_begin->v_lock
+  7 Next        [x x] max=1 rsv=2 nsp r/w=1/3 rd:- wr:-
+    w0 w_lock->post; w0 owes rd1,sigr
+  8 Next        [x x] max=1 rsv=2 nsp r/w=1/3 rd:- wr:-
+    f1 post->f_read
+  9 Next        [x x] max=1 rsv=2 nsp r/w=1/3 rd:- wr:-
+    f1 f_read->f_link
+ 10 Next        [x x] max=1 rsv=2 nsp r/w=1/3 rd:- wr:-
+    w0 post->w_ret
+ 11 Next        [x x | x] max=3 r/w=1/3 rd:- wr:-
+    f1 f_link->post; f1 owes rd1,sigr
+ 12 Next        [x x | x] max=3 r/w=1/3 rd:- wr:-
+    f1 post->f_ret
+ 13 Next        [x x | x] max=3 r/w=1/3 rd:- wr:-
+    w0 w_ret->e_poll
+ 14 Next        [x x | x] max=3 r/w=1/3 rd:- wr:-
+    f1 f_ret->f_begin
+ 15 Next        [x x | x] max=3 r/w=1/3 rd:- wr:-
+    f1 f_begin->f_lock
+ 16 Next        [x x | x] max=2 rsv=1 r/w=1/3 rd:- wr:-
+    f1 f_lock->post
+ 17 Next        [x x | x] max=2 rsv=1 r/w=1/3 rd:- wr:-
+    w0 e_poll->e_pmark
+ 18 Next        [x] max=2 rsv=1 r/w=1/3 rd:- wr:-
+    r1 r_lock->post; r1 owes sigw
+ 19 Next        [x] max=2 rsv=1 r/w=1/3 rd:- wr:-
+    f1 post->f_read
+ 20 Next        [x] max=2 rsv=1 nsp r/w=1/3 rd:- wr:-
+    w0 e_pmark->e_pmark2
+ 21 Next        [x] max=2 rsv=1 nsp r/w=1/3 rd:- wr:-
+    r1 post->r_ret
+ 22 Next        [x] max=2 rsv=1 nsp r/w=1/3 rd:- wr:-
+    r1 r_ret->r_begin
+ 23 Next        [x] max=2 rsv=1 nsp r/w=1/3 rd:- wr:-
+    r1 r_begin->r_lock
+ 24 Next        [] max=2 rsv=1 nsp r/w=1/3 rd:- wr:-
+    r1 r_lock->post; r1 owes sigw
+ 25 Next        [] max=2 rsv=1 nsp r/w=1/3 rd:- wr:-
+    r1 post->r_ret
+ 26 Next        [] max=1 rsv=2 nsp r/w=1/3 rd:- wr:-
+    v1 v_lock->post
+ 27 Next        [] max=1 rsv=2 nsp r/w=1/3 rd:- wr:-
+    r1 r_ret->r_begin
+ 28 Next        [] max=1 rsv=2 nsp r/w=1/3 rd:- wr:-
+    w0 e_pmark2->e_psleep
+ 29 Next        [] max=1 rsv=2 nsp r/w=1/3 rd:- wr:-
+    v1 post->v_get

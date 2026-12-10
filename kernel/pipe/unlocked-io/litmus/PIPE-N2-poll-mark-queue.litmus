@@ -14,8 +14,8 @@ C PIPE-N2-poll-mark-queue
  * end of the reservation either doesn't see the mark (1:r2=0) or doesn't
  * find the entry (1:r3=0).
  *
- * Code (work.pipe.mutex.legible at 0d5958ff9f4f, fs/pipe.c): 1465
- * poll_wait(), 1422-1435 pipe_poll_room(), 340-348 pipe_unreserve(),
+ * Code (work.pipe.mutex.legible at a5847e22f0ed, fs/pipe.c): 1460
+ * poll_wait(), 1418-1430 pipe_poll_room(), 340-348 pipe_unreserve(),
  * 398-408 pipe_end_reserve(), 379-392 pipe_check_space().
  *)
 

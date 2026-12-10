@@ -2,18 +2,21 @@
 
 Linux kernel memory model tests (herd7 7.58, run against the tree's
 `tools/memory-model`) for the three places where the series decides
-without the pipe lock whether someone has to be woken up. The TLA+
+without the pipe lock whether someone has to be woken up, and for the
+lockless room check that decides whether a writer sleeps. The TLA+
 model in [`../tla/`](../tla/README.md) is sequentially consistent and
 takes the ordering below for granted; these tests are where it is
 checked.
 
-Tree: work.pipe.mutex.legible at 0d5958ff9f4f. The memory model is the
+Tree: work.pipe.mutex.legible at a5847e22f0ed. The memory model is the
 one of vfs/master 55b53566aca7, which the series doesn't touch. Every
-test quotes the code it encodes with the line numbers of 0d5958ff9f4f.
+test quotes the code it encodes with the line numbers of a5847e22f0ed.
 The tests were first written for work.pipe.mutex at 1410865e2680; since
 then the end of a claim and the end of a reservation wake up with the
-pipe locked, and room_waiters is an atomic_t that is changed with the
-pipe locked instead of under the lock of pipe->wr_wait.
+pipe locked, room_waiters is an atomic_t that is changed with the pipe
+locked instead of under the lock of pipe->wr_wait, and
+pipe_is_full_lockless() loads ->max_usage first, has smp_rmb() and loads
+->head_tail, for pipe_writable() and for poll()'s second look (N4, R1).
 
 ## Running
 
@@ -22,7 +25,7 @@ pipe locked instead of under the lock of pipe->wr_wait.
 
 `run-lkmm.sh` takes `LKMM=<kernel tree>/tools/memory-model` (default:
 ~/src/git/linux/vfs/master/tools/memory-model) and runs
-`herd7 -conf linux-kernel.cfg` on each test; the 15 tests take ten
+`herd7 -conf linux-kernel.cfg` on each test; the 18 tests take ten
 seconds. Every test has an `Expected:` line in its header and the
 summary flags a mismatch (there is none).
 
@@ -30,14 +33,16 @@ summary flags a mismatch (there is none).
 
 `PIPE-<group><n>-<what>`. A plain name is the code as it is; `m` and
 `n` are the code with one ordering removed, `r` with poll()'s second
-look removed, which must come out Sometimes to show the test is
-sensitive to it.
+look removed, `h` with the loads in the order they had before the fix
+of F8, which must come out Sometimes to show the test is sensitive to
+it.
 
 | group | question |
 |---|---|
 | C | the claim: pipe_claimed() leaves `claim_waiters` and looks at `->claimed` again, pipe_unclaim() clears `->claimed` and looks for the mark |
 | N | room_nospace: pipe_poll_room()'s race breaker against pipe_check_space() at the end of a reservation |
 | W | room_waiters: a writer counted with the pipe locked against pipe_check_space() |
+| R | the lockless room check, pipe_is_full_lockless(): a read takes a buffer out of a pipe that isn't full, then a reservation lowers ->max_usage (F8 of the TLA+ model) |
 
 ## Encodings
 
@@ -73,7 +78,10 @@ sensitive to it.
 | `PIPE-N1r-poll-no-second-look` | Sometimes | without the second look (FIX_POLL_RECHECK off in the TLA+ model) |
 | `PIPE-N2-poll-mark-queue` | Never | the end of the reservation that sees the mark finds poll()'s entry on wr_wait |
 | `PIPE-N3-nospace-cleared-next-reservation` | Never | as C3 for room_nospace, which pipe_check_space() clears and the wakeup of pipe_end_reserve() covers |
-| `PIPE-N4-poll-second-look-two-loads` | Never | poll()'s second look loads ->head_tail and ->max_usage without ordering between them, and the end of the reservation stores ->max_usage and ->head without ordering either: an old ->max_usage in the second look is enough for the end of the reservation to see the mark |
+| `PIPE-N4-poll-second-look-two-loads` | Never | poll()'s second look loads ->max_usage, has smp_rmb() and loads ->head_tail, and the end of the reservation stores ->max_usage and ->head without ordering: an old ->max_usage in the second look, which every CPU can give together with a new head, is enough for the end of the reservation to see the mark |
+| `PIPE-R1-room-check-max-first` | Never | the room check sees no lowered ->max_usage together with a tail from before the read that the reservation saw: no full pipe that never was |
+| `PIPE-R1m-room-check-no-rmb` | Sometimes | without the smp_rmb() between the two loads |
+| `PIPE-R1h-room-check-head-first` | Sometimes | with ->head_tail loaded first, as before the fix: F8 |
 | `PIPE-W1-counted-waiter` | Never | a writer counted in room_waiters (atomic_inc() with the pipe locked) before it drops the pipe lock and waits is seen or sees the room |
 | `PIPE-W1m-uncounted-waiter` | Sometimes | a writer that isn't counted can sleep on room whose maker wakes nobody |
 

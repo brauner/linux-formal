@@ -11,6 +11,6 @@ Witnesses
 Positive: 1 Negative: 5
 Condition exists (0:r0=0 /\ 0:r1=0 /\ 1:r2=0)
 Observation PIPE-N1n-check-space-no-mb Sometimes 1 5
-Time PIPE-N1n-check-space-no-mb 0.01
+Time PIPE-N1n-check-space-no-mb 0.00
 Hash=2c59368ddfd9298a3e69c65d079fc874
 

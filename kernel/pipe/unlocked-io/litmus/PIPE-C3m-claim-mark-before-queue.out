@@ -25,6 +25,6 @@ Witnesses
 Positive: 2 Negative: 43
 Condition exists (2:r4=1 /\ 0:r0=2 /\ (1:r1=0 \/ 1:r2=0) /\ 2:r3=0)
 Observation PIPE-C3m-claim-mark-before-queue Sometimes 2 43
-Time PIPE-C3m-claim-mark-before-queue 2.90
+Time PIPE-C3m-claim-mark-before-queue 2.60
 Hash=8a52052e50117a81517810e2d49517ed
 

@@ -27,15 +27,15 @@ expected: deadlock: F_SETPIPE_SZ waits for a reservation and its end doesn't wak
  13 Next        [] max=2 rsvw r/w=1/2 rd:- wr:z1
     r1 post->r_ret
  14 Next        [] max=2 rsvw r/w=1/2 rd:- wr:z1
-    r1 r_ret->r_begin
- 15 Next        [] max=2 rsvw r/w=1/2 rd:- wr:z1
-    r1 r_begin->r_lock
- 16 Next        [] max=2 rsvw r/w=1/2 rd:- wr:z1
-    r1 r_lock->post
- 17 Next        [] max=2 rsvw r/w=1/2 rd:- wr:z1
     f1 post->f_ret
- 18 Next        [] max=2 rsvw r/w=1/2 rd:- wr:z1
+ 15 Next        [] max=2 rsvw r/w=1/2 rd:- wr:z1
+    r1 r_ret->r_begin
+ 16 Next        [] max=2 rsvw r/w=1/2 rd:- wr:z1
     f1 f_ret->f_begin
+ 17 Next        [] max=2 rsvw r/w=1/2 rd:- wr:z1
+    r1 r_begin->r_lock
+ 18 Next        [] max=2 rsvw r/w=1/2 rd:- wr:z1
+    r1 r_lock->post
  19 Next        [] max=2 rsvw r/w=1/2 rd:- wr:z1
     f1 f_begin->fin
  20 Next        [] max=2 rsvw r/w=1/1 rd:- wr:z1

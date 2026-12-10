@@ -14,11 +14,11 @@ expected: deadlock: a write adds what fits, doesn't tell the readers and goes of
   6 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
     w1 post->w_fcopy
   7 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
-    w2 post->w_fcopy
-  8 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
     w1 w_fcopy->w_flock
-  9 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+  8 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
     r1 r_begin->r_lock
+  9 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    w2 post->w_fcopy
  10 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
     w2 w_fcopy->w_flock
  11 Next        [w2.1+] max=1 rsv=1 r/w=1/2 rd:- wr:-

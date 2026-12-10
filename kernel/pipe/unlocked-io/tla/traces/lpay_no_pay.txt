@@ -4,33 +4,30 @@ expected: violation: NoLostWakeup, a reader that made room in a full pipe takes 
   1 Initial     [] max=2 r/w=1/2 rd:- wr:-
     r1:r_begin w1:w_begin w2:w_begin
   2 Next        [] max=2 r/w=1/2 rd:- wr:-
-    w1 w_begin->w_lock
-  3 Next        [] max=2 r/w=1/2 rd:- wr:-
     w2 w_begin->w_lock
-  4 Next        [] max=2 r/w=1/2 rd:- wr:-
-    r1 r_begin->r_lock
-  5 Next        [] max=2 r/w=1/2 rd:- wr:-
-    r1 r_lock->post
-  6 Next        [] max=2 r/w=1/2 rd:- wr:-
-    r1 post->r_wait
-  7 Next        [] max=2 r/w=1/2 rd:<r1> wr:-
-  8 Next        [x x] max=2 r/w=1/2 rd:<r1> wr:-
+  3 Next        [x x] max=2 r/w=1/2 rd:- wr:-
     w2 w_lock->post; w2 owes rd1,sigr
-  9 Next        [x x] max=2 r/w=1/2 rd:- wr:-
-    w2 post->w_ret
- 10 Next        [x x] max=2 r/w=1/2 rd:- wr:-
-    r1 r_wait->r_relock
- 11 Next        [x x | x x] max=2 rw=1 r/w=1/2 rd:- wr:-
+  4 Next        [x x] max=2 r/w=1/2 rd:- wr:-
+    r1 r_begin->r_lock
+  5 Next        [x x] max=2 r/w=1/2 rd:- wr:-
+    w1 w_begin->w_lock
+  6 Next        [x x | x x] max=2 rw=1 r/w=1/2 rd:- wr:-
     w1 w_lock->post; w1 owes sigr
- 12 Next        [x x | x x] max=2 rw=1 r/w=1/2 rd:- wr:-
+  7 Next        [x x | x x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    w2 post->w_ret
+  8 Next        [x x | x x] max=2 rw=1 r/w=1/2 rd:- wr:-
     w2 w_ret->w_begin
- 13 Next        [x x | x x] max=2 rw=1 r/w=1/2 rd:- wr:-
+  9 Next        [x x | x x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    w2 w_begin->fin
+ 10 Next        [x x | x x] max=2 rw=1 r/w=1/2 rd:- wr:-
     w1 post->w_wait
- 14 Next        [x x | x x] max=2 rw=1 r/w=1/2 rd:- wr:<w1>
+ 11 Next        [x x | x x] max=2 rw=1 r/w=1/2 rd:- wr:<w1>
     w1 w_wait->w_wait2
- 15 Next        [x x | x x] max=2 rw=1 r/w=1/2 rd:- wr:<w1>
+ 12 Next        [x x | x x] max=2 rw=1 r/w=1/2 rd:- wr:<w1>
     w1 w_wait2->w_wait
- 16 Next        [x x] max=2 clm=1:r1 rw=1 r/w=1/2 rd:- wr:<w1>
-    r1 r_relock->post
- 17 Next        [x x] max=2 clm=1:r1 rw=1 r/w=1/2 rd:- wr:<w1>
+ 13 Next        [x x] max=2 clm=1:r1 rw=1 r/w=1/2 rd:- wr:<w1>
+    r1 r_lock->post
+ 14 Next        [x x] max=2 clm=1:r1 rw=1 r/w=1/2 rd:- wr:<w1>
     r1 post->r_fcopy
+ 15 Next        [x x] max=2 clm=1:r1 rw=1 r/w=1/1 rd:- wr:<w1>
+    w2 fin->done

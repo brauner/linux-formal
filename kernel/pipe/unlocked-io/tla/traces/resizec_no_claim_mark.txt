@@ -10,22 +10,22 @@ expected: deadlock: F_SETPIPE_SZ waits for a claim to go and isn't woken up when
   4 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 r/w=1/2 rd:- wr:-
     w1 w_lock->post; w1 owes rd1,sigr
   5 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 r/w=1/2 rd:- wr:-
-    w1 post->w_ret
-  6 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 r/w=1/2 rd:- wr:-
-    w1 w_ret->w_begin
-  7 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 r/w=1/2 rd:- wr:-
-    w1 w_begin->fin
-  8 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 r/w=1/1 rd:- wr:-
-    w1 fin->done
-  9 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 r/w=1/1 rd:- wr:-
     d1 d_begin->d_lock
- 10 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 clm=1:d1 r/w=1/1 rd:- wr:-
+  6 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 r/w=1/2 rd:- wr:-
+    w1 post->w_ret
+  7 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 clm=1:d1 r/w=1/2 rd:- wr:-
     d1 d_lock->post
- 11 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 clm=1:d1 r/w=1/1 rd:- wr:-
+  8 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 clm=1:d1 r/w=1/2 rd:- wr:-
     z1 z_lock->post
- 12 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 clm=1:d1 r/w=1/1 rd:- wr:-
+  9 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 clm=1:d1 r/w=1/2 rd:- wr:-
     z1 post->z_wcl
+ 10 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 clm=1:d1 r/w=1/2 rd:z1 wr:-
+ 11 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 clm=1:d1 r/w=1/2 rd:z1 wr:-
+    w1 w_ret->w_begin
+ 12 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 clm=1:d1 r/w=1/2 rd:z1 wr:-
+    w1 w_begin->fin
  13 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 clm=1:d1 r/w=1/1 rd:z1 wr:-
+    w1 fin->done
  14 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 clm=1:d1 r/w=1/1 rd:z1 wr:-
     d1 post->d_io
  15 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 clm=1:d1 r/w=1/1 rd:z1 wr:-

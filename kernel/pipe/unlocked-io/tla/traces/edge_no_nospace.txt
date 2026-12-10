@@ -4,43 +4,43 @@ expected: deadlock: a writer that got -EAGAIN because a splice had the room rese
   1 Initial     [] max=2 r/w=1/2 rd:- wr:-
     f1:f_begin r1:r_begin w1:w_begin
   2 Next        [] max=2 r/w=1/2 rd:- wr:-
-    r1 r_begin->r_lock
-  3 Next        [] max=2 r/w=1/2 rd:- wr:-
     f1 f_begin->f_lock
-  4 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+  3 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
     f1 f_lock->post
-  5 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
-    w1 w_begin->w_lock
-  6 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
-    f1 post->f_read
-  7 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
-    f1 f_read->f_link
-  8 Next        [f1.1] max=2 r/w=1/2 rd:- wr:-
-    f1 f_link->post; f1 owes rd1,sigr
-  9 Next        [] max=2 r/w=1/2 rd:- wr:-
-    r1 r_lock->post; r1 owes sigw
- 10 Next        [] max=2 r/w=1/2 rd:- wr:-
-    r1 post->r_ret
- 11 Next        [] max=2 r/w=1/2 rd:- wr:-
-    r1 r_ret->r_begin
- 12 Next        [] max=2 r/w=1/2 rd:- wr:-
+  4 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
     r1 r_begin->r_lock
- 13 Next        [] max=2 r/w=1/2 rd:- wr:-
+  5 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    f1 post->f_read
+  6 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    f1 f_read->f_link
+  7 Next        [f1.1] max=2 r/w=1/2 rd:- wr:-
+    f1 f_link->post; f1 owes rd1,sigr
+  8 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 r_lock->post; r1 owes sigw
+  9 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 post->r_ret
+ 10 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 r_ret->r_begin
+ 11 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 r_begin->r_lock
+ 12 Next        [] max=2 r/w=1/2 rd:- wr:-
     r1 r_lock->post
+ 13 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 post->r_wait
  14 Next        [] max=2 r/w=1/2 rd:- wr:-
     f1 post->f_ret
  15 Next        [] max=2 r/w=1/2 rd:- wr:-
     f1 f_ret->f_begin
  16 Next        [] max=2 r/w=1/2 rd:- wr:-
-    r1 post->r_wait
- 17 Next        [] max=2 r/w=1/2 rd:- wr:-
     f1 f_begin->f_lock
- 18 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+ 17 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
     f1 f_lock->post
+ 18 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    w1 w_begin->w_lock
  19 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
-    f1 post->f_read
- 20 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
     w1 w_lock->post; w1 err=EAGAIN; w1 owes rd1,sigr
+ 20 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    f1 post->f_read
  21 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
     f1 f_read->f_link
  22 Next        [] max=2 r/w=1/2 rd:- wr:-

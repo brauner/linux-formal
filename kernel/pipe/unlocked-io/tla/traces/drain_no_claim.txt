@@ -6,11 +6,11 @@ expected: violation: Integrity or NoBad (claim-mismatch), as two_no_claim for th
   2 Next        [] max=2 r/w=2/1 rd:- wr:-
     r1 r_begin->r_lock
   3 Next        [] max=2 r/w=2/1 rd:- wr:-
-    d1 d_begin->d_lock
-  4 Next        [] max=2 r/w=2/1 rd:- wr:-
     w1 w_begin->w_lock
-  5 Next        [w1.1 w1.2 | w1.3+] max=2 r/w=2/1 rd:- wr:-
+  4 Next        [w1.1 w1.2 | w1.3+] max=2 r/w=2/1 rd:- wr:-
     w1 w_lock->post; w1 owes rd1,sigr
+  5 Next        [w1.1 w1.2 | w1.3+] max=2 r/w=2/1 rd:- wr:-
+    d1 d_begin->d_lock
   6 Next        [w1.1 w1.2 | w1.3+] max=2 r/w=2/1 rd:- wr:-
     d1 d_lock->post
   7 Next        [w1.3+] max=2 r/w=2/1 rd:- wr:-

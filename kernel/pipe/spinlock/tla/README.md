@@ -3,9 +3,9 @@
 Design: the pipe lock becomes the spinlock of `rd_wait`, taken with
 spin_lock_irq(), and nothing that runs with it held sleeps or touches
 user memory. It is a design on top of work.pipe.mutex.legible at
-0d5958ff9f4f, not code. Line numbers below are of that tree (`p:` is
-fs/pipe.c, `s:` fs/splice.c) and say which code of the series a step
-of the design comes from.
+a5847e22f0ed, the series with the fix of F8, not code. Line numbers
+below are of that tree (`p:` is fs/pipe.c, `s:` fs/splice.c) and say
+which code of the series a step of the design comes from.
 
 `PipeSpin.tla` is `Pipe.tla` of [`../../unlocked-io/`](../../unlocked-io/tla/README.md)
 changed to the design. Everything the design keeps from the series is
@@ -68,12 +68,12 @@ and:
 
 ## Actions
 
-| Action | Design step, and the code at 0d5958ff9f4f it comes from |
+| Action | Design step, and the code at a5847e22f0ed it comes from |
 |---|---|
-| `W_Begin`, `W_Lock` | W1: the readers p:1193, was_empty p:1208, the merge units if the last buffer takes them now p:1209-1215, room or the wait, then `__pipe_reserve()` of the merge slot and the pages with no slot left for sleepers and the wakeups owed, as anon_pipe_write_fault() p:1044-1074 does (`WStart`, `WLoop`, `WFault`) |
-| `W_FCopy` | W2: the copies of anon_pipe_write_fault() without the lock p:1076-1108 |
-| `W_FLock` | W3: pipe_unreserve(), was_empty, anon_pipe_write_merge() or the revert, the pages, pipe_end_reserve(), p:1111-1136; the next W1 in the same hold (`WFRelock`) |
-| `W_Wait`, `W_Wait2`, `W_Relock` | the wait for room p:1286-1333 as at 0d5958ff9f4f, without the killable relock |
+| `W_Begin`, `W_Lock` | W1: the readers p:1189, was_empty p:1204, the merge units if the last buffer takes them now p:1205-1211, room or the wait, then `__pipe_reserve()` of the merge slot and the pages with no slot left for sleepers and the wakeups owed, as anon_pipe_write_fault() p:1040-1070 does (`WStart`, `WLoop`, `WFault`) |
+| `W_FCopy` | W2: the copies of anon_pipe_write_fault() without the lock p:1072-1104 |
+| `W_FLock` | W3: pipe_unreserve(), was_empty, anon_pipe_write_merge() or the revert, the pages, pipe_end_reserve(), p:1107-1132; the next W1 in the same hold (`WFRelock`) |
+| `W_Wait`, `W_Wait2`, `W_Relock` | the wait for room p:1282-1329 as at a5847e22f0ed, without the killable relock |
 | `W_Stk` | `SMALL_ONE_HOLD`: copy_from_user() of a write smaller than a page to the stack, before the lock; then `W_Lock` puts it in in one hold (`WSmall`) |
 | `R_Begin`, `R_Lock` | R1: anon_pipe_read() p:748, data or EOF or -EAGAIN or the wait as p:772-913, then the claim of the batch as pipe_copy_tail_fault() p:592-608 does, at most what was there at the first claim (pipe_tail_bytes()), and the writers owed told after the unlock p:609 (`RLoop`) |
 | `R_Copy` | R2: the copy of the claimed batch without page faults and without the lock (new); it may stop at a buffer that needs a fault |
@@ -82,7 +82,7 @@ and:
 | `R_FRelock` | R3: the relock p:615 and anon_pipe_read_fault() p:694-705: take out what was copied, pipe_unclaim(), the next batch in the same hold |
 | `R_WCl` | `NB_CLAIMED = "wait"`: an O_NONBLOCK read sleeps on rd_wait until the claim ends, as pipe_wait_unclaimed() p:490-505 does for F_SETPIPE_SZ, then starts over |
 | `R_Spin` | `NB_CLAIMED = "spin"`: an O_NONBLOCK read waits without the lock until the claim ends or its owner may block, then starts over |
-| `R_Wait`, `R_Relock`, `R_Ret` | as at 0d5958ff9f4f, without the killable relock |
+| `R_Wait`, `R_Relock`, `R_Ret` | as at a5847e22f0ed, without the killable relock |
 | `D_*`, `F_*`, `V_*`, `T_*`, `Z_*` | as in `Pipe.tla`, without the killable lock steps; a splice out of the pipe marks its claim as one whose owner may block |
 | `E_*`, `Post`, `Fin`, `Kill`, `Die` | as in `Pipe.tla` |
 
@@ -102,7 +102,6 @@ and the readers a write tells before the copy of its next batch;
 |---|---|
 | `NB_CLAIMED` | `"eagain"` (the design as written), `"wait"`, `"spin"` |
 | `SMALL_ONE_HOLD` | FALSE (the design as written: every write takes W1 to W3), TRUE |
-| `WRITABLE_MAX_FIRST` | FALSE (the code and the design), TRUE: pipe_writable() loads ->max_usage first, see F8 of the series model |
 
 ## Properties
 
@@ -144,195 +143,189 @@ the same name, with the safety configurations checking
 | `lnbrd` | liveness: as nbrd | 2 |  | yes |
 | `rfa`, `smallw`, `smallf` | small layouts for the checks against `ENABLED` of R2a and of the copy of a small write: a write() of two pages and a read() of two pages whose copy may fault; two write()s of 1 unit, whose copies may fault in `smallf`, and a read() of 1 unit | 2 |  |  |
 
-New configurations: `*_maxfirst` (the liveness layouts with the two loads
-of pipe_writable() as steps of their own, with `WRITABLE_MAX_FIRST`),
-`rfault_*` and `lrfault_*` (R2a), `nbrd*` and `lnbrd*` (`NB_CLAIMED`),
-`*_small_*` (`SMALL_ONE_HOLD`), and `_enabled` configurations for the
-new steps.
+New configurations: `rfault_*` and `lrfault_*` (R2a), `nbrd*` and
+`lnbrd*` (`NB_CLAIMED`), `*_small_*` (`SMALL_ONE_HOLD`), and `_enabled`
+configurations for the new steps. `FIX_MAX_FIRST`, the fix of F8 in the
+series, is on in every `*_fixed` configuration; `*_no_max_first` turn it
+off as in the series model.
 
 ## Results (jens, 2026-12-10)
 
-TLC 2.19, 2 workers and an 8g heap per configuration, 16 at a time pinned
-to the CPUs 224-239,480-495 of jens. `states` are distinct states. Every
-configuration came out as its first line says. TLC threw an exception
-while it printed the lasso of `starvetfifo_fixed`, after it had reported
-the violation; `starvet_fixed` and `starvetfifo_nofifo` show the same
-scenario with a trace. The counterexamples are in [`traces/`](traces/).
+TLC 2.19, 2 workers and an 8g heap per configuration, up to 16 at a time
+pinned to the CPUs 224-239,480-495 of jens, next to the runs of the series
+model; the times are those of a loaded machine. `states` are distinct
+states. Every configuration came out as its first line says. TLC threw an
+exception while it printed the lassos of `starvetfifo_fixed` and
+`starvetfifo_nofifo`, after it had reported the violations; `starvet_fixed`
+shows the same scenario with a trace. The counterexamples are in
+[`traces/`](traces/).
 
 | Configuration | Expected | Result | States | Time |
 |---|---|---|---|---|
-| `big_fixed` | pass | pass | 23933 | 03s |
-| `big_no_pay` | deadlock | deadlock | 9813 | 02s |
-| `big_no_was_empty` | deadlock | deadlock | 2647 | 02s |
-| `big_small_fixed` | pass | pass | 12723 | 03s |
-| `big_witness_sleepsforroom` | violation | violation | 151 | 01s |
-| `drain_fixed` | pass | pass | 3428 | 02s |
-| `drain_no_claim` | violation | violation | 790 | 01s |
-| `drain_witness_drainio` | violation | violation | 136 | 01s |
-| `edge_enabled` | pass | pass | 16970 | 13min48s |
-| `edge_fixed` | pass | pass | 16970 | 03s |
-| `edge_no_nospace` | deadlock | deadlock | 8968 | 02s |
-| `edge_no_recheck` | deadlock | deadlock | 10745 | 02s |
-| `edge_witness_edgewait` | violation | violation | 91 | 01s |
-| `edge_witness_nospace` | violation | violation | 34 | 01s |
-| `efault_fixed` | pass | pass | 175576 | 20s |
+| `big_fixed` | pass | pass | 18949 | 03s |
+| `big_no_pay` | deadlock | deadlock | 7183 | 02s |
+| `big_no_was_empty` | deadlock | deadlock | 2189 | 01s |
+| `big_small_fixed` | pass | pass | 9796 | 02s |
+| `big_witness_sleepsforroom` | violation | violation | 139 | 00s |
+| `drain_fixed` | pass | pass | 3428 | 01s |
+| `drain_no_claim` | violation | violation | 794 | 01s |
+| `drain_witness_drainio` | violation | violation | 143 | 00s |
+| `edge_enabled` | pass | pass | 16970 | 15min10s |
+| `edge_fixed` | pass | pass | 16970 | 02s |
+| `edge_no_nospace` | deadlock | deadlock | 8757 | 02s |
+| `edge_no_recheck` | deadlock | deadlock | 10888 | 02s |
+| `edge_witness_edgewait` | violation | violation | 105 | 01s |
+| `edge_witness_nospace` | violation | violation | 35 | 00s |
+| `efault_fixed` | pass | pass | 175576 | 18s |
 | `efault_small_fixed` | pass | pass | 61809 | 06s |
-| `eof_fixed` | pass | pass | 3668 | 02s |
+| `eof_fixed` | pass | pass | 3668 | 01s |
 | `eof_no_claim_eof` | violation | violation | 421 | 01s |
-| `fill_fixed` | pass | pass | 33435 | 04s |
-| `fill_no_reserve` | violation | violation | 110 | 01s |
-| `fill_small_fixed` | pass | pass | 19317 | 03s |
-| `fill_witness_counted` | violation | violation | 34 | 01s |
-| `fill_witness_staged` | violation | violation | 15 | 01s |
+| `fill_fixed` | pass | pass | 29740 | 03s |
+| `fill_no_reserve` | violation | violation | 102 | 01s |
+| `fill_small_fixed` | pass | pass | 16803 | 02s |
+| `fill_witness_counted` | violation | violation | 35 | 01s |
+| `fill_witness_staged` | violation | violation | 18 | 01s |
 | `fshort_fixed` | pass | pass | 8514 | 02s |
-| `fshort_no_short_mark` | deadlock | deadlock | 2989 | 02s |
-| `kill_fixed` | pass | pass | 174475 | 20s |
-| `kill_witness_done` | violation | violation | 1213 | 01s |
-| `killd_enabled` | pass | pass | 17814 | 02min43s |
-| `killd_fixed` | pass | pass | 17814 | 03s |
-| `killw_enabled` | pass | pass | 1938 | 44s |
+| `fshort_no_short_mark` | deadlock | deadlock | 3024 | 02s |
+| `kill_fixed` | pass | pass | 148653 | 15s |
+| `kill_witness_done` | violation | violation | 1182 | 01s |
+| `killd_enabled` | pass | pass | 17814 | 02min21s |
+| `killd_fixed` | pass | pass | 17814 | 04s |
+| `killw_enabled` | pass | pass | 1738 | 35s |
 | `lclaim_fixed` | pass | pass | 11845 | 04s |
 | `lclaim_no_claim_mark` | violation | violation | 11025 | 04s |
 | `ledge_fixed` | pass | pass | 13223 | 05s |
-| `ledge_no_nospace` | violation | violation | 8686 | 04s |
-| `lfill_fixed` | pass | pass | 23087 | 08s |
-| `lfill_maxfirst` | pass | pass | 19399 | 07s |
-| `lfill_small_fixed` | pass | pass | 18442 | 06s |
-| `lmix_fixed` | pass | pass | 598652 | 06min07s |
-| `lmix_maxfirst` | pass | pass | 586771 | 06min08s |
-| `lnbrd_fixed` | pass | pass | 10460 | 04s |
-| `lnbrd_returns` | pass | pass | 10460 | 03s |
+| `ledge_no_nospace` | violation | violation | 8686 | 03s |
+| `lfill_fixed` | pass | pass | 19399 | 06s |
+| `lfill_small_fixed` | pass | pass | 14754 | 04s |
+| `lmix_fixed` | pass | pass | 586771 | 05min50s |
+| `lnbrd_fixed` | pass | pass | 10460 | 03s |
+| `lnbrd_returns` | pass | pass | 10460 | 02s |
 | `lnbrd_spin_fixed` | pass | pass | 13035 | 04s |
 | `lnbrd_spin_returns` | pass | pass | 13035 | 03s |
 | `lnbrd_wait_fixed` | pass | pass | 12113 | 04s |
 | `lnbrd_wait_returns` | violation | violation | 12113 | 03s |
-| `lpass2_fixed` | pass | pass | 4042228 | 31min19s |
-| `lpass2_no_pass_on` | violation | violation | 286875 | 01min31s |
-| `lpass_fixed` | pass | pass | 687358 | 07min16s |
-| `lpass_maxfirst` | pass | pass | 312790 | 03min44s |
-| `lpass_witness_waitsbehindfault` | violation | violation | 489 | 01s |
-| `lpay_fixed` | pass | pass | 42093 | 15s |
-| `lpay_maxfirst` | pass | pass | 32359 | 12s |
-| `lpay_no_pay` | violation | violation | 13957 | 04s |
-| `lrd_fixed` | pass | pass | 13243 | 05s |
-| `lrd_no_pass_on` | violation | violation | 13206 | 04s |
+| `lpass2_fixed` | pass | pass | 4042228 | 50min18s |
+| `lpass2_no_pass_on` | violation | violation | 634226 | 03min07s |
+| `lpass_fixed` | pass | pass | 312790 | 03min29s |
+| `lpass_witness_waitsbehindfault` | violation | violation | 373 | 01s |
+| `lpay_fixed` | pass | pass | 32359 | 09s |
+| `lpay_no_pay` | violation | violation | 12709 | 04s |
+| `lrd_fixed` | pass | pass | 13243 | 04s |
+| `lrd_no_pass_on` | violation | violation | 13339 | 04s |
 | `lresize_fixed` | pass | pass | 1884 | 02s |
-| `lrfault_fixed` | pass | pass | 48006 | 14s |
-| `lrfault_no_nofault_first` | pass | pass | 37458 | 11s |
-| `lrfault_no_pay` | violation | violation | 13216 | 04s |
-| `lrw_fixed` | pass | pass | 49536 | 17s |
-| `lrw_maxfirst` | pass | pass | 41047 | 15s |
-| `lrw_small_fixed` | pass | pass | 15818 | 08s |
-| `lshort_fixed` | pass | pass | 10274 | 05s |
-| `lspl_fixed` | violation | violation | 11442 | 04s |
-| `lspl_maxfirst` | pass | pass | 80710 | 24s |
-| `ltee_fixed` | pass | pass | 22335 | 07s |
-| `ltee_maxfirst` | pass | pass | 21634 | 07s |
-| `ltee_no_snapshot` | pass | pass | 54537 | 15s |
-| `ltorn_fixed` | violation | violation | 3678141 | 23min30s |
-| `ltorn_maxfirst` | pass | pass | 2114930 | 19min36s |
-| `lvms_fixed` | pass | pass | 43679 | 13s |
-| `lvms_maxfirst` | pass | pass | 36077 | 12s |
-| `lvms_small_fixed` | pass | pass | 26695 | 08s |
-| `lvmsr_fixed` | violation | violation | 118192 | 35s |
-| `lvmsr_maxfirst` | pass | pass | 81492 | 27s |
-| `mix_fixed` | pass | pass | 157499 | 20s |
-| `nbrd_behind` | violation | violation | 174 | 01s |
-| `nbrd_data` | violation | violation | 186 | 01s |
-| `nbrd_fixed` | pass | pass | 4399 | 02s |
-| `nbrd_spin_behind` | pass | pass | 5195 | 02s |
-| `nbrd_spin_data` | violation | violation | 291 | 01s |
-| `nbrd_spin_enabled` | pass | pass | 5195 | 06min08s |
-| `nbrd_spin_fixed` | pass | pass | 5195 | 02s |
-| `nbrd_spin_witness_nbspins` | violation | violation | 235 | 01s |
-| `nbrd_wait_behind` | pass | pass | 4762 | 02s |
-| `nbrd_wait_data` | pass | pass | 4762 | 02s |
-| `nbrd_wait_enabled` | pass | pass | 4762 | 03min52s |
+| `lrfault_fixed` | pass | pass | 48006 | 11s |
+| `lrfault_no_nofault_first` | pass | pass | 37458 | 09s |
+| `lrfault_no_pay` | violation | violation | 19023 | 04s |
+| `lrw_fixed` | pass | pass | 41047 | 14s |
+| `lrw_small_fixed` | pass | pass | 14079 | 04s |
+| `lshort_fixed` | pass | pass | 10274 | 03s |
+| `lspl_fixed` | pass | pass | 80710 | 20s |
+| `lspl_no_max_first` | violation | violation | 18690 | 04s |
+| `ltee_fixed` | pass | pass | 21634 | 05s |
+| `ltee_no_snapshot` | pass | pass | 51730 | 12s |
+| `ltorn_fixed` | pass | pass | 2114930 | 27min01s |
+| `ltorn_no_max_first` | violation | violation | 1403315 | 08min46s |
+| `lvms_fixed` | pass | pass | 36077 | 09s |
+| `lvms_small_fixed` | pass | pass | 20981 | 06s |
+| `lvmsr_fixed` | pass | pass | 81492 | 19s |
+| `lvmsr_no_max_first` | violation | violation | 118192 | 23s |
+| `mix_fixed` | pass | pass | 153747 | 16s |
+| `nbrd_behind` | violation | violation | 183 | 00s |
+| `nbrd_data` | violation | violation | 185 | 00s |
+| `nbrd_fixed` | pass | pass | 4399 | 01s |
+| `nbrd_spin_behind` | pass | pass | 5195 | 01s |
+| `nbrd_spin_data` | violation | violation | 296 | 01s |
+| `nbrd_spin_enabled` | pass | pass | 5195 | 05min39s |
+| `nbrd_spin_fixed` | pass | pass | 5195 | 01s |
+| `nbrd_spin_witness_nbspins` | violation | violation | 247 | 01s |
+| `nbrd_wait_behind` | pass | pass | 4762 | 01s |
+| `nbrd_wait_data` | pass | pass | 4762 | 01s |
+| `nbrd_wait_enabled` | pass | pass | 4762 | 03min21s |
 | `nbrd_wait_fixed` | pass | pass | 4762 | 02s |
-| `nbrd_wait_witness_nbwaitsforclaim` | violation | violation | 234 | 01s |
-| `nbrd_witness_nbturnedaway` | violation | violation | 153 | 01s |
-| `poll_fixed` | pass | pass | 18648 | 03s |
-| `poll_no_nospace` | deadlock | deadlock | 10189 | 02s |
+| `nbrd_wait_witness_nbwaitsforclaim` | violation | violation | 230 | 01s |
+| `nbrd_witness_nbturnedaway` | violation | violation | 138 | 00s |
+| `poll_fixed` | pass | pass | 18648 | 02s |
+| `poll_no_nospace` | deadlock | deadlock | 10202 | 02s |
 | `pollfirst_fixed` | pass | pass | 20580 | 03s |
-| `pollfirst_no_recheck` | deadlock | deadlock | 12889 | 02s |
+| `pollfirst_no_recheck` | deadlock | deadlock | 13010 | 02s |
 | `resize_fixed` | pass | pass | 1159 | 01s |
 | `resize_no_unreserve_wake` | deadlock | deadlock | 1159 | 01s |
-| `resize_witness_shrinkwaits` | violation | violation | 50 | 00s |
-| `resizec_enabled` | pass | pass | 7818 | 06min47s |
+| `resize_witness_shrinkwaits` | violation | violation | 59 | 00s |
+| `resizec_enabled` | pass | pass | 7818 | 06min28s |
 | `resizec_fixed` | pass | pass | 7818 | 02s |
-| `resizec_no_claim_mark` | deadlock | deadlock | 7235 | 02s |
-| `resizec_witness_shrinkwaits` | violation | violation | 71 | 01s |
+| `resizec_no_claim_mark` | deadlock | deadlock | 7205 | 02s |
+| `resizec_witness_shrinkwaits` | violation | violation | 60 | 01s |
 | `resizenb_fixed` | pass | pass | 1250 | 01s |
 | `resizenb_no_nospace` | deadlock | deadlock | 1159 | 01s |
-| `resizenb_no_resize_rsv` | violation | violation | 46 | 01s |
-| `rfa_enabled` | pass | pass | 175 | 01min12s |
-| `rfault_fixed` | pass | pass | 19064 | 03s |
-| `rfault_no_nofault_first` | violation | violation | 237 | 01s |
-| `rfault_witness_r2a` | violation | violation | 257 | 01s |
-| `room_fixed` | pass | pass | 21163 | 04s |
-| `room_maxfirst_no_room_check` | deadlock | deadlock | 13809 | 03s |
-| `room_no_room_check` | deadlock | deadlock | 17623 | 04s |
-| `rw_fixed` | pass | pass | 150986 | 16s |
-| `rw_no_merge_room` | violation | violation | 3059 | 02s |
-| `rw_no_was_empty` | deadlock | deadlock | 2684 | 02s |
-| `rw_no_write_reserve` | violation | violation | 242 | 01s |
-| `rw_small_fixed` | pass | pass | 30120 | 05s |
-| `rw_small_witness_small` | violation | violation | 5 | 01s |
-| `rw_witness_batch` | violation | violation | 240 | 01s |
-| `rw_witness_done` | violation | violation | 140773 | 14s |
-| `rw_witness_mergedintoclaim` | violation | violation | 749 | 01s |
-| `rw_witness_mergerevert` | violation | violation | 2818 | 02s |
-| `rw_witness_sleepsfordata` | violation | violation | 71 | 01s |
-| `rw_witness_writefault` | violation | violation | 14 | 01s |
-| `rw_witness_writereserved` | violation | violation | 149 | 01s |
-| `short_enabled` | pass | pass | 6007 | 05min24s |
+| `resizenb_no_resize_rsv` | violation | violation | 44 | 01s |
+| `rfa_enabled` | pass | pass | 175 | 01min52s |
+| `rfault_fixed` | pass | pass | 19064 | 02s |
+| `rfault_no_nofault_first` | violation | violation | 261 | 01s |
+| `rfault_witness_r2a` | violation | violation | 233 | 01s |
+| `room_fixed` | pass | pass | 17278 | 03s |
+| `room_no_room_check` | deadlock | deadlock | 13403 | 03s |
+| `rw_fixed` | pass | pass | 150986 | 14s |
+| `rw_no_merge_room` | violation | violation | 3047 | 01s |
+| `rw_no_was_empty` | deadlock | deadlock | 2665 | 01s |
+| `rw_no_write_reserve` | violation | violation | 230 | 01s |
+| `rw_small_fixed` | pass | pass | 30120 | 04s |
+| `rw_small_witness_small` | violation | violation | 5 | 00s |
+| `rw_witness_batch` | violation | violation | 269 | 00s |
+| `rw_witness_done` | violation | violation | 140773 | 11s |
+| `rw_witness_mergedintoclaim` | violation | violation | 695 | 01s |
+| `rw_witness_mergerevert` | violation | violation | 2692 | 01s |
+| `rw_witness_sleepsfordata` | violation | violation | 54 | 01s |
+| `rw_witness_writefault` | violation | violation | 16 | 01s |
+| `rw_witness_writereserved` | violation | violation | 117 | 00s |
+| `short_enabled` | pass | pass | 6007 | 04min53s |
 | `short_fixed` | pass | pass | 6007 | 02s |
-| `short_no_short_mark` | deadlock | deadlock | 3331 | 02s |
-| `sigio_fixed` | pass | pass | 14268 | 03s |
-| `sigio_no_nospace` | deadlock | deadlock | 11650 | 03s |
-| `smallf_enabled` | pass | pass | 360 | 06s |
-| `smallw_enabled` | pass | pass | 360 | 06s |
-| `sock_fixed` | pass | pass | 13001 | 03s |
-| `sock_no_reserve` | violation | violation | 121 | 01s |
-| `sock_small_fixed` | pass | pass | 10451 | 03s |
-| `starve3_fixed` | violation | violation | 426858 | 55s |
-| `starve3fifo_fixed` | violation | violation | 476106 | 01min01s |
-| `starve3fifo_nofifo` | violation | violation | 441320 | 01min07s |
-| `starve_fixed` | violation | violation | 215962 | 29s |
-| `starve_small_fixed` | violation | violation | 189084 | 24s |
-| `starvea_fixed` | violation | violation | 231906 | 30s |
-| `starveafifo_fixed` | violation | violation | 248906 | 32s |
-| `starveafifo_nofifo` | violation | violation | 255142 | 39s |
-| `starvefifo_fixed` | violation | violation | 234798 | 30s |
-| `starvefifo_nofifo` | violation | violation | 240154 | 37s |
-| `starvefifo_safe` | pass | pass | 36468 | 04s |
-| `starvefifo_witness_behindsplice` | violation | violation | 18 | 01s |
-| `starvefifo_witness_queuedbehind` | violation | violation | 7 | 01s |
-| `starver_fixed` | violation | violation | 231906 | 30s |
-| `starver_witness_slotleft` | violation | violation | 2875 | 01s |
-| `starverfifo_fixed` | violation | violation | 248906 | 33s |
-| `starverfifo_nofifo` | violation | violation | 255142 | 40s |
-| `starvet_fixed` | violation | violation | 310792 | 39s |
-| `starvetfifo_fixed` | violation | violation (TLC threw while it printed the lasso) | - | - |
-| `starvetfifo_nofifo` | violation | violation | 352190 | 44s |
-| `starvev_fixed` | violation | violation | 81064 | 12s |
-| `starvevfifo_fixed` | violation | violation | 87900 | 14s |
-| `starvevfifo_nofifo` | violation | violation | 90416 | 16s |
-| `tee_enabled` | pass | pass | 10070 | 06min12s |
-| `tee_fixed` | pass | pass | 10070 | 02s |
-| `tee_no_snapshot` | pass | pass | 27746 | 04s |
-| `two_enabled` | pass | pass | 3155 | 16min36s |
+| `short_no_short_mark` | deadlock | deadlock | 3191 | 01s |
+| `sigio_fixed` | pass | pass | 14268 | 02s |
+| `sigio_no_nospace` | deadlock | deadlock | 11444 | 02s |
+| `smallf_enabled` | pass | pass | 360 | 11s |
+| `smallw_enabled` | pass | pass | 360 | 11s |
+| `sock_fixed` | pass | pass | 10835 | 02s |
+| `sock_no_reserve` | violation | violation | 142 | 00s |
+| `sock_small_fixed` | pass | pass | 8285 | 02s |
+| `starve3_fixed` | violation | violation | 426858 | 43s |
+| `starve3fifo_fixed` | violation | violation | 476106 | 49s |
+| `starve3fifo_nofifo` | violation | violation | 481726 | 58s |
+| `starve_fixed` | violation | violation | 215962 | 24s |
+| `starve_small_fixed` | violation | violation | 189084 | 20s |
+| `starvea_fixed` | violation | violation | 231906 | 25s |
+| `starveafifo_fixed` | violation | violation | 248906 | 27s |
+| `starveafifo_nofifo` | violation | violation | 255142 | 32s |
+| `starvefifo_fixed` | violation | violation | 234798 | 26s |
+| `starvefifo_nofifo` | violation | violation | 240154 | 32s |
+| `starvefifo_safe` | pass | pass | 36468 | 03s |
+| `starvefifo_witness_behindsplice` | violation | violation | 14 | 00s |
+| `starvefifo_witness_queuedbehind` | violation | violation | 7 | 00s |
+| `starver_fixed` | violation | violation | 231906 | 26s |
+| `starver_witness_slotleft` | violation | violation | 2919 | 01s |
+| `starverfifo_fixed` | violation | violation | 248906 | 27s |
+| `starverfifo_nofifo` | violation | violation | 255142 | 34s |
+| `starvet_fixed` | violation | violation | 310792 | 34s |
+| `starvetfifo_fixed` | violation | violation | - | - |
+| `starvetfifo_nofifo` | violation | violation | - | - |
+| `starvev_fixed` | violation | violation | 81064 | 10s |
+| `starvevfifo_fixed` | violation | violation | 87900 | 11s |
+| `starvevfifo_nofifo` | violation | violation | 90416 | 14s |
+| `tee_enabled` | pass | pass | 9664 | 05min16s |
+| `tee_fixed` | pass | pass | 9664 | 02s |
+| `tee_no_snapshot` | pass | pass | 27079 | 03s |
+| `two_enabled` | pass | pass | 3155 | 23min38s |
 | `two_fixed` | pass | pass | 3155 | 01s |
-| `two_no_claim` | violation | violation | 685 | 01s |
+| `two_no_claim` | violation | violation | 672 | 01s |
 | `two_no_claim_mark` | deadlock | deadlock | 2156 | 01s |
-| `two_witness_claimturnsaway` | violation | violation | 159 | 01s |
-| `vms_fixed` | pass | pass | 23859 | 03s |
+| `two_witness_claimturnsaway` | violation | violation | 144 | 00s |
+| `vms_fixed` | pass | pass | 20859 | 03s |
 | `vms_no_reserve` | violation | violation | 132 | 01s |
-| `vms_no_room_check` | deadlock | deadlock | 14539 | 02s |
-| `vms_small_fixed` | pass | pass | 15474 | 03s |
-| `vms_witness_vmsget` | violation | violation | 17 | 01s |
-| `vmsf_fixed` | pass | pass | 319974 | 19s |
-| `vmsf_small_fixed` | pass | pass | 166325 | 12s |
+| `vms_no_room_check` | deadlock | deadlock | 11890 | 02s |
+| `vms_small_fixed` | pass | pass | 12474 | 02s |
+| `vms_witness_vmsget` | violation | violation | 21 | 00s |
+| `vmsf_fixed` | pass | pass | 253440 | 22s |
+| `vmsf_small_fixed` | pass | pass | 134720 | 11s |
 
 
 ## Running

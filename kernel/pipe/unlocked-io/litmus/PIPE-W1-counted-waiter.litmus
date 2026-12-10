@@ -14,10 +14,10 @@ C PIPE-W1-counted-waiter
  * who made the room doesn't see the count (1:r1=0) or doesn't find the
  * writer on the queue (1:r2=0).  m is the pipe lock.
  *
- * Code (work.pipe.mutex.legible at 0d5958ff9f4f, fs/pipe.c): 1310-1315
- * the wait in anon_pipe_write(), 1929-1936 pipe_wait_writable(), 943-950
- * pipe_writable(), 379-392 pipe_check_space(), 398-408
- * pipe_end_reserve().
+ * Code (work.pipe.mutex.legible at a5847e22f0ed, fs/pipe.c): 1306-1311
+ * the wait in anon_pipe_write(), 1924-1931 pipe_wait_writable(), 943-946
+ * pipe_writable() with pipe_is_full_lockless() (include/linux/pipe_fs_i.h
+ * 254-263), 379-392 pipe_check_space(), 398-408 pipe_end_reserve().
  *)
 
 {
