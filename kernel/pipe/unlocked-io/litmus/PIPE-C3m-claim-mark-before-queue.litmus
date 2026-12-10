@@ -1,0 +1,82 @@
+C PIPE-C3m-claim-mark-before-queue
+
+(*
+ * Expected: Sometimes
+ *
+ * PIPE-C3 with the reader putting itself on the queue only after it
+ * looked, which pipe_claimed() forbids: "Whoever is going to sleep must
+ * be on pipe->rd_wait before it calls this."  Only the owner of a claim
+ * clears the mark, and it may clear a mark it didn't see.  The comment above pipe_claimed() says why that is fine:
+ * "A mark that is cleared under someone who then finds the next claim
+ * comes with a wakeup that makes them look and leave it again."
+ *
+ * A mark of someone else is left (cw=1).  Owner A ends its claim, finds
+ * that mark, clears it and wakes up the queue.  Meanwhile reader W puts
+ * itself on the queue and leaves its own mark, which A's clear may wipe
+ * out.  Then B claims the tail (after A, with the pipe locked: B sees
+ * endA) and W finds B's claim and sleeps.  W must have been woken up by
+ * A, or its mark must survive for B's end of the claim to find.
+ *
+ * Bad outcome: B's claim is after A's (2:r4=1), W sleeps on it
+ * (0:r0=2), A didn't wake W (1:r1=0 or 1:r2=0) and B's end doesn't see
+ * the mark (2:r3=0).  m is the pipe lock.
+ *
+ * Code (work.pipe.mutex at 1410865e2680): include/linux/pipe_fs_i.h
+ * 255-276 (the comment) and 278-288; fs/pipe.c 305-314, 324-329.
+ *)
+
+{
+	claimed=1;
+	cw=1;
+	1:r2=0;
+}
+
+P0(int *claimed, int *cw, int *onq, spinlock_t *wq)
+{
+	int r0;
+
+	WRITE_ONCE(*cw, 1);
+	smp_mb();
+	r0 = READ_ONCE(*claimed);
+	spin_lock(wq);
+	WRITE_ONCE(*onq, 1);
+	spin_unlock(wq);
+}
+
+P1(int *claimed, int *cw, int *onq, int *endA, spinlock_t *wq, spinlock_t *m)
+{
+	int r1;
+	int r2;
+
+	spin_lock(m);
+	WRITE_ONCE(*claimed, 0);
+	smp_mb();
+	r1 = READ_ONCE(*cw);
+	if (r1)
+		WRITE_ONCE(*cw, 0);
+	WRITE_ONCE(*endA, 1);
+	spin_unlock(m);
+	if (r1) {
+		spin_lock(wq);
+		r2 = READ_ONCE(*onq);
+		spin_unlock(wq);
+	}
+}
+
+P2(int *claimed, int *cw, int *endA, spinlock_t *m)
+{
+	int r3;
+	int r4;
+
+	spin_lock(m);
+	r4 = READ_ONCE(*endA);
+	WRITE_ONCE(*claimed, 2);
+	spin_unlock(m);
+	spin_lock(m);
+	WRITE_ONCE(*claimed, 0);
+	smp_mb();
+	r3 = READ_ONCE(*cw);
+	spin_unlock(m);
+}
+
+exists (2:r4=1 /\ 0:r0=2 /\ (1:r1=0 \/ 1:r2=0) /\ 2:r3=0)

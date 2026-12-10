@@ -1,0 +1,47 @@
+C PIPE-N4-poll-second-look-two-loads
+
+(*
+ * Expected: Never
+ *
+ * PIPE-N1 with the two words that pipe_full() takes.  poll()'s second
+ * look loads ->head_tail and then ->max_usage, and nothing orders the
+ * two loads.  The end of the reservation stores ->max_usage in
+ * pipe_unreserve() and then ->head when it links what it read, and
+ * nothing orders the two stores either.  Here the reservation of 2
+ * slots ends with 1 buffer linked: max 0 -> 2, head 0 -> 1.  poll() sees
+ * no room when head >= max: (0,0) and (1,0).
+ *
+ * Bad outcome: poll() sees an old max (0:r1=0) whatever head it sees,
+ * and pipe_check_space() doesn't see the mark (1:r2=0).
+ *
+ * Code (work.pipe.mutex at 1410865e2680): fs/pipe.c 1587-1591,
+ * 2368-2369, 404-414; fs/splice.c 1403-1406 (splice_private_to_pipe()).
+ *)
+
+{
+	max=0;
+	head=0;
+}
+
+P0(int *max, int *head, int *nsp)
+{
+	int r0;
+	int r1;
+
+	WRITE_ONCE(*nsp, 1);
+	smp_mb();
+	r0 = READ_ONCE(*head);
+	r1 = READ_ONCE(*max);
+}
+
+P1(int *max, int *head, int *nsp)
+{
+	int r2;
+
+	WRITE_ONCE(*max, 2);
+	WRITE_ONCE(*head, 1);
+	smp_mb();
+	r2 = READ_ONCE(*nsp);
+}
+
+exists (0:r1=0 /\ 1:r2=0)

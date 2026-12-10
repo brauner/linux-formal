@@ -1,0 +1,59 @@
+expected: deadlock: F_SETPIPE_SZ waits for a claim to go and isn't woken up when it does
+
+** Deadlock reached
+  1 Initial     [] max=2 r/w=1/2 rd:- wr:-
+    d1:d_begin w1:w_begin z1:z_begin
+  2 Next        [] max=2 r/w=1/2 rd:- wr:-
+    w1 w_begin->w_lock
+  3 Next        [] max=2 r/w=1/2 rd:- wr:-
+    z1 z_begin->z_lock
+  4 Next        [] max=2 r/w=1/2 rd:- wr:-
+    d1 d_begin->d_lock
+  5 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 r/w=1/2 rd:- wr:-
+    w1 w_lock->post; w1 owes rd1,sigr
+  6 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 r/w=1/2 rd:- wr:-
+    w1 post->w_ret
+  7 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 r/w=1/2 rd:- wr:-
+    w1 w_ret->w_begin
+  8 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 clm=1:d1 r/w=1/2 rd:- wr:-
+    d1 d_lock->post
+  9 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 clm=1:d1 r/w=1/2 rd:- wr:-
+    z1 z_lock->post
+ 10 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 clm=1:d1 r/w=1/2 rd:- wr:-
+    z1 post->z_wcl
+ 11 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 clm=1:d1 r/w=1/2 rd:z1 wr:-
+ 12 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 clm=1:d1 r/w=1/2 rd:z1 wr:-
+    w1 w_begin->fin
+ 13 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 clm=1:d1 r/w=1/2 rd:z1 wr:-
+    d1 post->d_io
+ 14 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 clm=1:d1 r/w=1/2 rd:z1 wr:-
+    d1 d_io->d_relock
+ 15 Next        [w1.3 w1.4] max=2 r/w=1/2 rd:z1 wr:-
+    d1 d_relock->post
+ 16 Next        [w1.3 w1.4] max=2 r/w=1/2 rd:z1 wr:-
+    d1 post->d_ret
+ 17 Next        [w1.3 w1.4] max=2 r/w=1/2 rd:z1 wr:-
+    d1 d_ret->d_begin
+ 18 Next        [w1.3 w1.4] max=2 r/w=1/2 rd:z1 wr:-
+    d1 d_begin->d_lock
+ 19 Next        [w1.3 w1.4] max=2 clm=1:d1 r/w=1/2 rd:z1 wr:-
+    d1 d_lock->post
+ 20 Next        [w1.3 w1.4] max=2 clm=1:d1 r/w=1/2 rd:z1 wr:-
+    d1 post->d_io
+ 21 Next        [w1.3 w1.4] max=2 clm=1:d1 r/w=1/2 rd:z1 wr:-
+    d1 d_io->d_relock
+ 22 Next        [] max=2 r/w=1/2 rd:z1 wr:-
+    d1 d_relock->post
+ 23 Next        [] max=2 r/w=1/2 rd:z1 wr:-
+    d1 post->d_ret
+ 24 Next        [] max=2 r/w=1/2 rd:z1 wr:-
+    d1 d_ret->d_begin
+ 25 Next        [] max=2 r/w=1/2 rd:z1 wr:-
+    d1 d_begin->d_lock
+ 26 Next        [] max=2 r/w=1/2 rd:z1 wr:-
+    d1 d_lock->post
+ 27 Next        [] max=2 r/w=1/2 rd:z1 wr:-
+    d1 post->d_wait
+ 28 Next        [] max=2 r/w=1/1 rd:z1 wr:-
+    w1 fin->done
+ 29 Next        [] max=2 r/w=1/1 rd:d1 z1 wr:-

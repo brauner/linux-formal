@@ -1,0 +1,44 @@
+expected: violation: NoLostWakeup, the reader a claim turned away isn't woken up when the claim ends
+
+** Temporal properties were violated
+  1 Initial     [] max=2 r/w=2/1 rd:- wr:-
+    d1:d_begin r1:r_begin w1:w_begin
+  2 Next        [] max=2 r/w=2/1 rd:- wr:-
+    r1 r_begin->r_lock
+  3 Next        [] max=2 r/w=2/1 rd:- wr:-
+    r1 r_lock->post
+  4 Next        [] max=2 r/w=2/1 rd:- wr:-
+    r1 post->r_wait
+  5 Next        [] max=2 r/w=2/1 rd:- wr:-
+    w1 w_begin->w_lock
+  6 Next        [x x] max=2 r/w=2/1 rd:- wr:-
+    w1 w_lock->post; w1 owes rd1,sigr
+  7 Next        [x x] max=2 r/w=2/1 rd:- wr:-
+    w1 post->w_ret
+  8 Next        [x x] max=2 r/w=2/1 rd:- wr:-
+    r1 r_wait->r_relock
+  9 Next        [x x] max=2 r/w=2/1 rd:- wr:-
+    d1 d_begin->d_lock
+ 10 Next        [x x] max=2 r/w=2/1 rd:- wr:-
+    w1 w_ret->w_begin
+ 11 Next        [x x] max=2 r/w=2/1 rd:- wr:-
+    w1 w_begin->fin
+ 12 Next        [x x] max=2 r/w=2/0 rd:- wr:-
+    w1 fin->done
+ 13 Next        [x x] max=2 clm=1:d1 r/w=2/0 rd:- wr:-
+    d1 d_lock->post
+ 14 Next        [x x] max=2 clm=1:d1 r/w=2/0 rd:- wr:-
+    r1 r_relock->post
+ 15 Next        [x x] max=2 clm=1:d1 r/w=2/0 rd:- wr:-
+    d1 post->d_io
+ 16 Next        [x x] max=2 clm=1:d1 r/w=2/0 rd:- wr:-
+    d1 d_io->d_relock
+ 17 Next        [x x] max=2 clm=1:d1 r/w=2/0 rd:- wr:-
+    r1 post->r_wait
+ 18 Next        [x x] max=2 clm=1:d1 r/w=2/0 rd:<r1> wr:-
+ 19 Next        [] max=2 r/w=2/0 rd:<r1> wr:-
+    d1 d_relock->post
+ 20 Next        [] max=2 r/w=2/0 rd:<r1> wr:-
+    d1 post->d_ret
+ 21 Next        [] max=2 r/w=2/0 rd:<r1> wr:-
+    d1 d_ret->d_begin

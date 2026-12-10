@@ -100,6 +100,12 @@ Mounts, [`kernel/mount/`](kernel/mount/):
 | [`gp-on-demand-proposal/`](kernel/mount/gp-on-demand-proposal/) | unmounting without a grace period when nothing else holds the mounts | TLA+, LKMM litmus, Dartagnan, CBMC, trace validation | proposed |
 | [`gp-on-demand/`](kernel/mount/gp-on-demand/) | the same series in its first shapes | TLA+ | not merged |
 
+Pipes, [`kernel/pipe/`](kernel/pipe/):
+
+| Model | What it models | Methods | Status |
+|---|---|---|---|
+| [`unlocked-io/`](kernel/pipe/unlocked-io/) | the pipe without the lock across blocking I/O: claims on the tail for splice() out of the pipe and read() into faulting memory, reservations for splice() into the pipe through the private pipe of the task, write() copying aside, vmsplice() pinning without the lock, pipe_release() without the lock, and who is told about room and data | TLA+, LKMM litmus | proposed |
+
 Superblocks, [`kernel/super/`](kernel/super/):
 
 | Model | What it models | Methods | Status |
@@ -188,6 +194,17 @@ finding. In short:
   of mnt_get_count() is load-bearing in a way the TLA+ model can't show,
   and the three outer ones are redundant.
   [`kernel/mount/gp-on-demand-proposal/`](kernel/mount/gp-on-demand-proposal/)
+- **The pipe without the lock across blocking I/O**: with every
+  protection of the series on nothing is lost, duplicated or reordered,
+  write() and vmsplice() return what they added, and nobody sleeps on
+  room or data that is there, also while someone else's page fault or
+  splice I/O never ends. Every rule of who is told is load-bearing. On
+  weakly ordered CPUs the end of a reservation has to tell whenever the
+  pipe has room and not only when slots were left over, which it does.
+  A task that sleeps for room next to a splice loop has no progress
+  guarantee: a single free slot goes to whoever is first, and that can
+  be the splice for ever.
+  [`kernel/pipe/unlocked-io/`](kernel/pipe/unlocked-io/)
 
 ## Reading a TLA+ directory
 

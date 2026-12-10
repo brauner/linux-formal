@@ -1,0 +1,55 @@
+expected: violation: NoLostWakeup, the writer that got the exclusive wakeup takes a page fault that never ends and doesn't wake up the next one, which sleeps on room that is there
+
+** Temporal properties were violated
+  1 Initial     [] max=1 r/w=1/3 rd:- wr:-
+    r1:r_begin w0:w_begin w1:w_begin w2:w_begin
+  2 Next        [] max=1 r/w=1/3 rd:- wr:-
+    w0 w_begin->w_lock
+  3 Next        [] max=1 r/w=1/3 rd:- wr:-
+    r1 r_begin->r_lock
+  4 Next        [] max=1 r/w=1/3 rd:- wr:-
+    w2 w_begin->w_lock
+  5 Next        [] max=1 r/w=1/3 rd:- wr:-
+    w1 w_begin->w_lock
+  6 Next        [] max=1 rw=1 r/w=1/3 rd:- wr:-
+    w1 w_lock->post
+  7 Next        [x x] max=1 rw=1 r/w=1/3 rd:- wr:-
+    w0 w_lock->post; w0 owes rd1,sigr
+  8 Next        [x x] max=1 rw=1 r/w=1/3 rd:- wr:-
+    w1 post->w_acopy
+  9 Next        [x x] max=1 rw=1 r/w=1/3 rd:- wr:-
+    w0 post->w_ret
+ 10 Next        [x x] max=1 rw=1 r/w=1/3 rd:- wr:-
+    w1 w_acopy->w_alock
+ 11 Next        [x x] max=1 rw=1 r/w=1/3 rd:- wr:-
+    w1 w_alock->post; w1 owes sigr
+ 12 Next        [x x] max=1 rw=1 r/w=1/3 rd:- wr:-
+    w0 w_ret->w_begin
+ 13 Next        [x x] max=1 rw=1 r/w=1/3 rd:- wr:-
+    w0 w_begin->fin
+ 14 Next        [x x] max=1 rw=2 r/w=1/3 rd:- wr:-
+    w2 w_lock->post; w2 owes sigr
+ 15 Next        [x x] max=1 rw=2 r/w=1/2 rd:- wr:-
+    w0 fin->done
+ 16 Next        [x x] max=1 rw=2 r/w=1/2 rd:- wr:-
+    w2 post->w_wait
+ 17 Next        [x x] max=1 rw=2 r/w=1/2 rd:- wr:-
+    w1 post->w_wait
+ 18 Next        [x x] max=1 rw=2 r/w=1/2 rd:- wr:<w2>
+    w2 w_wait->w_wait2
+ 19 Next        [x x] max=1 rw=2 r/w=1/2 rd:- wr:<w2> <w1>
+    w1 w_wait->w_wait2
+ 20 Next        [x x] max=1 rw=2 r/w=1/2 rd:- wr:<w2> <w1>
+    w1 w_wait2->w_wait
+ 21 Next        [] max=1 rw=2 r/w=1/2 rd:- wr:<w2> <w1>
+    r1 r_lock->post; r1 owes sigw,wr1
+ 22 Next        [] max=1 rw=2 r/w=1/2 rd:- wr:<w1>
+    r1 post->r_ret
+ 23 Next        [] max=1 rw=2 r/w=1/2 rd:- wr:<w1>
+    w2 w_wait2->w_relock
+ 24 Next        [] max=1 rw=2 r/w=1/2 rd:- wr:<w1>
+    r1 r_ret->r_begin
+ 25 Next        [] max=1 rw=2 r/w=1/2 rd:- wr:<w1>
+    w2 w_relock->post
+ 26 Next        [] max=1 rw=2 r/w=1/2 rd:- wr:<w1>
+    w2 post->w_acopy

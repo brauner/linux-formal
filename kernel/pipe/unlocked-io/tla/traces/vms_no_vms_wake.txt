@@ -1,0 +1,60 @@
+expected: deadlock: a reader makes room while vmsplice() gets its pages, the call returns what fitted when it looked and its caller waits for an EPOLLET event that never comes, as nobody takes anything out of a full pipe
+
+** Deadlock reached
+  1 Initial     [] max=2 r/w=1/2 rd:- wr:-
+    r1:r_begin v1:v_begin w1:w_begin
+  2 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 r_begin->r_lock
+  3 Next        [] max=2 r/w=1/2 rd:- wr:-
+    w1 w_begin->w_lock
+  4 Next        [w1.1+] max=2 r/w=1/2 rd:- wr:-
+    w1 w_lock->post; w1 owes rd1,sigr
+  5 Next        [w1.1+] max=2 r/w=1/2 rd:- wr:-
+    w1 post->w_ret
+  6 Next        [w1.1+] max=2 r/w=1/2 rd:- wr:-
+    v1 v_begin->v_look
+  7 Next        [w1.1+] max=2 r/w=1/2 rd:- wr:-
+    v1 v_look->v_get
+  8 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 r_lock->post; r1 owes sigw
+  9 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 post->r_ret
+ 10 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 r_ret->r_begin
+ 11 Next        [] max=2 r/w=1/2 rd:- wr:-
+    v1 v_get->v_link
+ 12 Next        [v1.1 v1.2] max=2 nsp r/w=1/2 rd:- wr:-
+    v1 v_link->post; v1 owes rd1,sigr
+ 13 Next        [v1.1 v1.2] max=2 nsp r/w=1/2 rd:- wr:-
+    r1 r_begin->r_lock
+ 14 Next        [v1.2] max=2 nsp r/w=1/2 rd:- wr:-
+    r1 r_lock->post; r1 owes sigw
+ 15 Next        [v1.2] max=2 nsp r/w=1/2 rd:- wr:-
+    r1 post->r_ret
+ 16 Next        [v1.2] max=2 nsp r/w=1/2 rd:- wr:-
+    r1 r_ret->r_begin
+ 17 Next        [v1.2] max=2 nsp r/w=1/2 rd:- wr:-
+    r1 r_begin->r_lock
+ 18 Next        [] max=2 nsp r/w=1/2 rd:- wr:-
+    r1 r_lock->post; r1 owes sigw
+ 19 Next        [] max=2 nsp r/w=1/2 rd:- wr:-
+    r1 post->r_ret
+ 20 Next        [] max=2 nsp r/w=1/2 rd:- wr:-
+    r1 r_ret->r_begin
+ 21 Next        [] max=2 nsp r/w=1/2 rd:- wr:-
+    r1 r_begin->r_lock
+ 22 Next        [] max=2 nsp r/w=1/2 rd:- wr:-
+    r1 r_lock->post
+ 23 Next        [] max=2 nsp r/w=1/2 rd:- wr:-
+    r1 post->r_wait
+ 24 Next        [] max=2 nsp r/w=1/2 rd:- wr:-
+    v1 post->v_ret
+ 25 Next        [] max=2 nsp r/w=1/2 rd:<r1> wr:-
+ 26 Next        [] max=2 nsp r/w=1/2 rd:<r1> wr:-
+    v1 v_ret->e_wait
+ 27 Next        [] max=2 nsp r/w=1/2 rd:<r1> wr:-
+    w1 w_ret->w_begin
+ 28 Next        [] max=2 nsp r/w=1/2 rd:<r1> wr:-
+    w1 w_begin->fin
+ 29 Next        [] max=2 nsp r/w=1/1 rd:<r1> wr:-
+    w1 fin->done

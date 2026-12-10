@@ -1,0 +1,46 @@
+expected: deadlock: a resize with O_NONBLOCK that got -EBUSY because of a reservation isn't told when it ends
+
+** Deadlock reached
+  1 Initial     [] max=2 r/w=1/2 rd:- wr:-
+    f1:f_begin r1:r_begin z1:z_begin
+  2 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 r_begin->r_lock
+  3 Next        [] max=2 r/w=1/2 rd:- wr:-
+    z1 z_begin->z_lock
+  4 Next        [] max=2 r/w=1/2 rd:- wr:-
+    f1 f_begin->f_lock
+  5 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    f1 f_lock->post
+  6 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    z1 z_lock->post; z1 err=EBUSY
+  7 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    z1 post->z_ret
+  8 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    z1 z_ret->e_wait
+  9 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    f1 post->f_read
+ 10 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    f1 f_read->f_link
+ 11 Next        [f1.1] max=2 r/w=1/2 rd:- wr:-
+    f1 f_link->post; f1 owes rd1,sigr
+ 12 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 r_lock->post; r1 owes sigw
+ 13 Next        [] max=2 r/w=1/2 rd:- wr:-
+    f1 post->f_ret
+ 14 Next        [] max=2 r/w=1/2 rd:- wr:-
+    f1 f_ret->f_begin
+ 15 Next        [] max=2 r/w=1/2 rd:- wr:-
+    f1 f_begin->fin
+ 16 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 post->r_ret
+ 17 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 r_ret->r_begin
+ 18 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 r_begin->r_lock
+ 19 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 r_lock->post
+ 20 Next        [] max=2 r/w=1/1 rd:- wr:-
+    f1 fin->done
+ 21 Next        [] max=2 r/w=1/1 rd:- wr:-
+    r1 post->r_wait
+ 22 Next        [] max=2 r/w=1/1 rd:<r1> wr:-

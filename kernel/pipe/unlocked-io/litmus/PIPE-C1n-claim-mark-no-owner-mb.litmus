@@ -1,0 +1,48 @@
+C PIPE-C1n-claim-mark-no-owner-mb
+
+(*
+ * Expected: Sometimes
+ *
+ * PIPE-C1 without the barrier in pipe_end_claim().  A reader found the tail
+ * claimed: it leaves the mark, then looks at ->claimed again.  The owner
+ * of the claim drops it, then looks for the mark.  Each side has a full
+ * barrier between its store and its load.
+ *
+ * Bad outcome: the reader still sees the claim (0:r0=1), so it waits or
+ * gives up, and the owner doesn't see the mark (1:r1=0), so nobody tells
+ * the reader that the claim is gone.
+ *
+ * Code (work.pipe.mutex at 1410865e2680):
+ *   include/linux/pipe_fs_i.h
+ *    280   if (likely(!READ_ONCE(pipe->claimed)))
+ *    283   WRITE_ONCE(pipe->claim_waiters, true);
+ *    285   smp_mb();
+ *    286   return READ_ONCE(pipe->claimed);
+ *   fs/pipe.c
+ *    307   WRITE_ONCE(pipe->claimed, 0);
+ *    309   smp_mb();
+ *    310   if (likely(!READ_ONCE(pipe->claim_waiters)))
+ *)
+
+{
+	claimed=1;
+}
+
+P0(int *claimed, int *cw)
+{
+	int r0;
+
+	WRITE_ONCE(*cw, 1);
+	smp_mb();
+	r0 = READ_ONCE(*claimed);
+}
+
+P1(int *claimed, int *cw)
+{
+	int r1;
+
+	WRITE_ONCE(*claimed, 0);
+	r1 = READ_ONCE(*cw);
+}
+
+exists (0:r0=1 /\ 1:r1=0)

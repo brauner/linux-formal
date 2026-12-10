@@ -1,0 +1,53 @@
+C PIPE-N1r-poll-no-second-look
+
+(*
+ * Expected: Sometimes
+ *
+ * PIPE-N1 without the second look: poll() decides on what it saw
+ * before it left the mark (FIX_POLL_RECHECK off in the TLA+ model).  poll() found the
+ * pipe without room (0:r0=0), leaves room_nospace, and looks again: the
+ * race breaker of tcp_poll().  The splice gives its reservation back
+ * (pipe_unreserve() raises ->max_usage) and pipe_end_reserve() runs
+ * pipe_check_space(), which looks for the marks.  max stands for the room
+ * that pipe_full() sees: 0 full, 1 room.
+ *
+ * Bad outcome: poll() still sees no room on its second look (0:r1=0)
+ * and pipe_check_space() doesn't see the mark (1:r2=0): poll() reports
+ * no EPOLLOUT and nobody wakes it up.
+ *
+ * Code (work.pipe.mutex at 1410865e2680, fs/pipe.c):
+ *   1582   if (!pipe_full(idx.head, idx.tail, READ_ONCE(pipe->max_usage)))
+ *   1587   pipe_set_nospace(pipe);
+ *   1589   smp_mb();
+ *   1590   idx.head_tail = READ_ONCE(pipe->head_tail);
+ *   1591   return !pipe_full(idx.head, idx.tail, READ_ONCE(pipe->max_usage));
+ *   2369   WRITE_ONCE(pipe->max_usage, pipe->max_usage + nr);
+ *    409   smp_mb();
+ *    414   if (READ_ONCE(pipe->room_nospace)) {
+ *)
+
+{
+	max=0;
+}
+
+P0(int *max, int *nsp)
+{
+	int r0;
+	int r1;
+
+	r0 = READ_ONCE(*max);
+	WRITE_ONCE(*nsp, 1);
+	smp_mb();
+	r1 = r0;
+}
+
+P1(int *max, int *nsp)
+{
+	int r2;
+
+	WRITE_ONCE(*max, 1);
+	smp_mb();
+	r2 = READ_ONCE(*nsp);
+}
+
+exists (0:r0=0 /\ 0:r1=0 /\ 1:r2=0)

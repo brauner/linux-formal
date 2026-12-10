@@ -1,0 +1,13 @@
+Test PIPE-C2-claim-mark-queue Allowed
+States 3
+0:r0=0; 1:r1=0; 1:r2=0;
+0:r0=0; 1:r1=1; 1:r2=1;
+0:r0=1; 1:r1=1; 1:r2=1;
+No
+Witnesses
+Positive: 0 Negative: 3
+Condition exists (0:r0=1 /\ (1:r1=0 \/ 1:r2=0))
+Observation PIPE-C2-claim-mark-queue Never 0 3
+Time PIPE-C2-claim-mark-queue 0.01
+Hash=ba087a0208d25418d24b411ef7f5bb09
+

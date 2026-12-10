@@ -1,0 +1,123 @@
+expected: violation: Done_w1, a fair schedule in which the write() is woken up for room every time and the splice loop's next reservation takes the single free slot before it gets to the pipe lock: a single free slot goes to whoever is first
+
+** Temporal properties were violated
+** Back to state 32
+  1 Initial     [] max=2 r/w=1/2 rd:- wr:-
+    f1:f_begin r1:r_begin w1:w_begin
+  2 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 r_begin->r_lock
+  3 Next        [] max=2 r/w=1/2 rd:- wr:-
+    f1 f_begin->f_lock
+  4 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    f1 f_lock->post
+  5 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    f1 post->f_read
+  6 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    f1 f_read->f_link
+  7 Next        [x] max=2 r/w=1/2 rd:- wr:-
+    f1 f_link->post; f1 owes rd1,sigr
+  8 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 r_lock->post; r1 owes sigw
+  9 Next        [] max=2 r/w=1/2 rd:- wr:-
+    w1 w_begin->w_lock
+ 10 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 post->r_ret
+ 11 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 r_ret->r_begin
+ 12 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 r_begin->r_lock
+ 13 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 r_lock->post
+ 14 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 post->r_wait
+ 15 Next        [] max=2 r/w=1/2 rd:- wr:-
+    f1 post->f_ret
+ 16 Next        [] max=2 r/w=1/2 rd:- wr:-
+    f1 f_ret->f_begin
+ 17 Next        [] max=2 r/w=1/2 rd:- wr:-
+    f1 f_begin->f_lock
+ 18 Next        [] max=2 r/w=1/2 rd:<r1> wr:-
+ 19 Next        [] max=0 rsv=2 r/w=1/2 rd:<r1> wr:-
+    f1 f_lock->post
+ 20 Next        [] max=0 rsv=2 rw=1 r/w=1/2 rd:<r1> wr:-
+    w1 w_lock->post; w1 owes rd1,sigr
+ 21 Next        [] max=0 rsv=2 rw=1 r/w=1/2 rd:- wr:-
+    w1 post->w_wait
+ 22 Next        [] max=0 rsv=2 rw=1 r/w=1/2 rd:- wr:-
+    f1 post->f_read
+ 23 Next        [] max=0 rsv=2 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_read->f_link
+ 24 Next        [x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_link->post; f1 owes rd1,sigr,wr1
+ 25 Next        [x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    w1 w_wait->w_relock
+ 26 Next        [x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    f1 post->f_ret
+ 27 Next        [x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    r1 r_wait->r_relock
+ 28 Next        [x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_ret->f_begin
+ 29 Next        [x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_begin->f_lock
+ 30 Next        [x] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_lock->post
+ 31 Next        [x] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    f1 post->f_read
+ 32 Next        [x] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    w1 w_relock->post; w1 owes sigr
+ 33 Next        [x] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    w1 post->w_wait
+ 34 Next        [x] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:<w1>
+ 35 Next        [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:<w1>
+    r1 r_relock->post; r1 owes sigw,wr1
+ 36 Next        [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:<w1>
+    f1 f_read->f_link
+ 37 Next        [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    r1 post->r_ret
+ 38 Next        [x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_link->post; f1 owes rd1,sigr,wr1
+ 39 Next        [x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    w1 w_wait->w_relock
+ 40 Next        [x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    r1 r_ret->r_begin
+ 41 Next        [x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    f1 post->f_ret
+ 42 Next        [x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_ret->f_begin
+ 43 Next        [x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    r1 r_begin->r_lock
+ 44 Next        [] max=2 rw=1 r/w=1/2 rd:- wr:-
+    r1 r_lock->post; r1 owes sigw
+ 45 Next        [] max=2 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_begin->f_lock
+ 46 Next        [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_lock->post
+ 47 Next        [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    f1 post->f_read
+ 48 Next        [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    r1 post->r_ret
+ 49 Next        [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_read->f_link
+ 50 Next        [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    r1 r_ret->r_begin
+ 51 Next        [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    r1 r_begin->r_lock
+ 52 Next        [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    r1 r_lock->post
+ 53 Next        [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    r1 post->r_wait
+ 54 Next        [] max=1 rsv=1 rw=1 r/w=1/2 rd:<r1> wr:-
+ 55 Next        [x] max=2 rw=1 r/w=1/2 rd:<r1> wr:-
+    f1 f_link->post; f1 owes rd1,sigr,wr1
+ 56 Next        [x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    f1 post->f_ret
+ 57 Next        [x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    r1 r_wait->r_relock
+ 58 Next        [x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_ret->f_begin
+ 59 Next        [x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_begin->f_lock
+ 60 Next        [x] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_lock->post
+ 61 Next        [x] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    w1 w_relock->post; w1 owes sigr

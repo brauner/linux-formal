@@ -1,0 +1,55 @@
+C PIPE-W1m-uncounted-waiter
+
+(*
+ * Expected: Sometimes
+ *
+ * PIPE-W1 with a writer that isn't counted before it drops the pipe
+ * lock and waits.  Room that appears next to a reservation only
+ * wakes up pipe->wr_wait if pipe_check_space() finds the count or a
+ * mark.  max stands for the room that pipe_writable() sees.
+ *
+ * Bad outcome: the writer sees no room and sleeps (0:r0=0), and the one
+ * who made the room doesn't see the count (1:r1=0) or doesn't find the
+ * writer on the queue (1:r2=0).  m is the pipe lock.
+ *
+ * Code (work.pipe.mutex at 1410865e2680, fs/pipe.c): 916-921
+ * pipe_room_waiters_add(), 1461-1466 the wait in anon_pipe_write(),
+ * 924-931 pipe_writable(), 404-421 pipe_check_space(), 2411-2417
+ * pipe_write_space().
+ *)
+
+{
+	max=0;
+	1:r2=0;
+}
+
+P0(int *max, int *rw, int *onq, spinlock_t *wq, spinlock_t *m)
+{
+	int r0;
+
+	spin_lock(m);
+	spin_unlock(m);
+	spin_lock(wq);
+	WRITE_ONCE(*onq, 1);
+	spin_unlock(wq);
+	r0 = READ_ONCE(*max);
+}
+
+P1(int *max, int *rw, int *onq, spinlock_t *wq, spinlock_t *m)
+{
+	int r1;
+	int r2;
+
+	spin_lock(m);
+	WRITE_ONCE(*max, 1);
+	smp_mb();
+	r1 = READ_ONCE(*rw);
+	spin_unlock(m);
+	if (r1) {
+		spin_lock(wq);
+		r2 = READ_ONCE(*onq);
+		spin_unlock(wq);
+	}
+}
+
+exists (0:r0=0 /\ (1:r1=0 \/ 1:r2=0))

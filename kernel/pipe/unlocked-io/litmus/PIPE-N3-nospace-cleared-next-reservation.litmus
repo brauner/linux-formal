@@ -1,0 +1,83 @@
+C PIPE-N3-nospace-cleared-next-reservation
+
+(*
+ * Expected: Never
+ *
+ * Only pipe_check_space() clears room_nospace, and it may clear a mark
+ * it didn't see.  The comment above pipe_set_nospace() says why that is
+ * fine: "A mark that is cleared under someone who then finds the room
+ * gone again comes with a wakeup that makes them look and leave it
+ * again."
+ *
+ * Someone else's mark is left (nsp=1) while a reservation X keeps the
+ * pipe full.  A ends X, finds that mark, clears it and wakes up
+ * pipe->wr_wait.  Meanwhile poll() W puts its entry on the queue and
+ * leaves its own mark, which A's clear may wipe out.  Then B reserves
+ * the room (after A, with the pipe locked: B sees endA) and W finds the
+ * pipe full on its second look.  max counts the changes to the room:
+ * even is full, odd has room.
+ *
+ * Bad outcome: B is after A (2:r4=1), W sees no room (0:r0=0 or 2), A
+ * didn't wake W (1:r1=0 or 1:r2=0) and B's end doesn't see a mark
+ * (2:r3=0).  m is the pipe lock.
+ *
+ * Code (work.pipe.mutex at 1410865e2680): include/linux/pipe_fs_i.h
+ * 418-460 (the comment) and 461-466; fs/pipe.c 404-421, 1579-1592,
+ * 2366-2417.
+ *)
+
+{
+	max=0;
+	nsp=1;
+	1:r2=0;
+}
+
+P0(int *max, int *nsp, int *onq, spinlock_t *wq)
+{
+	int r0;
+
+	spin_lock(wq);
+	WRITE_ONCE(*onq, 1);
+	spin_unlock(wq);
+	WRITE_ONCE(*nsp, 1);
+	smp_mb();
+	r0 = READ_ONCE(*max);
+}
+
+P1(int *max, int *nsp, int *onq, int *endA, spinlock_t *wq, spinlock_t *m)
+{
+	int r1;
+	int r2;
+
+	spin_lock(m);
+	WRITE_ONCE(*max, 1);
+	smp_mb();
+	r1 = READ_ONCE(*nsp);
+	if (r1)
+		WRITE_ONCE(*nsp, 0);
+	WRITE_ONCE(*endA, 1);
+	spin_unlock(m);
+	if (r1) {
+		spin_lock(wq);
+		r2 = READ_ONCE(*onq);
+		spin_unlock(wq);
+	}
+}
+
+P2(int *max, int *nsp, int *endA, spinlock_t *m)
+{
+	int r3;
+	int r4;
+
+	spin_lock(m);
+	r4 = READ_ONCE(*endA);
+	WRITE_ONCE(*max, 2);
+	spin_unlock(m);
+	spin_lock(m);
+	WRITE_ONCE(*max, 3);
+	smp_mb();
+	r3 = READ_ONCE(*nsp);
+	spin_unlock(m);
+}
+
+exists (2:r4=1 /\ (0:r0=0 \/ 0:r0=2) /\ (1:r1=0 \/ 1:r2=0) /\ 2:r3=0)

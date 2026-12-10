@@ -1,0 +1,16 @@
+test                                         expected   observation                flags
+PIPE-C1-claim-mark                           Never      Never (0 of 3)             -
+PIPE-C1m-claim-mark-no-waiter-mb             Sometimes  Sometimes (1 of 4)         -
+PIPE-C1n-claim-mark-no-owner-mb              Sometimes  Sometimes (1 of 4)         -
+PIPE-C2-claim-mark-queue                     Never      Never (0 of 3)             -
+PIPE-C3-claim-mark-cleared-next-claim        Never      Never (0 of 36)            -
+PIPE-C3m-claim-mark-before-queue             Sometimes  Sometimes (2 of 56)        -
+PIPE-N1m-poll-no-mb                          Sometimes  Sometimes (1 of 6)         -
+PIPE-N1n-check-space-no-mb                   Sometimes  Sometimes (1 of 6)         -
+PIPE-N1-poll-race-breaker                    Never      Never (0 of 5)             -
+PIPE-N1r-poll-no-second-look                 Sometimes  Sometimes (1 of 4)         -
+PIPE-N2-poll-mark-queue                      Never      Never (0 of 5)             -
+PIPE-N3-nospace-cleared-next-reservation     Never      Never (0 of 36)            -
+PIPE-N4-poll-second-look-two-loads           Never      Never (0 of 5)             -
+PIPE-W1-counted-waiter                       Never      Never (0 of 4)             -
+PIPE-W1m-uncounted-waiter                    Sometimes  Sometimes (1 of 3)         -

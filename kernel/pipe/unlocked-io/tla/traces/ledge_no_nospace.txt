@@ -1,0 +1,47 @@
+expected: violation: NoLostWakeup, as edge_no_nospace
+
+** Temporal properties were violated
+  1 Initial     [] max=2 r/w=1/2 rd:- wr:-
+    f1:f_begin r1:r_begin w1:w_begin
+  2 Next        [] max=2 r/w=1/2 rd:- wr:-
+    w1 w_begin->w_lock
+  3 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 r_begin->r_lock
+  4 Next        [] max=2 r/w=1/2 rd:- wr:-
+    f1 f_begin->f_lock
+  5 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    f1 f_lock->post
+  6 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    w1 w_lock->post; w1 err=EAGAIN; w1 owes rd1,sigr
+  7 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    w1 post->w_ret
+  8 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    w1 w_ret->e_wait
+  9 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    f1 post->f_read
+ 10 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    f1 f_read->f_link
+ 11 Next        [x] max=2 r/w=1/2 rd:- wr:-
+    f1 f_link->post; f1 owes rd1,sigr
+ 12 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 r_lock->post; r1 owes sigw
+ 13 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 post->r_ret
+ 14 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 r_ret->r_begin
+ 15 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 r_begin->r_lock
+ 16 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 r_lock->post
+ 17 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 post->r_wait
+ 18 Next        [] max=2 r/w=1/2 rd:<r1> wr:-
+ 19 Next        [] max=2 r/w=1/2 rd:- wr:-
+    f1 post->f_ret
+ 20 Next        [] max=2 r/w=1/2 rd:<r1> wr:-
+ 21 Next        [] max=2 r/w=1/2 rd:<r1> wr:-
+    f1 f_ret->f_begin
+ 22 Next        [] max=2 r/w=1/2 rd:<r1> wr:-
+    f1 f_begin->fin
+ 23 Next        [] max=2 r/w=1/1 rd:<r1> wr:-
+    f1 fin->done

@@ -1,0 +1,16 @@
+Test PIPE-N1m-poll-no-mb Allowed
+States 6
+0:r0=0; 0:r1=0; 1:r2=0;
+0:r0=0; 0:r1=0; 1:r2=1;
+0:r0=0; 0:r1=1; 1:r2=0;
+0:r0=0; 0:r1=1; 1:r2=1;
+0:r0=1; 0:r1=1; 1:r2=0;
+0:r0=1; 0:r1=1; 1:r2=1;
+Ok
+Witnesses
+Positive: 1 Negative: 5
+Condition exists (0:r0=0 /\ 0:r1=0 /\ 1:r2=0)
+Observation PIPE-N1m-poll-no-mb Sometimes 1 5
+Time PIPE-N1m-poll-no-mb 0.01
+Hash=a1ef0ea45021670a4aca3aec90ae3876
+
