@@ -4,11 +4,11 @@ expected: deadlock: a reservation that left a slot for the writer is used up and
   1 Initial     [] max=2 r/w=1/2 rd:- wr:-
     f1:f_begin r1:r_begin w1:w_begin
   2 Next        [] max=2 r/w=1/2 rd:- wr:-
-    w1 w_begin->w_lock
-  3 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 rw=1 r/w=1/2 rd:- wr:-
-    w1 w_lock->post; w1 owes rd1,sigr
-  4 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 rw=1 r/w=1/2 rd:- wr:-
     r1 r_begin->r_lock
+  3 Next        [] max=2 r/w=1/2 rd:- wr:-
+    w1 w_begin->w_lock
+  4 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 rw=1 r/w=1/2 rd:- wr:-
+    w1 w_lock->post; w1 owes rd1,sigr
   5 Next        [] max=2 rw=1 r/w=1/2 rd:- wr:-
     r1 r_lock->post; r1 owes sigw,wr1
   6 Next        [] max=2 rw=1 r/w=1/2 rd:- wr:-
@@ -33,24 +33,24 @@ expected: deadlock: a reservation that left a slot for the writer is used up and
     f1 f_link->post; f1 owes rd1,sigr
  16 Next        [f1.1] max=2 rw=1 r/w=1/2 rd:- wr:<w1>
     w1 w_wait2->w_wait
- 17 Next        [f1.1] max=2 rw=1 r/w=1/2 rd:- wr:<w1>
-    f1 post->f_ret
- 18 Next        [f1.1] max=2 rw=1 r/w=1/2 rd:- wr:<w1>
-    f1 f_ret->f_begin
- 19 Next        [] max=2 rw=1 r/w=1/2 rd:- wr:<w1>
+ 17 Next        [] max=2 rw=1 r/w=1/2 rd:- wr:<w1>
     r1 r_lock->post; r1 owes sigw
- 20 Next        [] max=2 rw=1 r/w=1/2 rd:- wr:<w1>
-    f1 f_begin->fin
- 21 Next        [] max=2 rw=1 r/w=1/1 rd:- wr:<w1>
-    f1 fin->done
- 22 Next        [] max=2 rw=1 r/w=1/1 rd:- wr:<w1>
+ 18 Next        [] max=2 rw=1 r/w=1/2 rd:- wr:<w1>
     r1 post->r_ret
- 23 Next        [] max=2 rw=1 r/w=1/1 rd:- wr:<w1>
+ 19 Next        [] max=2 rw=1 r/w=1/2 rd:- wr:<w1>
     r1 r_ret->r_begin
- 24 Next        [] max=2 rw=1 r/w=1/1 rd:- wr:<w1>
+ 20 Next        [] max=2 rw=1 r/w=1/2 rd:- wr:<w1>
+    f1 post->f_ret
+ 21 Next        [] max=2 rw=1 r/w=1/2 rd:- wr:<w1>
+    f1 f_ret->f_begin
+ 22 Next        [] max=2 rw=1 r/w=1/2 rd:- wr:<w1>
     r1 r_begin->r_lock
- 25 Next        [] max=2 rw=1 r/w=1/1 rd:- wr:<w1>
+ 23 Next        [] max=2 rw=1 r/w=1/2 rd:- wr:<w1>
     r1 r_lock->post
- 26 Next        [] max=2 rw=1 r/w=1/1 rd:- wr:<w1>
+ 24 Next        [] max=2 rw=1 r/w=1/2 rd:- wr:<w1>
     r1 post->r_wait
+ 25 Next        [] max=2 rw=1 r/w=1/2 rd:- wr:<w1>
+    f1 f_begin->fin
+ 26 Next        [] max=2 rw=1 r/w=1/2 rd:<r1> wr:<w1>
  27 Next        [] max=2 rw=1 r/w=1/1 rd:<r1> wr:<w1>
+    f1 fin->done

@@ -12,10 +12,10 @@ C PIPE-W1m-uncounted-waiter
  * who made the room doesn't see the count (1:r1=0) or doesn't find the
  * writer on the queue (1:r2=0).  m is the pipe lock.
  *
- * Code (work.pipe.mutex at 1410865e2680, fs/pipe.c): 916-921
- * pipe_room_waiters_add(), 1461-1466 the wait in anon_pipe_write(),
- * 924-931 pipe_writable(), 404-421 pipe_check_space(), 2411-2417
- * pipe_write_space().
+ * Code (work.pipe.mutex.legible at 0d5958ff9f4f, fs/pipe.c): 1310-1315
+ * the wait in anon_pipe_write(), 1929-1936 pipe_wait_writable(), 943-950
+ * pipe_writable(), 379-392 pipe_check_space(), 398-408
+ * pipe_end_reserve().
  *)
 
 {
@@ -23,7 +23,7 @@ C PIPE-W1m-uncounted-waiter
 	1:r2=0;
 }
 
-P0(int *max, int *rw, int *onq, spinlock_t *wq, spinlock_t *m)
+P0(int *max, atomic_t *rw, int *onq, spinlock_t *wq, spinlock_t *m)
 {
 	int r0;
 
@@ -35,7 +35,7 @@ P0(int *max, int *rw, int *onq, spinlock_t *wq, spinlock_t *m)
 	r0 = READ_ONCE(*max);
 }
 
-P1(int *max, int *rw, int *onq, spinlock_t *wq, spinlock_t *m)
+P1(int *max, atomic_t *rw, int *onq, spinlock_t *wq, spinlock_t *m)
 {
 	int r1;
 	int r2;
@@ -43,13 +43,13 @@ P1(int *max, int *rw, int *onq, spinlock_t *wq, spinlock_t *m)
 	spin_lock(m);
 	WRITE_ONCE(*max, 1);
 	smp_mb();
-	r1 = READ_ONCE(*rw);
-	spin_unlock(m);
+	r1 = atomic_read(rw);
 	if (r1) {
 		spin_lock(wq);
 		r2 = READ_ONCE(*onq);
 		spin_unlock(wq);
 	}
+	spin_unlock(m);
 }
 
 exists (0:r0=0 /\ (1:r1=0 \/ 1:r2=0))

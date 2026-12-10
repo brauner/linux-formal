@@ -6,17 +6,17 @@ C PIPE-N2-poll-mark-queue
  * PIPE-N1 with the wait queue.  poll() has put its entry on
  * pipe->wr_wait (poll_wait(), under the lock of the queue) before it
  * looks.  The end of the reservation runs pipe_check_space() with the
- * pipe locked, clears the mark it finds, and pipe_write_space() wakes up
- * the queue after the unlock.  onq stands for the entry.
+ * pipe locked, clears the mark it finds, and pipe_end_reserve() wakes up
+ * the queue, still with the pipe locked.  onq stands for the entry, m is
+ * the pipe lock.
  *
  * Bad outcome: poll() sees no room on its second look (0:r1=0) and the
  * end of the reservation either doesn't see the mark (1:r2=0) or doesn't
  * find the entry (1:r3=0).
  *
- * Code (work.pipe.mutex at 1410865e2680, fs/pipe.c): 1622 poll_wait(),
- * 1579-1592 pipe_poll_room(), 2366-2374 pipe_unreserve(), 2393-2398
- * pipe_end_reserve(), 404-421 pipe_check_space(), 2411-2417
- * pipe_write_space().
+ * Code (work.pipe.mutex.legible at 0d5958ff9f4f, fs/pipe.c): 1465
+ * poll_wait(), 1422-1435 pipe_poll_room(), 340-348 pipe_unreserve(),
+ * 398-408 pipe_end_reserve(), 379-392 pipe_check_space().
  *)
 
 {
@@ -47,14 +47,13 @@ P1(int *max, int *nsp, int *onq, spinlock_t *wq, spinlock_t *m)
 	WRITE_ONCE(*max, 1);
 	smp_mb();
 	r2 = READ_ONCE(*nsp);
-	if (r2)
-		WRITE_ONCE(*nsp, 0);
-	spin_unlock(m);
 	if (r2) {
+		WRITE_ONCE(*nsp, 0);
 		spin_lock(wq);
 		r3 = READ_ONCE(*onq);
 		spin_unlock(wq);
 	}
+	spin_unlock(m);
 }
 
 exists (0:r0=0 /\ 0:r1=0 /\ (1:r2=0 \/ 1:r3=0))

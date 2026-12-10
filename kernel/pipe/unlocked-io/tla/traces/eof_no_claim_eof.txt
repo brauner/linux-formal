@@ -6,11 +6,11 @@ expected: violation: NoBad (eof-with-data), a read() returns EOF while the write
   2 Next        [] max=2 r/w=2/1 rd:- wr:-
     r2 r_begin->r_lock
   3 Next        [] max=2 r/w=2/1 rd:- wr:-
-    w1 w_begin->w_lock
-  4 Next        [w1.1 w1.2 | w1.3+] max=2 r/w=2/1 rd:- wr:-
-    w1 w_lock->post; w1 owes rd1,sigr
-  5 Next        [w1.1 w1.2 | w1.3+] max=2 r/w=2/1 rd:- wr:-
     r1 r_begin->r_lock
+  4 Next        [] max=2 r/w=2/1 rd:- wr:-
+    w1 w_begin->w_lock
+  5 Next        [w1.1 w1.2 | w1.3+] max=2 r/w=2/1 rd:- wr:-
+    w1 w_lock->post; w1 owes rd1,sigr
   6 Next        [w1.1 w1.2 | w1.3+] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
     r1 r_lock->post
   7 Next        [w1.1 w1.2 | w1.3+] max=2 clm=1:r1 r/w=2/1 rd:- wr:-

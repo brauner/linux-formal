@@ -1,7 +1,9 @@
 # TLA+ model of the pipe without the lock across blocking I/O
 
-Tree: work.pipe.mutex at 1410865e2680 (code tip 47ca7faf87c7) on vfs/master
-55b53566aca7. Line numbers below are of that tree.
+Tree: work.pipe.mutex.legible at 0d5958ff9f4f (code tip 94f149e4e501) on
+vfs/master 55b53566aca7. Line numbers below are of that tree. The model
+was first written for work.pipe.mutex at 1410865e2680; "Since
+1410865e2680" below says what changed with the rework of the series.
 
 `Pipe.tla` models one pipe and the tasks that use it: read() and
 write() with the copies that may need page faults, splice() out of the
@@ -13,7 +15,8 @@ A buffer holds units of data, PG of them fit into a page, and a write
 merges into the last buffer as long as it has room in its page. With
 `Track` every unit carries the task that made it and its number, and
 the model keeps the order in which units went into the pipe and came
-out of it.
+out of it. `PipeFifo.tla` extends it with a pipe lock that is taken in
+the order the tasks get to it.
 
 Every section of code that runs with the pipe locked is one step.
 Nothing in the paths modelled here sleeps with the pipe locked anymore
@@ -25,6 +28,33 @@ pipe lock is a step of its own: the page fault of a copy, the source
 read and the sink write of a splice, getting at the pages of
 vmsplice(), the looks of a lockless check, a wait, the wakeups after an
 unlock, pipe_release().
+
+## Since 1410865e2680
+
+- A write() whose copy faults no longer copies aside. It takes back
+  what it added in this lock hold (anon_pipe_write_undo()), reserves
+  the room for the rest with no slot left for those who wait
+  (__pipe_reserve()), copies into pages of its own without the lock and
+  adds them in one go after an uninterruptible relock
+  (anon_pipe_write_fault()). The merge units go into the last buffer
+  if it still takes them, or into a buffer of their own only if a slot
+  is left over for the pages after them; otherwise nothing of it goes
+  in and the write goes on in its loop (`W_FCopy`, `W_FLock`,
+  `FIX_WRITE_RESERVE`, `FIX_MERGE_ROOM`). It isn't counted in
+  room_waiters anymore: `FIX_COUNT_ASIDE` is gone.
+- vmsplice() no longer looks without the lock and gives back what
+  didn't fit. It waits for space and reserves its pages with the pipe
+  locked (pipe_reserve(), a slot left per task that waits), gets them
+  without the lock and links all of them after an uninterruptible
+  relock; a short count is the caller's to retry. `FIX_RESERVE` covers
+  it, `FIX_COUNT_VMS` and `FIX_VMS_WAKE` are gone: the end of its
+  reservation tells about room like any other (`vms_no_room_check` is
+  the old `vms_no_vms_wake`).
+- The end of a claim (pipe_unclaim()) and the end of a reservation
+  (pipe_end_reserve()) wake up with the pipe locked.
+- opipe_prep() reads head and tail in one go (pipe_is_full_lockless(),
+  `FIX_SNAPSHOT`).
+- room_waiters is an atomic_t, changed with the pipe locked.
 
 ## Abstractions
 
@@ -42,9 +72,13 @@ unlock, pipe_release().
   and get an event from every wakeup of it. kill_fasync() sets the
   SIGIO flag of every task registered on that end.
 * With `Torn` the two loads of pipe_writable() (->head_tail, then
-  ->max_usage, 924-931) are steps of their own and may come in either
+  ->max_usage, 943-950) are steps of their own and may come in either
   order, as nothing orders them; the waiter is on the queue before the
-  first. Otherwise a lockless check reads the pipe in one step.
+  first. Otherwise a lockless check reads the pipe in one step, which
+  is what the code does for head and tail: one READ_ONCE() of
+  ->head_tail. Without `FIX_SNAPSHOT` opipe_prep()'s look may come out
+  either way, which covers head and tail read separately as the code
+  did before pipe_is_full_lockless().
   poll()'s race breaker always has its two looks as separate steps:
   `E_Wait`/`E_Poll` the first, `E_Mark`/`E_PMark` the marks and the
   second.
@@ -59,7 +93,9 @@ unlock, pipe_release().
 * A copy with page faults disabled either goes through or comes up
   short with nothing copied, as the callers revert a partial copy. The
   copy without the lock gets the memory (`flt = "slow"`) or may fail at
-  any page (`"efault"`).
+  any page (`"efault"`). A write that faults copies its merge units
+  into a page of its own and then whole pages; a page that can't be
+  had in full isn't written.
 * A task may get a fatal signal (`kill`): interruptible waits end, the
   killable lock steps fail, and the task closes its end when it is back
   in userspace. Other signals and restarts aren't modelled.
@@ -75,10 +111,14 @@ unlock, pipe_release().
   told about data hangs the model instead of being saved by the close.
 
 Not modelled: FIFOs and fifo_open(), splice() between two pipes beyond
-what tee() into the pipe covers, vmsplice() to memory and
-splice_to_socket() (the claim works as in iter_file_splice_write()),
-watch queues, packet mode (O_DIRECT), io_uring, -ENOMEM, the user and
-memcg limits, pipe_buf_confirm() failures and zero-length buffers.
+what tee() into the pipe covers, ipipe_prep() (tee()'s input always
+has data), vmsplice() to memory and splice_to_socket() (the claim works
+as in iter_file_splice_write()), /dev/fuse's splice_write (it takes the
+buffers out of the pipe with the pipe locked and waits for a claim with
+pipe_wait_unclaimed(), as F_SETPIPE_SZ does), virtio_console's
+splice_write, watch queues, packet mode (O_DIRECT), io_uring, -ENOMEM,
+the user and memcg limits, pipe_buf_confirm() failures and zero-length
+buffers.
 
 ## Actions
 
@@ -86,46 +126,48 @@ memcg limits, pipe_buf_confirm() failures and zero-length buffers.
 
 | Action | Kernel |
 |---|---|
-| `W_Begin`, `W_Lock` | anon_pipe_write() p:1274: anon_pipe_prefill_and_lock() p:1306 (killable), the readers p:1321, was_empty p:1342, the merge p:1343-1374 and the loop p:1376-1486 up to the next unlock, as `WStart`/`WLoop`. A copy with page faults disabled that comes up short (`fk`) takes back what this lock hold added with anon_pipe_aside_begin() p:1010, p:1360/1411 |
-| `W_Wait`, `W_Wait2` | the wait for room p:1461-1466: room_waiters + 1 with the pipe locked, the readers told after the unlock, wait_event_interruptible_exclusive(wr_wait, pipe_writable()) whose result is ignored |
-| `W_Relock` | wake_next_writer = true, __pipe_lock_killable() p:1468, room_waiters - 1, was_empty and the readers looked at again p:1476-1485, then the loop |
-| `W_ACopy` | anon_pipe_aside_copy() p:1086 without the lock: the merge page, then pages up to `want` |
-| `W_ALock` | the relock in anon_pipe_aside_copy() p:1134 and anon_pipe_write_aside() p:1219 from p:1240 on: room_waiters - 1, was_empty p:1244, anon_pipe_aside_add() p:1141, "It didn't fit" p:1261-1269, or the next copy with anon_pipe_write_unlock() p:1063 |
-| `W_Ret` | out: p:1489-1495 (pipe_set_nospace() for a refusal p:1491) and out_unlocked: p:1497-1514 are in `WOut` and `Post`; here the result is checked and the caller retries, waits or goes on |
-| `R_Begin`, `R_Lock` | anon_pipe_read() p:658: __pipe_lock_killable() p:671, the loop p:683-863 as `RLoop`: pipe_claimed() p:756, the copy with page faults disabled p:783, pipe_read_made_room() p:828, EOF p:838, -EAGAIN p:842 |
-| `R_Wait`, `R_Intr`, `R_Relock` | wait_event_interruptible_exclusive(rd_wait, pipe_readable()) p:856, -ERESTARTSYS p:857, wake_next_reader p:859, __pipe_lock_killable() p:860 |
-| `R_FCopy`, `R_FRelock` | the fault path: pipe_tail_bytes() p:793, pipe_copy_tail_fault() p:520 (the batch, the claim p:551, the unlock and the wakeup it owes p:552-556, the copy p:558-565, mutex_lock() p:567, pipe_end_claim() p:568), anon_pipe_read_fault() p:611 takes out what was copied |
-| `D_Begin`, `D_Lock` | iter_file_splice_write() s:627: pipe_lock_killable() s:647, splice_from_pipe_next() s:661/446 as `DNext`/`DHas`, the vector s:680-700, splice_claim_and_unlock() s:707/585 |
-| `D_Wait`, `D_WRelock` | pipe_wait_readable() s:474, p:2084: the writers told first s:469-472, wait_event_interruptible(rd_wait, pipe_readable()), pipe_lock() |
-| `D_IO`, `D_Relock` | ->write_iter() s:708, splice_lock_claimed() s:709, what was written taken out s:728-744, splice_unclaim() s:713/745, splice_from_pipe_end() s:749 |
-| `F_Begin`, `F_Lock` | splice_file_to_pipe() s:1452: pipe_lock_killable() s:1465, wait_for_space() s:1468/1301 as `FSpace`, pipe_reserve() s:1473, p:2344 |
-| `F_Wait`, `F_Wait2`, `F_WRelock` | pipe_wait_writable() p:2091: room_waiters + 1, wait_event_interruptible(wr_wait, pipe_writable()), pipe_lock(), room_waiters - 1 |
-| `F_Read` | do_splice_read() into the private pipe s:1479, its ring sized to the reservation s:1477 |
-| `F_Link` | pipe_lock() s:1486, pipe_unreserve() p:2366, splice_private_to_pipe() s:1488, the short count s:1494, pipe_end_reserve() s:1496, p:2393 with pipe_check_space() p:404; pipe_write_space() s:1506, p:2411 and wakeup_pipe_readers() s:1508 after the unlock |
-| `V_Begin`, `V_Look`, `V_Lock`, `V_Wait`, `V_Wait2`, `V_WRelock` | vmsplice_to_pipe() s:1928: wait_for_space_unlocked() s:1949/1889, the lockless look s:1896, the locked wait for space and the count s:1900-1910 |
-| `V_Get`, `V_Link` | vmsplice_get_pages() s:1962 without the lock, vmsplice_link_pages() s:1968 with the short count's wakeup s:1978-1980 or mark s:1981-1984, the count dropped s:1989-1992, what didn't fit given back and the retry s:1995-2008, the wakeups s:2012-2016 |
-| `T_Begin`, `T_Prep`, `T_PLock`, `T_Wait`, `T_Wait2`, `T_WRelock`, `T_Lock` | link_pipe() s:2330: opipe_prep() s:2345/2142 with its lockless look and the count, pipe_double_lock_killable() s:2354, the count dropped s:2355-2358, the loop s:2365-2436 with the marks s:2388/2395 |
-| `Z_Lock`, `Z_WCl`, `Z_WRs` | pipe_fcntl() p:2642 F_SETPIPE_SZ: pipe_shrink_wait() p:2611 with pipe_wait_unclaimed() p:356 and pipe_wait_unreserved() p:2426, pipe_set_size() p:2536, pipe_resize_ring() p:2464 |
-| `E_Wait`, `E_Mark` | epoll_wait() with EPOLLET: ep_send_events() runs pipe_poll() p:1595 for the item: the first look, then pipe_poll_room() p:1579: the marks and the race breaker p:1587-1591 |
-| `E_Poll`, `E_PMark`, `E_PSleep`, `E_PDone` | poll(): poll_wait() p:1622, pipe_poll(), asleep until a wakeup hits the entry, pipe_poll() again |
+| `W_Begin`, `W_Lock` | anon_pipe_write() p:1148: anon_pipe_prefill_and_lock() p:1178 (killable), the readers p:1193, was_empty p:1208, the merge p:1209-1242 and the loop p:1244-1334 up to the next unlock, as `WStart`/`WLoop`. A copy with page faults disabled that comes up short (`fk`) takes back what this lock hold added with anon_pipe_write_undo() p:970, p:1265, and goes to anon_pipe_write_fault() p:1025 (`WFault`): __pipe_reserve() p:1053, the wakeups owed p:1063-1074, the unlock p:1065 |
+| `W_Wait`, `W_Wait2` | the wait for room p:1286-1315: room_waiters + 1 with the pipe locked p:1310, the readers told after the unlock, wait_event_interruptible_exclusive(wr_wait, pipe_writable()) whose result is ignored |
+| `W_Relock` | wake_next_writer = true p:1316, __pipe_lock_killable() p:1317, room_waiters - 1, was_empty and the readers looked at again p:1324-1333, then the loop |
+| `W_FCopy` | the copies of anon_pipe_write_fault() without the lock p:1076-1108: the merge units into a page of their own, then the pages |
+| `W_FLock` | pipe_lock() p:1111, pipe_unreserve() p:1112, was_empty p:1113, anon_pipe_write_merge() p:993 or "No room for the merge bytes after all" p:1115-1121, the pages p:1126-1134, pipe_end_reserve() p:1136; back in anon_pipe_write() the loop goes on (`WFRelock`) |
+| `W_Ret` | out: p:1335-1339 and out_unlocked: p:1341-1358 are in `WOut` and `Post`; here the result is checked and the caller retries, waits or goes on |
+| `R_Begin`, `R_Lock` | anon_pipe_read() p:748: __pipe_lock_killable() p:760, the loop p:772-913 as `RLoop`: pipe_claimed() p:818, the copy with page faults disabled p:845, pipe_read_made_room() p:669, EOF p:888, -EAGAIN p:894 |
+| `R_Wait`, `R_Intr`, `R_Relock` | wait_event_interruptible_exclusive(rd_wait, pipe_readable()) p:906, -ERESTARTSYS p:907, wake_next_reader p:909, __pipe_lock_killable() p:910 |
+| `R_FCopy`, `R_FRelock` | the fault path: pipe_tail_bytes() p:855, pipe_copy_tail_fault() p:579 (the batch, the claim p:608, the unlock and the wakeup it owes p:609, the copy p:610-614, pipe_lock() p:615), anon_pipe_read_fault() p:679 takes out what was copied and ends the claim, pipe_unclaim() p:705, which wakes up those it turned away with the pipe locked |
+| `D_Begin`, `D_Lock` | iter_file_splice_write() s:592: pipe_lock_killable() s:612, splice_from_pipe_next() s:626/443 as `DNext`/`DHas`, the vector s:640-665, pipe_claim() s:672 and the unlock |
+| `D_Wait`, `D_WRelock` | pipe_wait_readable() s:471, p:1922: the writers told first s:466-469, wait_event_interruptible(rd_wait, pipe_readable()), pipe_lock() |
+| `D_IO`, `D_Relock` | ->write_iter() s:678, pipe_lock() s:679, what was written taken out s:698-714, pipe_unclaim() s:683/715, splice_from_pipe_end() s:719 |
+| `F_Begin`, `F_Lock` | splice_file_to_pipe() s:1392: pipe_lock_killable() s:1405, wait_for_space() s:1408/1275 as `FSpace`, pipe_reserve() s:1413, p:329 |
+| `F_Wait`, `F_Wait2`, `F_WRelock` | pipe_wait_writable() p:1929: room_waiters + 1, wait_event_interruptible(wr_wait, pipe_writable()), pipe_lock(), room_waiters - 1 |
+| `F_Read` | do_splice_read() into the private pipe s:1419, its ring sized to the reservation s:1417 |
+| `F_Link` | pipe_lock() s:1426, pipe_unreserve() s:1427, p:340, splice_private_to_pipe() s:1428, the short count s:1430-1431, pipe_end_reserve() s:1432, p:398 with pipe_check_space() p:379 and its wakeup with the pipe locked; wakeup_pipe_readers() s:1441 after the unlock |
+| `V_Begin`, `V_Lock`, `V_Wait`, `V_Wait2`, `V_WRelock` | vmsplice_to_pipe() s:1805: pipe_lock_killable() s:1822, wait_for_space() s:1825 with pipe_wait_writable() and the count, pipe_reserve() s:1830 (`VReserve`) |
+| `V_Get`, `V_Link` | vmsplice_get_pages() s:1836 without the lock, up to the reserved pages; pipe_lock() s:1841, pipe_unreserve() s:1842, vmsplice_link_pages() s:1843/1629, the short count s:1845-1846, pipe_end_reserve() s:1847, wakeup_pipe_readers() s:1853 after the unlock |
+| `T_Begin`, `T_Prep`, `T_PLock`, `T_Wait`, `T_Wait2`, `T_WRelock`, `T_Lock` | link_pipe() s:2142: opipe_prep() s:2157/1979 with its look without the lock s:1989 and the count, pipe_double_lock_killable() s:2166, the count dropped s:2167-2168, the loop s:2175-2240 with the marks s:2198 |
+| `Z_Lock`, `Z_WCl`, `Z_WRs` | pipe_fcntl() p:2345 F_SETPIPE_SZ: pipe_shrink_wait() p:2314 with pipe_wait_unclaimed() p:490 and pipe_wait_unreserved() p:2133, pipe_set_size() p:2243, pipe_resize_ring() p:2171 |
+| `E_Wait`, `E_Mark` | epoll_wait() with EPOLLET: ep_send_events() runs pipe_poll() p:1438 for the item: the first look, then pipe_poll_room() p:1422: the marks and the race breaker p:1430-1434 |
+| `E_Poll`, `E_PMark`, `E_PSleep`, `E_PDone` | poll(): poll_wait() p:1463/1465, pipe_poll(), asleep until a wakeup hits the entry, pipe_poll() again |
 | `E_Sig` | SIGIO arrives, the handler retries |
-| `Post` | the wakeups after an unlock: `"rd1"`/`"wr1"` wake_up_interruptible{,_sync}_poll(), `"rdA"`/`"wrA"` wake_up_all(), `"sigr"`/`"sigw"` kill_fasync(), `"uncl"` pipe_wake_unclaimed() p:324 |
-| `Fin`, `Die` | close: pipe_fasync() off, eventpoll_release(), pipe_release() p:1703 without the pipe lock: the counts under i_lock, both queues woken and SIGIO for the last reader or writer p:1715-1723 |
+| `Post` | the wakeups after an unlock: `"rd1"`/`"wr1"` wake_up_interruptible{,_sync}_poll(), `"rdA"`/`"wrA"` wake_up_all(), `"sigr"`/`"sigw"` kill_fasync() |
+| `Fin`, `Die` | close: pipe_fasync() off, eventpoll_release(), pipe_release() p:1545 without the pipe lock: the counts under i_lock, both queues woken and SIGIO for the last reader or writer p:1560-1565 |
 | `Kill` | a fatal signal; it wakes the task out of an interruptible sleep |
 
-The lockless marks: pipe_claimed() h:278 in `ClaimedMark`,
-pipe_end_claim() p:305 in `EndClaim`, pipe_set_nospace() h:461 in
-`SetNospace`, pipe_check_space() p:404 in `CheckSpace`,
-pipe_read_made_room() p:432 in `MadeRoom`.
+The lockless marks: pipe_claimed() p:441 in `ClaimedMark`, pipe_unclaim()
+p:466 in `EndClaim` and `"uncl"` (its wakeup, done with the pipe locked),
+pipe_set_nospace() p:367 in `SetNospace`, pipe_check_space() p:379 in
+`CheckSpace`, pipe_read_made_room() p:414 in `MadeRoom`.
 
 ## Switches
 
 Each `FIX_*` is a protection the series has. TRUE is the code at
-1410865e2680.
+0d5958ff9f4f.
 
 | Switch | Off means |
 |---|---|
-| `FIX_RESERVE` | splice_file_to_pipe() reads without reserving room first; what doesn't fit afterwards is dropped (the WARN in splice_private_to_pipe()) |
+| `FIX_RESERVE` | splice_file_to_pipe() reads and vmsplice() gets its pages without reserving room first; what doesn't fit afterwards is dropped (the WARN in splice_private_to_pipe()) or hits the WARN in vmsplice_link_pages() |
+| `FIX_WRITE_RESERVE` | a write that faults copies for the room it saw without reserving it |
+| `FIX_MERGE_ROOM` | the merge units of a write that faulted take a buffer of their own whenever the pipe isn't full, not only if a slot is left over for its pages |
 | `FIX_RESIZE_RSV` | pipe_resize_ring() doesn't count the reserved slots: `nr_slots < n` and `max_usage = nr_slots` |
 | `FIX_CLAIM` | consumers don't claim the buffers they copy or write out without the lock |
 | `FIX_CLAIM_EOF` | read() reports EOF when the writers are gone although the tail is claimed |
@@ -133,16 +175,19 @@ Each `FIX_*` is a protection the series has. TRUE is the code at
 | `FIX_NOSPACE` | nobody leaves room_nospace/room_async: not a refusal, not poll(), not a resize with O_NONBLOCK |
 | `FIX_POLL_RECHECK` | pipe_poll_room() decides on its first look and doesn't look again after the marks |
 | `FIX_SHORT_MARK` | a short count for lack of room (splice into the pipe, vmsplice(), tee()) leaves no mark |
-| `FIX_VMS_WAKE` | vmsplice() doesn't wake the writers after a short count from a pipe that has room |
 | `FIX_SLOT` | pipe_reserve() takes all the room even when someone waits for it |
-| `FIX_COUNT_ASIDE` | a write that copies aside isn't counted in room_waiters |
-| `FIX_COUNT_VMS` | vmsplice() isn't counted between its look and its link |
 | `FIX_COUNT_TEE` | tee() isn't counted between opipe_prep() and the two locks |
-| `FIX_PAY` | a reader that faults doesn't tell the writers about the room it made before it drops the lock, and a write that copies aside doesn't tell the readers about what it added |
+| `FIX_PAY` | a reader that faults doesn't tell the writers about the room it made before it drops the lock, and a write that faults doesn't tell the readers about what an earlier fault of the same lock hold added, nor pass on its wakeup |
 | `FIX_PASS_ON` | an exclusive wakeup that isn't used isn't passed on: wake_next_writer, wake_next_reader |
-| `FIX_WAS_EMPTY` | after the relock of an aside copy the write takes the pipe for not empty, as an earlier version did |
+| `FIX_WAS_EMPTY` | after the relock of a write that faulted the write takes the pipe for not empty, as an earlier version did |
 | `FIX_ROOM_CHECK` | the end of a reservation tells only if slots were left over (nr < reserved), not if the pipe has room |
 | `FIX_UNRESERVE_WAKE` | pipe_unreserve() doesn't wake a resize that waits for the reservation |
+| `FIX_SNAPSHOT` | opipe_prep()'s look without the lock may come out either way, as head and tail read separately can |
+
+`WRITABLE_MAX_FIRST` is not a protection the series has but a proposal,
+FALSE is the code: with it pipe_writable() loads ->max_usage first and
+->head_tail after it, as `smp_rmb()` between the two would make it on
+every CPU (F8 in [`../README.md`](../README.md)).
 
 ## Properties
 
@@ -162,7 +207,9 @@ Each `FIX_*` is a protection the series has. TRUE is the code at
   read() returned EOF with data in the pipe; `write-count`: what a
   write() or vmsplice() added isn't the first units of what it was
   given, as many as it returned; `write-split`: a write() that never
-  stopped for room or vmsplice() didn't go in as one piece.
+  stopped for room and got all the slots it needed, or a vmsplice(),
+  didn't go in as one piece; `link-warn`: vmsplice_link_pages() found
+  the pipe full.
 * Deadlock: the safety configurations end in a stuttering state once
   every task is done. Every other state without a successor is a task
   that waits for good, which in these closed layouts means a lost
@@ -206,7 +253,12 @@ too. The first line of every configuration says what to expect.
 | `ledge` | liveness: as edge | 2 |  | yes |
 | `lfill` | liveness: splice() of 2 units into the pipe from a socket with 2 units, write() of 1 unit that may fault, read() of 1 unit until EOF | 2 | yes | yes |
 | `lmix` | liveness: as mix | 2 | yes | yes |
+| `lpay` | liveness: a write() of two pages fills the pipe, a write() of a page sleeps for room, a read() of two pages until EOF that may fault | 2 | yes | yes |
 | `lpass` | liveness: a write() of a page fills the pipe, two more write()s of a page that may fault sleep for room, read() of a page until EOF; 1 slot | 1 | yes | yes |
+| `lpass2` | liveness: a write() of two pages fills the pipe, two more write()s of a page that may fault sleep for room, read() of two pages until EOF | 2 |  | yes |
+| `ltorn` | liveness: as lpass2 with the two loads of pipe_writable() as steps of their own | 2 | yes | yes |
+| `lspl` | liveness: a write() of two pages, two splice()s of 1 unit into the pipe from a file with 2 units, read() of two pages until EOF | 2 | yes | yes |
+| `lvmsr` | liveness: a write() of two pages, two vmsplice()s of a page, read() of two pages until EOF | 2 | yes | yes |
 | `lrd` | liveness: two read()s of 1 unit until EOF that may fault, a write() of 2 units | 2 |  | yes |
 | `lresize` | liveness: as resizenb | 2 |  | yes |
 | `lrw` | liveness: write() of 3 units that may fault, write() of 1 unit, read() of 2 units until EOF that may fault | 2 | yes | yes |
@@ -226,7 +278,7 @@ too. The first line of every configuration says what to expect.
 | `sock` | splice() of 2 units into the pipe from a socket with 2 units, which gets all the room; a write() of 1 unit that may fault and waits for its data to be read; read() of 1 unit until EOF | 2 | yes |  |
 | `starve` | a splice() from a socket that always has data, in a loop; a read() of 1 unit in a loop; one write() of 1 unit that blocks; 2 slots; every step is fair | 2 |  | yes |
 | `starve3` | as starve with 3 slots | 3 |  | yes |
-| `starvea` | as starver, the write faults with the pipe locked and copies aside | 2 |  | yes |
+| `starvea` | as starver, the write faults with the pipe locked and copies into pages of its own | 2 |  | yes |
 | `starver` | as starve, the reader reads 2 units at a time | 2 |  | yes |
 | `starvet` | as starver with a tee() of 1 unit instead of the write() | 2 |  | yes |
 | `starvev` | as starver with a vmsplice() of 1 unit instead of the write() | 2 |  | yes |
@@ -237,114 +289,161 @@ too. The first line of every configuration says what to expect.
 
 ### Results (jens, 2026-12-10)
 
-TLC 2.19, 3 workers and an 8g heap per configuration, 16 at a time on 48
-cores of jens. `states` are distinct states. Every configuration came out
-as its first line says.
+TLC 2.19, 2 workers and an 8g heap per configuration, 16 at a time pinned
+to the CPUs 224-239,480-495 of jens. `states` are distinct states. Every
+configuration came out as its first line says. TLC threw an exception
+while it printed the lasso of `starvetfifo_nofifo`, after it had reported
+the violation; `starvet_fixed` and `starvetfifo_fixed` show the same
+scenario with a trace.
 
 | Configuration | Expected | Result | States | Time |
 |---|---|---|---|---|
-| `big_fixed` | pass | pass | 46279 | 06s |
-| `big_no_pay` | deadlock | deadlock | 27074 | 04s |
-| `big_no_was_empty` | deadlock | deadlock | 7792 | 03s |
-| `big_witness_sleepsforroom` | violation | violation | 537 | 01s |
-| `drain_fixed` | pass | pass | 2636 | 02s |
-| `drain_no_claim` | violation | violation | 375 | 01s |
-| `drain_witness_drainio` | violation | violation | 108 | 01s |
-| `edge_enabled` | pass | pass | 10574 | 01min29s |
-| `edge_fixed` | pass | pass | 10574 | 02s |
-| `edge_no_nospace` | deadlock | deadlock | 6942 | 02s |
-| `edge_no_recheck` | deadlock | deadlock | 8340 | 02s |
-| `edge_witness_edgewait` | violation | violation | 138 | 01s |
-| `edge_witness_nospace` | violation | violation | 48 | 01s |
-| `efault_fixed` | pass | pass | 173630 | 14s |
-| `eof_fixed` | pass | pass | 2790 | 02s |
-| `eof_no_claim_eof` | violation | violation | 718 | 01s |
-| `fill_fixed` | pass | pass | 10384 | 03s |
-| `fill_no_reserve` | violation | violation | 198 | 01s |
-| `fill_witness_counted` | violation | violation | 60 | 01s |
-| `fill_witness_staged` | violation | violation | 32 | 01s |
-| `fshort_fixed` | pass | pass | 6469 | 02s |
-| `fshort_no_short_mark` | deadlock | deadlock | 2530 | 02s |
-| `kill_fixed` | pass | pass | 515654 | 33s |
-| `kill_witness_done` | violation | violation | 3365 | 02s |
-| `killd_enabled` | pass | pass | 21509 | 01min14s |
-| `killd_fixed` | pass | pass | 21509 | 03s |
-| `killw_enabled` | pass | pass | 3875 | 21s |
-| `lclaim_fixed` | pass | pass | 9612 | 05s |
-| `lclaim_no_claim_mark` | violation | violation | 8958 | 05s |
-| `ledge_fixed` | pass | pass | 6227 | 04s |
-| `ledge_no_nospace` | violation | violation | 5317 | 03s |
-| `lfill_fixed` | pass | pass | 23203 | 08s |
-| `lmix_fixed` | pass | pass | 1280298 | 09min48s |
-| `lpass_fixed` | pass | pass | 486974 | 04min05s |
-| `lpass_no_pass_on` | violation | violation | 379462 | 01min33s |
-| `lrd_fixed` | pass | pass | 15105 | 06s |
-| `lrd_no_pass_on` | violation | violation | 11840 | 05s |
-| `lresize_fixed` | pass | pass | 1402 | 02s |
-| `lrw_fixed` | pass | pass | 27356 | 08s |
-| `lrw_no_pay` | violation | violation | 10933 | 04s |
-| `lshort_fixed` | pass | pass | 8242 | 03s |
-| `ltee_fixed` | pass | pass | 15490 | 05s |
-| `lvms_fixed` | pass | pass | 16996 | 06s |
-| `mix_fixed` | pass | pass | 335393 | 27s |
-| `poll_fixed` | pass | pass | 13479 | 02s |
-| `poll_no_nospace` | deadlock | deadlock | 7622 | 02s |
-| `pollfirst_fixed` | pass | pass | 15112 | 02s |
-| `pollfirst_no_recheck` | deadlock | deadlock | 10400 | 02s |
+| `big_fixed` | pass | pass | 66956 | 13s |
+| `big_no_pay` | deadlock | deadlock | 31481 | 08s |
+| `big_no_was_empty` | deadlock | deadlock | 9806 | 05s |
+| `big_witness_sleepsforroom` | violation | violation | 454 | 02s |
+| `drain_fixed` | pass | pass | 2636 | 03s |
+| `drain_no_claim` | violation | violation | 317 | 02s |
+| `drain_witness_drainio` | violation | violation | 86 | 01s |
+| `edge_enabled` | pass | pass | 10519 | 02min24s |
+| `edge_fixed` | pass | pass | 10519 | 04s |
+| `edge_no_nospace` | deadlock | deadlock | 6705 | 04s |
+| `edge_no_recheck` | deadlock | deadlock | 8165 | 04s |
+| `edge_witness_edgewait` | violation | violation | 121 | 02s |
+| `edge_witness_nospace` | violation | violation | 46 | 02s |
+| `efault_fixed` | pass | pass | 456547 | 51s |
+| `eof_fixed` | pass | pass | 2661 | 03s |
+| `eof_no_claim_eof` | violation | violation | 646 | 02s |
+| `fill_fixed` | pass | pass | 10384 | 04s |
+| `fill_no_reserve` | violation | violation | 159 | 02s |
+| `fill_witness_counted` | violation | violation | 48 | 01s |
+| `fill_witness_staged` | violation | violation | 27 | 01s |
+| `fshort_fixed` | pass | pass | 6144 | 03s |
+| `fshort_no_short_mark` | deadlock | deadlock | 2397 | 03s |
+| `kill_fixed` | pass | pass | 371400 | 41s |
+| `kill_witness_done` | violation | violation | 2714 | 02s |
+| `killd_enabled` | pass | pass | 21509 | 02min24s |
+| `killd_fixed` | pass | pass | 21509 | 05s |
+| `killw_enabled` | pass | pass | 3689 | 17s |
+| `lclaim_fixed` | pass | pass | 9612 | 06s |
+| `lclaim_no_claim_mark` | violation | violation | 7048 | 05s |
+| `ledge_fixed` | pass | pass | 6288 | 05s |
+| `ledge_no_nospace` | violation | violation | 5317 | 04s |
+| `lfill_fixed` | pass | pass | 23814 | 11s |
+| `lmix_fixed` | pass | pass | 1121952 | 07min51s |
+| `lpass2_fixed` | pass | pass | 2543461 | 19min41s |
+| `lpass2_no_pass_on` | violation | violation | 252524 | 01min24s |
+| `lpass_fixed` | pass | pass | 652822 | 05min11s |
+| `lpass_witness_waitsbehindfault` | violation | violation | 1705 | 02s |
+| `lpay_fixed` | pass | pass | 13574 | 07s |
+| `lpay_no_pay` | violation | violation | 7017 | 04s |
+| `lrd_fixed` | pass | pass | 13389 | 07s |
+| `lrd_no_pass_on` | violation | violation | 9807 | 05s |
+| `lresize_fixed` | pass | pass | 1422 | 02s |
+| `lrw_fixed` | pass | pass | 27169 | 11s |
+| `lshort_fixed` | pass | pass | 7043 | 04s |
+| `lspl_fixed` | violation | violation | 9741 | 04s |
+| `lspl_maxfirst` | pass | pass | 25961 | 09s |
+| `ltee_fixed` | pass | pass | 16215 | 07s |
+| `ltee_no_snapshot` | pass | pass | 39402 | 12s |
+| `ltorn_fixed` | violation | violation | 1634943 | 08min18s |
+| `ltorn_maxfirst` | pass | pass | 1149852 | 08min04s |
+| `lvms_fixed` | pass | pass | 17895 | 03s |
+| `lvmsr_fixed` | violation | violation | 30399 | 04s |
+| `mix_fixed` | pass | pass | 296845 | 37s |
+| `poll_fixed` | pass | pass | 12510 | 02s |
+| `poll_no_nospace` | deadlock | deadlock | 7446 | 02s |
+| `pollfirst_fixed` | pass | pass | 13890 | 02s |
+| `pollfirst_no_recheck` | deadlock | deadlock | 9566 | 02s |
 | `resize_fixed` | pass | pass | 859 | 01s |
 | `resize_no_unreserve_wake` | deadlock | deadlock | 859 | 01s |
-| `resize_witness_shrinkwaits` | violation | violation | 102 | 01s |
-| `resizec_enabled` | pass | pass | 6480 | 02min11s |
-| `resizec_fixed` | pass | pass | 6480 | 01s |
-| `resizec_no_claim_mark` | deadlock | deadlock | 6259 | 01s |
-| `resizec_witness_shrinkwaits` | violation | violation | 230 | 01s |
-| `resizenb_fixed` | pass | pass | 907 | 01s |
+| `resize_witness_shrinkwaits` | violation | violation | 72 | 01s |
+| `resizec_enabled` | pass | pass | 6480 | 03min59s |
+| `resizec_fixed` | pass | pass | 6480 | 02s |
+| `resizec_no_claim_mark` | deadlock | deadlock | 6049 | 02s |
+| `resizec_witness_shrinkwaits` | violation | violation | 164 | 01s |
+| `resizenb_fixed` | pass | pass | 920 | 01s |
 | `resizenb_no_nospace` | deadlock | deadlock | 859 | 01s |
-| `resizenb_no_resize_rsv` | violation | violation | 52 | 01s |
-| `room_fixed` | pass | pass | 7974 | 02s |
-| `room_no_room_check` | deadlock | deadlock | 7987 | 02s |
-| `rw_fixed` | pass | pass | 169975 | 12s |
-| `rw_no_was_empty` | deadlock | deadlock | 24713 | 03s |
-| `rw_witness_aside` | violation | violation | 39 | 01s |
-| `rw_witness_batch` | violation | violation | 188 | 01s |
-| `rw_witness_done` | violation | violation | 149607 | 11s |
-| `rw_witness_mergedintoclaim` | violation | violation | 818 | 01s |
-| `rw_witness_sleepsfordata` | violation | violation | 25 | 01s |
-| `short_enabled` | pass | pass | 4905 | 43s |
-| `short_fixed` | pass | pass | 4905 | 02s |
-| `short_no_short_mark` | deadlock | deadlock | 4142 | 01s |
-| `sigio_fixed` | pass | pass | 8830 | 02s |
+| `resizenb_no_resize_rsv` | violation | violation | 49 | 01s |
+| `room_fixed` | pass | pass | 7559 | 02s |
+| `room_maxfirst_no_room_check` | deadlock | deadlock | 5740 | 02s |
+| `room_no_room_check` | deadlock | deadlock | 7440 | 02s |
+| `rw_fixed` | pass | pass | 410565 | 38s |
+| `rw_no_merge_room` | violation | violation | 3691 | 02s |
+| `rw_no_was_empty` | deadlock | deadlock | 13104 | 03s |
+| `rw_no_write_reserve` | violation | violation | 499 | 01s |
+| `rw_witness_batch` | violation | violation | 110 | 01s |
+| `rw_witness_done` | violation | violation | 269612 | 25s |
+| `rw_witness_mergedintoclaim` | violation | violation | 945 | 02s |
+| `rw_witness_mergerevert` | violation | violation | 3155 | 02s |
+| `rw_witness_sleepsfordata` | violation | violation | 31 | 01s |
+| `rw_witness_writefault` | violation | violation | 34 | 01s |
+| `short_enabled` | pass | pass | 4186 | 01min09s |
+| `short_fixed` | pass | pass | 4186 | 02s |
+| `short_no_short_mark` | deadlock | deadlock | 2497 | 02s |
+| `sigio_fixed` | pass | pass | 8588 | 02s |
 | `sigio_no_nospace` | deadlock | deadlock | 8356 | 02s |
-| `sock_fixed` | pass | pass | 13280 | 03s |
-| `sock_no_reserve` | violation | violation | 313 | 01s |
-| `starve3_fixed` | violation | violation | 255650 | 23s |
-| `starve_fixed` | violation | violation | 135942 | 14s |
-| `starvea_fixed` | violation | violation | 210226 | 20s |
-| `starver_fixed` | violation | violation | 101070 | 10s |
-| `starver_witness_slotleft` | violation | violation | 2186 | 01s |
-| `starvet_fixed` | violation | violation | 177836 | 16s |
-| `starvev_fixed` | violation | violation | 30680 | 04s |
-| `tee_enabled` | pass | pass | 7350 | 43s |
-| `tee_fixed` | pass | pass | 7350 | 02s |
-| `two_enabled` | pass | pass | 2482 | 01min52s |
-| `two_fixed` | pass | pass | 2482 | 01s |
-| `two_no_claim` | violation | violation | 540 | 01s |
-| `two_no_claim_mark` | deadlock | deadlock | 2340 | 01s |
-| `two_witness_claimturnsaway` | violation | violation | 153 | 01s |
-| `vms_fixed` | pass | pass | 8333 | 02s |
-| `vms_no_vms_wake` | deadlock | deadlock | 5696 | 02s |
-| `vmsf_fixed` | pass | pass | 90661 | 04s |
+| `sock_fixed` | pass | pass | 13536 | 03s |
+| `sock_no_reserve` | violation | violation | 200 | 01s |
+| `starve3_fixed` | violation | violation | 245382 | 31s |
+| `starve3fifo_fixed` | violation | violation | 266308 | 33s |
+| `starve3fifo_nofifo` | violation | violation | 269200 | 39s |
+| `starve_fixed` | violation | violation | 133600 | 18s |
+| `starvea_fixed` | violation | violation | 188038 | 24s |
+| `starveafifo_fixed` | violation | violation | 200362 | 27s |
+| `starveafifo_nofifo` | violation | violation | 202470 | 32s |
+| `starvefifo_fixed` | violation | violation | 143695 | 20s |
+| `starvefifo_nofifo` | violation | violation | 146331 | 23s |
+| `starvefifo_safe` | pass | pass | 22197 | 03s |
+| `starvefifo_witness_behindsplice` | violation | violation | 18 | 01s |
+| `starvefifo_witness_queuedbehind` | violation | violation | 10 | 01s |
+| `starver_fixed` | violation | violation | 98484 | 13s |
+| `starver_witness_slotleft` | violation | violation | 1573 | 01s |
+| `starverfifo_fixed` | violation | violation | 104171 | 14s |
+| `starverfifo_nofifo` | violation | violation | 106279 | 16s |
+| `starvet_fixed` | violation | violation | 171700 | 23s |
+| `starvetfifo_fixed` | violation | violation | 182978 | 23s |
+| `starvetfifo_nofifo` | violation | violation (TLC threw while it printed the lasso) | - | - |
+| `starvev_fixed` | violation | violation | 45324 | 08s |
+| `starvevfifo_fixed` | violation | violation | 49482 | 08s |
+| `starvevfifo_nofifo` | violation | violation | 50214 | 09s |
+| `tee_enabled` | pass | pass | 7376 | 55s |
+| `tee_fixed` | pass | pass | 7376 | 02s |
+| `tee_no_snapshot` | pass | pass | 20138 | 03s |
+| `two_enabled` | pass | pass | 2364 | 02min31s |
+| `two_fixed` | pass | pass | 2364 | 01s |
+| `two_no_claim` | violation | violation | 457 | 01s |
+| `two_no_claim_mark` | deadlock | deadlock | 2277 | 02s |
+| `two_witness_claimturnsaway` | violation | violation | 118 | 01s |
+| `vms_fixed` | pass | pass | 10500 | 02s |
+| `vms_no_reserve` | violation | violation | 197 | 01s |
+| `vms_no_room_check` | deadlock | deadlock | 7201 | 02s |
+| `vms_witness_vmsget` | violation | violation | 26 | 01s |
+| `vmsf_fixed` | pass | pass | 91192 | 06s |
 
 ## Running
 
+    ./gen-cfgs.py                  # MC_<layout>.tla and the .cfg files
     ./check.sh rw_fixed 4          # one configuration, 4 workers
     ./show-trace.py logs/edge_no_recheck.log
     MAXJOBS=12 ./run-parallel.sh 3 6g   # all of them, then logs/summary.txt
+    ./rerun-debug.sh starvev_fixed # a lasso TLC failed to print
 
 `check.sh` takes `TLC_HEAP` (default 4g), `TLC_METADIR` (default
 /tmp/$USER-tlc-pipe-unlocked-io) and `TLC_CHECKPOINT`. Most
-configurations take seconds. The liveness configurations `lmix_fixed`
-(1.3 million states, ten minutes) and `lpass_fixed` (four minutes) take
-longest, and the `*_enabled` ones take a minute or two for a few
+configurations take seconds. The liveness configuration `lmix_fixed`
+takes longest, and the `*_enabled` ones take a minute or two for a few
 thousand states. `collect-traces.sh` writes `RESULTS.txt` and the
 counterexamples in [`traces/`](traces/) from `logs/`.
+
+TLC 2.19 at times throws an `ArrayIndexOutOfBoundsException` while it
+prints a liveness counterexample, after "Temporal properties were
+violated". `summarize.sh` takes the verdict and marks the configuration
+with `*`; `rerun-debug.sh` runs it again with `-debug` and one worker,
+which prints the lasso most of the time.
+
+The configurations of the layouts that end in `fifo` run `PipeFifo.tla`,
+which extends `Pipe.tla` with a queue at the pipe lock: a task at a step
+that takes the lock queues, and with `FIFO = TRUE` only the first one
+queued may take its step. `_nofifo` keeps the queue without using it and
+has to give what `Pipe` gives.

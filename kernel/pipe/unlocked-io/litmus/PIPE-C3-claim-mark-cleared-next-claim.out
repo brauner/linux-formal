@@ -21,6 +21,6 @@ Witnesses
 Positive: 0 Negative: 36
 Condition exists (2:r4=1 /\ 0:r0=2 /\ (1:r1=0 \/ 1:r2=0) /\ 2:r3=0)
 Observation PIPE-C3-claim-mark-cleared-next-claim Never 0 36
-Time PIPE-C3-claim-mark-cleared-next-claim 3.30
-Hash=7fae7ebd00212791965c43f3354a1887
+Time PIPE-C3-claim-mark-cleared-next-claim 2.86
+Hash=4cf0b456df20b3b2662ac2274fabf9a7
 

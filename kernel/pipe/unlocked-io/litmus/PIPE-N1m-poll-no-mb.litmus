@@ -14,15 +14,15 @@ C PIPE-N1m-poll-no-mb
  * and pipe_check_space() doesn't see the mark (1:r2=0): poll() reports
  * no EPOLLOUT and nobody wakes it up.
  *
- * Code (work.pipe.mutex at 1410865e2680, fs/pipe.c):
- *   1582   if (!pipe_full(idx.head, idx.tail, READ_ONCE(pipe->max_usage)))
- *   1587   pipe_set_nospace(pipe);
- *   1589   smp_mb();
- *   1590   idx.head_tail = READ_ONCE(pipe->head_tail);
- *   1591   return !pipe_full(idx.head, idx.tail, READ_ONCE(pipe->max_usage));
- *   2369   WRITE_ONCE(pipe->max_usage, pipe->max_usage + nr);
- *    409   smp_mb();
- *    414   if (READ_ONCE(pipe->room_nospace)) {
+ * Code (work.pipe.mutex.legible at 0d5958ff9f4f, fs/pipe.c):
+ *   1425   if (!pipe_full(idx.head, idx.tail, READ_ONCE(pipe->max_usage)))
+ *   1430   pipe_set_nospace(pipe);
+ *   1432   smp_mb();
+ *   1433   idx.head_tail = READ_ONCE(pipe->head_tail);
+ *   1434   return !pipe_full(idx.head, idx.tail, READ_ONCE(pipe->max_usage));
+ *    343   WRITE_ONCE(pipe->max_usage, pipe->max_usage + nr);
+ *    384   smp_mb();
+ *    388   nospace = READ_ONCE(pipe->room_nospace);
  *)
 
 {

@@ -27,6 +27,6 @@ Witnesses
 Positive: 0 Negative: 36
 Condition exists (2:r4=1 /\ (0:r0=0 \/ 0:r0=2) /\ (1:r1=0 \/ 1:r2=0) /\ 2:r3=0)
 Observation PIPE-N3-nospace-cleared-next-reservation Never 0 36
-Time PIPE-N3-nospace-cleared-next-reservation 3.22
-Hash=34fedd58c46d1897ad4f758ba3152802
+Time PIPE-N3-nospace-cleared-next-reservation 2.85
+Hash=e1e58d5c07a5f23dfaa4d05cdebf6721
 

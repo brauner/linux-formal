@@ -3,7 +3,7 @@ C PIPE-C1-claim-mark
 (*
  * Expected: Never
  *
- * pipe_claimed() against pipe_end_claim().  A reader found the tail
+ * pipe_claimed() against pipe_unclaim().  A reader found the tail
  * claimed: it leaves the mark, then looks at ->claimed again.  The owner
  * of the claim drops it, then looks for the mark.  Each side has a full
  * barrier between its store and its load.
@@ -12,16 +12,14 @@ C PIPE-C1-claim-mark
  * gives up, and the owner doesn't see the mark (1:r1=0), so nobody tells
  * the reader that the claim is gone.
  *
- * Code (work.pipe.mutex at 1410865e2680):
- *   include/linux/pipe_fs_i.h
- *    280   if (likely(!READ_ONCE(pipe->claimed)))
- *    283   WRITE_ONCE(pipe->claim_waiters, true);
- *    285   smp_mb();
- *    286   return READ_ONCE(pipe->claimed);
- *   fs/pipe.c
- *    307   WRITE_ONCE(pipe->claimed, 0);
- *    309   smp_mb();
- *    310   if (likely(!READ_ONCE(pipe->claim_waiters)))
+ * Code (work.pipe.mutex.legible at 0d5958ff9f4f, fs/pipe.c):
+ *    443   if (likely(!READ_ONCE(pipe->claimed)))
+ *    446   WRITE_ONCE(pipe->claim_waiters, true);
+ *    448   smp_mb();
+ *    449   return READ_ONCE(pipe->claimed);
+ *    471   WRITE_ONCE(pipe->claimed, 0);
+ *    473   smp_mb();
+ *    474   if (likely(!READ_ONCE(pipe->claim_waiters)))
  *)
 
 {

@@ -7,43 +7,43 @@ expected: deadlock: as edge_no_recheck for a writer that polls first
     r1 r_begin->r_lock
   3 Next        [] max=2 r/w=1/2 rd:- wr:-
     f1 f_begin->f_lock
-  4 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
-    f1 f_lock->post
-  5 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
-    f1 post->f_read
-  6 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+  4 Next        [] max=2 r/w=1/2 rd:- wr:-
     w1 w_begin->e_poll
+  5 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    f1 f_lock->post
+  6 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    f1 post->f_read
   7 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    w1 e_poll->e_pmark
+  8 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
     f1 f_read->f_link
-  8 Next        [f1.1] max=2 r/w=1/2 rd:- wr:-
+  9 Next        [f1.1] max=2 r/w=1/2 rd:- wr:-
     f1 f_link->post; f1 owes rd1,sigr
-  9 Next        [] max=2 r/w=1/2 rd:- wr:-
-    r1 r_lock->post; r1 owes sigw
  10 Next        [] max=2 r/w=1/2 rd:- wr:-
-    r1 post->r_ret
+    r1 r_lock->post; r1 owes sigw
  11 Next        [] max=2 r/w=1/2 rd:- wr:-
-    r1 r_ret->r_begin
+    r1 post->r_ret
  12 Next        [] max=2 r/w=1/2 rd:- wr:-
-    f1 post->f_ret
+    r1 r_ret->r_begin
  13 Next        [] max=2 r/w=1/2 rd:- wr:-
     r1 r_begin->r_lock
  14 Next        [] max=2 r/w=1/2 rd:- wr:-
     r1 r_lock->post
  15 Next        [] max=2 r/w=1/2 rd:- wr:-
+    f1 post->f_ret
+ 16 Next        [] max=2 r/w=1/2 rd:- wr:-
     r1 post->r_wait
- 16 Next        [] max=2 r/w=1/2 rd:<r1> wr:-
  17 Next        [] max=2 r/w=1/2 rd:<r1> wr:-
-    f1 f_ret->f_begin
  18 Next        [] max=2 r/w=1/2 rd:<r1> wr:-
+    f1 f_ret->f_begin
+ 19 Next        [] max=2 r/w=1/2 rd:<r1> wr:-
     f1 f_begin->f_lock
- 19 Next        [] max=0 rsv=2 r/w=1/2 rd:<r1> wr:-
-    f1 f_lock->post
  20 Next        [] max=0 rsv=2 r/w=1/2 rd:<r1> wr:-
-    f1 post->f_read
+    f1 f_lock->post
  21 Next        [] max=0 rsv=2 r/w=1/2 rd:<r1> wr:-
-    f1 f_read->f_link
+    f1 post->f_read
  22 Next        [] max=0 rsv=2 r/w=1/2 rd:<r1> wr:-
-    w1 e_poll->e_pmark
+    f1 f_read->f_link
  23 Next        [] max=2 r/w=1/2 rd:<r1> wr:-
     f1 f_link->post
  24 Next        [] max=2 r/w=1/2 rd:<r1> wr:-

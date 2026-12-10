@@ -4,23 +4,24 @@ C PIPE-C3-claim-mark-cleared-next-claim
  * Expected: Never
  *
  * Only the owner of a claim clears the mark, and it may clear a mark it
- * didn't see.  The comment above pipe_claimed() says why that is fine:
- * "A mark that is cleared under someone who then finds the next claim
- * comes with a wakeup that makes them look and leave it again."
+ * didn't see.  That is fine because pipe_unclaim() clears it and wakes
+ * up everyone on pipe->rd_wait in one go: whoever was turned away looks
+ * again, and leaves its mark again if it finds the next claim.
  *
  * A mark of someone else is left (cw=1).  Owner A ends its claim, finds
- * that mark, clears it and wakes up the queue.  Meanwhile reader W puts
- * itself on the queue and leaves its own mark, which A's clear may wipe
- * out.  Then B claims the tail (after A, with the pipe locked: B sees
- * endA) and W finds B's claim and sleeps.  W must have been woken up by
- * A, or its mark must survive for B's end of the claim to find.
+ * that mark, clears it and wakes up the queue, all with the pipe locked.
+ * Meanwhile reader W puts itself on the queue and leaves its own mark,
+ * which A's clear may wipe out.  Then B claims the tail (after A, with
+ * the pipe locked: B sees endA) and W finds B's claim and sleeps.  W
+ * must have been woken up by A, or its mark must survive for B's end of
+ * the claim to find.
  *
  * Bad outcome: B's claim is after A's (2:r4=1), W sleeps on it
  * (0:r0=2), A didn't wake W (1:r1=0 or 1:r2=0) and B's end doesn't see
  * the mark (2:r3=0).  m is the pipe lock.
  *
- * Code (work.pipe.mutex at 1410865e2680): include/linux/pipe_fs_i.h
- * 255-276 (the comment) and 278-288; fs/pipe.c 305-314, 324-329.
+ * Code (work.pipe.mutex.legible at 0d5958ff9f4f, fs/pipe.c): 423-438
+ * (the comment "Claims"), 441-450 pipe_claimed(), 466-480 pipe_unclaim().
  *)
 
 {
@@ -50,15 +51,14 @@ P1(int *claimed, int *cw, int *onq, int *endA, spinlock_t *wq, spinlock_t *m)
 	WRITE_ONCE(*claimed, 0);
 	smp_mb();
 	r1 = READ_ONCE(*cw);
-	if (r1)
-		WRITE_ONCE(*cw, 0);
-	WRITE_ONCE(*endA, 1);
-	spin_unlock(m);
 	if (r1) {
+		WRITE_ONCE(*cw, 0);
 		spin_lock(wq);
 		r2 = READ_ONCE(*onq);
 		spin_unlock(wq);
 	}
+	WRITE_ONCE(*endA, 1);
+	spin_unlock(m);
 }
 
 P2(int *claimed, int *cw, int *endA, spinlock_t *m)

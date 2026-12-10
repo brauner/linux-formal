@@ -14,47 +14,47 @@ expected: deadlock: a writer that got -EAGAIN because a splice had the room rese
   6 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
     f1 post->f_read
   7 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
-    w1 w_lock->post; w1 err=EAGAIN; w1 owes rd1,sigr
-  8 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
     f1 f_read->f_link
-  9 Next        [f1.1] max=2 r/w=1/2 rd:- wr:-
+  8 Next        [f1.1] max=2 r/w=1/2 rd:- wr:-
     f1 f_link->post; f1 owes rd1,sigr
- 10 Next        [] max=2 r/w=1/2 rd:- wr:-
+  9 Next        [] max=2 r/w=1/2 rd:- wr:-
     r1 r_lock->post; r1 owes sigw
- 11 Next        [] max=2 r/w=1/2 rd:- wr:-
+ 10 Next        [] max=2 r/w=1/2 rd:- wr:-
     r1 post->r_ret
- 12 Next        [] max=2 r/w=1/2 rd:- wr:-
+ 11 Next        [] max=2 r/w=1/2 rd:- wr:-
     r1 r_ret->r_begin
- 13 Next        [] max=2 r/w=1/2 rd:- wr:-
+ 12 Next        [] max=2 r/w=1/2 rd:- wr:-
     r1 r_begin->r_lock
- 14 Next        [] max=2 r/w=1/2 rd:- wr:-
+ 13 Next        [] max=2 r/w=1/2 rd:- wr:-
     r1 r_lock->post
+ 14 Next        [] max=2 r/w=1/2 rd:- wr:-
+    f1 post->f_ret
  15 Next        [] max=2 r/w=1/2 rd:- wr:-
-    r1 post->r_wait
+    f1 f_ret->f_begin
  16 Next        [] max=2 r/w=1/2 rd:- wr:-
-    f1 post->f_ret
+    r1 post->r_wait
  17 Next        [] max=2 r/w=1/2 rd:- wr:-
-    f1 f_ret->f_begin
- 18 Next        [] max=2 r/w=1/2 rd:- wr:-
     f1 f_begin->f_lock
- 19 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+ 18 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
     f1 f_lock->post
- 20 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+ 19 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
     f1 post->f_read
+ 20 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    w1 w_lock->post; w1 err=EAGAIN; w1 owes rd1,sigr
  21 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
-    w1 post->w_ret
- 22 Next        [] max=0 rsv=2 r/w=1/2 rd:<r1> wr:-
- 23 Next        [] max=0 rsv=2 r/w=1/2 rd:<r1> wr:-
     f1 f_read->f_link
- 24 Next        [] max=2 r/w=1/2 rd:<r1> wr:-
+ 22 Next        [] max=2 r/w=1/2 rd:- wr:-
     f1 f_link->post
- 25 Next        [] max=2 r/w=1/2 rd:<r1> wr:-
+ 23 Next        [] max=2 r/w=1/2 rd:- wr:-
     f1 post->f_ret
- 26 Next        [] max=2 r/w=1/2 rd:<r1> wr:-
+ 24 Next        [] max=2 r/w=1/2 rd:- wr:-
     f1 f_ret->f_begin
- 27 Next        [] max=2 r/w=1/2 rd:<r1> wr:-
+ 25 Next        [] max=2 r/w=1/2 rd:- wr:-
     f1 f_begin->fin
- 28 Next        [] max=2 r/w=1/1 rd:<r1> wr:-
+ 26 Next        [] max=2 r/w=1/1 rd:- wr:-
     f1 fin->done
+ 27 Next        [] max=2 r/w=1/1 rd:- wr:-
+    w1 post->w_ret
+ 28 Next        [] max=2 r/w=1/1 rd:<r1> wr:-
  29 Next        [] max=2 r/w=1/1 rd:<r1> wr:-
     w1 w_ret->e_wait

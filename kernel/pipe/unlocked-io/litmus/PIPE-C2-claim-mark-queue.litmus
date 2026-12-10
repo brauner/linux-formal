@@ -6,19 +6,21 @@ C PIPE-C2-claim-mark-queue
  * PIPE-C1 with the wait queue.  The reader puts itself on pipe->rd_wait
  * before it looks (prepare_to_wait_event(), under the lock of the
  * queue), then pipe_readable() runs pipe_claimed().  The owner of the
- * claim drops it with the pipe locked; if it finds the mark it clears
- * it and pipe_wake_unclaimed() wakes up everyone on the queue, under the
- * lock of the queue.  onq stands for the entry on the queue.
+ * claim ends it with the pipe locked in pipe_unclaim(): if it finds the
+ * mark it clears it and wakes up everyone on the queue, still with the
+ * pipe locked, under the lock of the queue.  onq stands for the entry on
+ * the queue, m is the pipe lock.
  *
  * Bad outcome: the reader still sees the claim and sleeps (0:r0=1), and
  * the owner either doesn't find the mark (1:r1=0) or doesn't find the
  * reader on the queue (1:r2=0).
  *
- * Code (work.pipe.mutex at 1410865e2680):
- *   fs/pipe.c
- *    856   wait_event_interruptible_exclusive(pipe->rd_wait, pipe_readable(pipe))
- *    296   return !pipe_claimed(pipe);
- *    305   pipe_end_claim(), then 324 pipe_wake_unclaimed(): wake_up_all()
+ * Code (work.pipe.mutex.legible at 0d5958ff9f4f, fs/pipe.c):
+ *    906   wait_event_interruptible_exclusive(pipe->rd_wait, pipe_readable(pipe))
+ *    292   return !pipe_claimed(pipe);
+ *    441-450 pipe_claimed()
+ *    466-480 pipe_unclaim(): 476 WRITE_ONCE(pipe->claim_waiters, false);
+ *            477 wake_up_all(&pipe->rd_wait);
  *)
 
 {
@@ -38,11 +40,12 @@ P0(int *claimed, int *cw, int *onq, spinlock_t *wq)
 	r0 = READ_ONCE(*claimed);
 }
 
-P1(int *claimed, int *cw, int *onq, spinlock_t *wq)
+P1(int *claimed, int *cw, int *onq, spinlock_t *wq, spinlock_t *m)
 {
 	int r1;
 	int r2;
 
+	spin_lock(m);
 	WRITE_ONCE(*claimed, 0);
 	smp_mb();
 	r1 = READ_ONCE(*cw);
@@ -52,6 +55,7 @@ P1(int *claimed, int *cw, int *onq, spinlock_t *wq)
 		r2 = READ_ONCE(*onq);
 		spin_unlock(wq);
 	}
+	spin_unlock(m);
 }
 
 exists (0:r0=1 /\ (1:r1=0 \/ 1:r2=0))

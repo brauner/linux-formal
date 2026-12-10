@@ -8,6 +8,6 @@ Witnesses
 Positive: 0 Negative: 3
 Condition exists (0:r0=1 /\ 1:r1=0)
 Observation PIPE-C1-claim-mark Never 0 3
-Time PIPE-C1-claim-mark 0.01
+Time PIPE-C1-claim-mark 0.00
 Hash=adb386beb37bba4cb90ba66dc51776ee
 

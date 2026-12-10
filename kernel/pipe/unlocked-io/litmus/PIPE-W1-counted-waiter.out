@@ -9,6 +9,6 @@ Witnesses
 Positive: 0 Negative: 4
 Condition exists (0:r0=0 /\ (1:r1=0 \/ 1:r2=0))
 Observation PIPE-W1-counted-waiter Never 0 4
-Time PIPE-W1-counted-waiter 0.04
-Hash=8843394029b407274d66c596c9ea3d92
+Time PIPE-W1-counted-waiter 0.03
+Hash=d342712e5157a8bfe93b9c33fd8d0dd7
 

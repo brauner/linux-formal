@@ -4,7 +4,7 @@ PIPE-C1m-claim-mark-no-waiter-mb             Sometimes  Sometimes (1 of 4)      
 PIPE-C1n-claim-mark-no-owner-mb              Sometimes  Sometimes (1 of 4)         -
 PIPE-C2-claim-mark-queue                     Never      Never (0 of 3)             -
 PIPE-C3-claim-mark-cleared-next-claim        Never      Never (0 of 36)            -
-PIPE-C3m-claim-mark-before-queue             Sometimes  Sometimes (2 of 56)        -
+PIPE-C3m-claim-mark-before-queue             Sometimes  Sometimes (2 of 45)        -
 PIPE-N1m-poll-no-mb                          Sometimes  Sometimes (1 of 6)         -
 PIPE-N1n-check-space-no-mb                   Sometimes  Sometimes (1 of 6)         -
 PIPE-N1-poll-race-breaker                    Never      Never (0 of 5)             -

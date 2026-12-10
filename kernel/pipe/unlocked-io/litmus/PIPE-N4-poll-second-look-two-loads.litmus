@@ -14,8 +14,8 @@ C PIPE-N4-poll-second-look-two-loads
  * Bad outcome: poll() sees an old max (0:r1=0) whatever head it sees,
  * and pipe_check_space() doesn't see the mark (1:r2=0).
  *
- * Code (work.pipe.mutex at 1410865e2680): fs/pipe.c 1587-1591,
- * 2368-2369, 404-414; fs/splice.c 1403-1406 (splice_private_to_pipe()).
+ * Code (work.pipe.mutex.legible at 0d5958ff9f4f): fs/pipe.c 1430-1434,
+ * 342-343, 384-391; fs/splice.c 1363-1373 (splice_private_to_pipe()).
  *)
 
 {

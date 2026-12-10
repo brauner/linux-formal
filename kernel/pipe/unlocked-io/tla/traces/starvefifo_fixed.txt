@@ -1,0 +1,268 @@
+expected: violation: Done_w1 with the FIFO lock, a fair schedule in which the write() is woken up for room every time and the splice loop's next reservation takes the single free slot before it gets to the pipe lock: a single free slot goes to whoever is first
+
+** Temporal properties were violated
+** Back to state 33
+  1 Initial     [] max=2 r/w=1/2 rd:- wr:-
+    f1:f_begin r1:r_begin w1:w_begin
+  2 NextF       [] max=2 r/w=1/2 rd:- wr:-
+    r1 r_begin->r_lock
+  3 NextF       [] max=2 r/w=1/2 rd:- wr:-
+    r1 r_lock->post
+  4 NextF       [] max=2 r/w=1/2 rd:- wr:-
+    f1 f_begin->f_lock
+  5 NextF       [] max=2 r/w=1/2 rd:- wr:-
+    w1 w_begin->w_lock
+  6 NextF       [] max=2 r/w=1/2 rd:- wr:-
+    r1 post->r_wait
+  7 NextF       [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    f1 f_lock->post
+  8 NextF       [] max=0 rsv=2 r/w=1/2 rd:<r1> wr:-
+  9 NextF       [] max=0 rsv=2 rw=1 r/w=1/2 rd:<r1> wr:-
+    w1 w_lock->post; w1 owes rd1,sigr
+ 10 NextF       [] max=0 rsv=2 rw=1 r/w=1/2 rd:- wr:-
+    w1 post->w_wait
+ 11 NextF       [] max=0 rsv=2 rw=1 r/w=1/2 rd:- wr:<w1>
+ 12 NextF       [] max=0 rsv=2 rw=1 r/w=1/2 rd:- wr:<w1>
+    f1 post->f_read
+ 13 NextF       [] max=0 rsv=2 rw=1 r/w=1/2 rd:- wr:<w1>
+    f1 f_read->f_link
+ 14 NextF       [x | x] max=2 rw=1 r/w=1/2 rd:- wr:<w1>
+    f1 f_link->post; f1 owes rd1,sigr
+ 15 NextF       [x | x] max=2 rw=1 r/w=1/2 rd:- wr:<w1>
+    f1 post->f_ret
+ 16 NextF       [x | x] max=2 rw=1 r/w=1/2 rd:- wr:<w1>
+    f1 f_ret->f_begin
+ 17 NextF       [x | x] max=2 rw=1 r/w=1/2 rd:- wr:<w1>
+    f1 f_begin->f_lock
+ 18 NextF       [x | x] max=2 rw=1 r/w=1/2 rd:- wr:<w1>
+    r1 r_wait->r_relock
+ 19 NextF       [x | x] max=2 rw=2 r/w=1/2 rd:- wr:<w1>
+    f1 f_lock->post
+ 20 NextF       [x] max=2 rw=2 r/w=1/2 rd:- wr:<w1>
+    r1 r_relock->post; r1 owes rd1,sigw,wr1
+ 21 NextF       [x] max=2 rw=2 r/w=1/2 rd:- wr:-
+    r1 post->r_ret
+ 22 NextF       [x] max=2 rw=2 r/w=1/2 rd:- wr:-
+    r1 r_ret->r_begin
+ 23 NextF       [x] max=2 rw=2 r/w=1/2 rd:- wr:-
+    f1 post->f_wait
+ 24 NextF       [x] max=2 rw=2 r/w=1/2 rd:- wr:-
+    f1 f_wait->f_wrelock
+ 25 NextF       [x] max=2 rw=2 r/w=1/2 rd:- wr:-
+    w1 w_wait->w_relock
+ 26 NextF       [x] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_wrelock->post
+ 27 NextF       [x] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    w1 w_relock->post; w1 owes sigr
+ 28 NextF       [x] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    w1 post->w_wait
+ 29 NextF       [x] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:<w1>
+ 30 NextF       [x] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:<w1>
+    f1 post->f_read
+ 31 NextF       [x] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:<w1>
+    f1 f_read->f_link
+ 32 NextF       [x | x] max=2 nsp,rw=1 r/w=1/2 rd:- wr:<w1>
+    f1 f_link->post; f1 owes rd1,sigr
+ 33 NextF       [x | x] max=2 nsp,rw=1 r/w=1/2 rd:- wr:<w1>
+    r1 r_begin->r_lock
+ 34 NextF       [x | x] max=2 nsp,rw=1 r/w=1/2 rd:- wr:<w1>
+    f1 post->f_ret
+ 35 NextF       [x] max=2 nsp,rw=1 r/w=1/2 rd:- wr:<w1>
+    r1 r_lock->post; r1 owes sigw,wr1
+ 36 NextF       [x] max=2 nsp,rw=1 r/w=1/2 rd:- wr:-
+    r1 post->r_ret
+ 37 NextF       [x] max=2 nsp,rw=1 r/w=1/2 rd:- wr:-
+    f1 f_ret->f_begin
+ 38 NextF       [x] max=2 nsp,rw=1 r/w=1/2 rd:- wr:-
+    r1 r_ret->r_begin
+ 39 NextF       [x] max=2 nsp,rw=1 r/w=1/2 rd:- wr:-
+    r1 r_begin->r_lock
+ 40 NextF       [] max=2 nsp,rw=1 r/w=1/2 rd:- wr:-
+    r1 r_lock->post; r1 owes sigw
+ 41 NextF       [] max=2 nsp,rw=1 r/w=1/2 rd:- wr:-
+    r1 post->r_ret
+ 42 NextF       [] max=2 nsp,rw=1 r/w=1/2 rd:- wr:-
+    r1 r_ret->r_begin
+ 43 NextF       [] max=2 nsp,rw=1 r/w=1/2 rd:- wr:-
+    f1 f_begin->f_lock
+ 44 NextF       [] max=1 rsv=1 nsp,rw=1 r/w=1/2 rd:- wr:-
+    f1 f_lock->post
+ 45 NextF       [] max=1 rsv=1 nsp,rw=1 r/w=1/2 rd:- wr:-
+    f1 post->f_read
+ 46 NextF       [] max=1 rsv=1 nsp,rw=1 r/w=1/2 rd:- wr:-
+    f1 f_read->f_link
+ 47 NextF       [] max=1 rsv=1 nsp,rw=1 r/w=1/2 rd:- wr:-
+    r1 r_begin->r_lock
+ 48 NextF       [x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_link->post; f1 owes rd1,sigr
+ 49 NextF       [] max=2 rw=1 r/w=1/2 rd:- wr:-
+    r1 r_lock->post; r1 owes sigw
+ 50 NextF       [] max=2 rw=1 r/w=1/2 rd:- wr:-
+    r1 post->r_ret
+ 51 NextF       [] max=2 rw=1 r/w=1/2 rd:- wr:-
+    r1 r_ret->r_begin
+ 52 NextF       [] max=2 rw=1 r/w=1/2 rd:- wr:-
+    r1 r_begin->r_lock
+ 53 NextF       [] max=2 rw=1 r/w=1/2 rd:- wr:-
+    r1 r_lock->post
+ 54 NextF       [] max=2 rw=1 r/w=1/2 rd:- wr:-
+    f1 post->f_ret
+ 55 NextF       [] max=2 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_ret->f_begin
+ 56 NextF       [] max=2 rw=1 r/w=1/2 rd:- wr:-
+    r1 post->r_wait
+ 57 NextF       [] max=2 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_begin->f_lock
+ 58 NextF       [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_lock->post
+ 59 NextF       [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    f1 post->f_read
+ 60 NextF       [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_read->f_link
+ 61 NextF       [x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_link->post; f1 owes rd1,sigr
+ 62 NextF       [x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    f1 post->f_ret
+ 63 NextF       [x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_ret->f_begin
+ 64 NextF       [x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    r1 r_wait->r_relock
+ 65 NextF       [] max=2 rw=1 r/w=1/2 rd:- wr:-
+    r1 r_relock->post; r1 owes sigw
+ 66 NextF       [] max=2 rw=1 r/w=1/2 rd:- wr:-
+    r1 post->r_ret
+ 67 NextF       [] max=2 rw=1 r/w=1/2 rd:- wr:-
+    r1 r_ret->r_begin
+ 68 NextF       [] max=2 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_begin->f_lock
+ 69 NextF       [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_lock->post
+ 70 NextF       [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    f1 post->f_read
+ 71 NextF       [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_read->f_link
+ 72 NextF       [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    r1 r_begin->r_lock
+ 73 NextF       [x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_link->post; f1 owes rd1,sigr
+ 74 NextF       [x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    f1 post->f_ret
+ 75 NextF       [] max=2 rw=1 r/w=1/2 rd:- wr:-
+    r1 r_lock->post; r1 owes sigw
+ 76 NextF       [] max=2 rw=1 r/w=1/2 rd:- wr:-
+    r1 post->r_ret
+ 77 NextF       [] max=2 rw=1 r/w=1/2 rd:- wr:-
+    r1 r_ret->r_begin
+ 78 NextF       [] max=2 rw=1 r/w=1/2 rd:- wr:-
+    r1 r_begin->r_lock
+ 79 NextF       [] max=2 rw=1 r/w=1/2 rd:- wr:-
+    r1 r_lock->post
+ 80 NextF       [] max=2 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_ret->f_begin
+ 81 NextF       [] max=2 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_begin->f_lock
+ 82 NextF       [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_lock->post
+ 83 NextF       [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    r1 post->r_wait
+ 84 NextF       [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    f1 post->f_read
+ 85 NextF       [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_read->f_link
+ 86 NextF       [x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_link->post; f1 owes rd1,sigr
+ 87 NextF       [x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    f1 post->f_ret
+ 88 NextF       [x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    r1 r_wait->r_relock
+ 89 NextF       [x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_ret->f_begin
+ 90 NextF       [x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_begin->f_lock
+ 91 NextF       [] max=2 rw=1 r/w=1/2 rd:- wr:-
+    r1 r_relock->post; r1 owes sigw
+ 92 NextF       [] max=2 rw=1 r/w=1/2 rd:- wr:-
+    r1 post->r_ret
+ 93 NextF       [] max=2 rw=1 r/w=1/2 rd:- wr:-
+    r1 r_ret->r_begin
+ 94 NextF       [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_lock->post
+ 95 NextF       [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    r1 r_begin->r_lock
+ 96 NextF       [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    f1 post->f_read
+ 97 NextF       [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_read->f_link
+ 98 NextF       [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    r1 r_lock->post
+ 99 NextF       [x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_link->post; f1 owes rd1,sigr
+100 NextF       [x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    f1 post->f_ret
+101 NextF       [x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_ret->f_begin
+102 NextF       [x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_begin->f_lock
+103 NextF       [x] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_lock->post
+104 NextF       [x] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:<w1>
+105 NextF       [x] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:<w1>
+    r1 post->r_wait
+106 NextF       [x] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:<w1>
+    f1 post->f_read
+107 NextF       [x] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:<w1>
+    r1 r_wait->r_relock
+108 NextF       [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:<w1>
+    r1 r_relock->post; r1 owes sigw,wr1
+109 NextF       [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    r1 post->r_ret
+110 NextF       [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    r1 r_ret->r_begin
+111 NextF       [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    r1 r_begin->r_lock
+112 NextF       [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    r1 r_lock->post
+113 NextF       [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_read->f_link
+114 NextF       [] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    r1 post->r_wait
+115 NextF       [x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_link->post; f1 owes rd1,sigr
+116 NextF       [x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    f1 post->f_ret
+117 NextF       [x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_ret->f_begin
+118 NextF       [x] max=2 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_begin->f_lock
+119 NextF       [x] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_lock->post
+120 NextF       [x] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    f1 post->f_read
+121 NextF       [x] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    f1 f_read->f_link
+122 NextF       [x] max=1 rsv=1 rw=1 r/w=1/2 rd:- wr:-
+    r1 r_wait->r_relock
+123 NextF       [x | x] max=2 nsp,rw=1 r/w=1/2 rd:- wr:-
+    f1 f_link->post; f1 owes rd1,sigr
+124 NextF       [x] max=2 nsp,rw=1 r/w=1/2 rd:- wr:-
+    r1 r_relock->post; r1 owes rd1,sigw,wr1
+125 NextF       [x] max=2 nsp,rw=1 r/w=1/2 rd:- wr:-
+    r1 post->r_ret
+126 NextF       [x] max=2 nsp,rw=1 r/w=1/2 rd:- wr:-
+    f1 post->f_ret
+127 NextF       [x] max=2 nsp,rw=1 r/w=1/2 rd:- wr:-
+    r1 r_ret->r_begin
+128 NextF       [x] max=2 nsp,rw=1 r/w=1/2 rd:- wr:-
+    f1 f_ret->f_begin
+129 NextF       [x] max=2 nsp,rw=1 r/w=1/2 rd:- wr:-
+    f1 f_begin->f_lock
+130 NextF       [x] max=1 rsv=1 nsp,rw=1 r/w=1/2 rd:- wr:-
+    f1 f_lock->post
+131 NextF       [x] max=1 rsv=1 nsp,rw=1 r/w=1/2 rd:- wr:-
+    f1 post->f_read
+132 NextF       [x] max=1 rsv=1 nsp,rw=1 r/w=1/2 rd:- wr:-
+    f1 f_read->f_link
+133 NextF       [x | x] max=2 nsp,rw=1 r/w=1/2 rd:- wr:-
+    f1 f_link->post; f1 owes rd1,sigr
+134 NextF       [x | x] max=2 nsp,rw=1 r/w=1/2 rd:- wr:-
+    r1 r_begin->r_lock

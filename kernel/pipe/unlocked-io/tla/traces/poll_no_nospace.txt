@@ -4,9 +4,9 @@ expected: deadlock: as edge_no_nospace for poll()
   1 Initial     [] max=2 r/w=1/2 rd:- wr:-
     f1:f_begin r1:r_begin w1:w_begin
   2 Next        [] max=2 r/w=1/2 rd:- wr:-
-    f1 f_begin->f_lock
-  3 Next        [] max=2 r/w=1/2 rd:- wr:-
     r1 r_begin->r_lock
+  3 Next        [] max=2 r/w=1/2 rd:- wr:-
+    f1 f_begin->f_lock
   4 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
     f1 f_lock->post
   5 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
@@ -36,29 +36,29 @@ expected: deadlock: as edge_no_nospace for poll()
  17 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
     f1 f_lock->post
  18 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
-    f1 post->f_read
- 19 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
-    f1 f_read->f_link
- 20 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
     w1 w_begin->w_lock
- 21 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+ 19 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    f1 post->f_read
+ 20 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
     w1 w_lock->post; w1 err=EAGAIN; w1 owes rd1,sigr
- 22 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+ 21 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
     w1 post->w_ret
- 23 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+ 22 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
     w1 w_ret->e_poll
- 24 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+ 23 Next        [] max=0 rsv=2 r/w=1/2 rd:<r1> wr:-
+ 24 Next        [] max=0 rsv=2 r/w=1/2 rd:<r1> wr:-
     w1 e_poll->e_pmark
- 25 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+ 25 Next        [] max=0 rsv=2 r/w=1/2 rd:<r1> wr:-
     w1 e_pmark->e_psleep
- 26 Next        [] max=2 r/w=1/2 rd:- wr:-
+ 26 Next        [] max=0 rsv=2 r/w=1/2 rd:<r1> wr:-
+    f1 f_read->f_link
+ 27 Next        [] max=2 r/w=1/2 rd:<r1> wr:-
     f1 f_link->post
- 27 Next        [] max=2 r/w=1/2 rd:- wr:-
+ 28 Next        [] max=2 r/w=1/2 rd:<r1> wr:-
     f1 post->f_ret
- 28 Next        [] max=2 r/w=1/2 rd:- wr:-
+ 29 Next        [] max=2 r/w=1/2 rd:<r1> wr:-
     f1 f_ret->f_begin
- 29 Next        [] max=2 r/w=1/2 rd:- wr:-
-    f1 f_begin->fin
  30 Next        [] max=2 r/w=1/2 rd:<r1> wr:-
+    f1 f_begin->fin
  31 Next        [] max=2 r/w=1/1 rd:<r1> wr:-
     f1 fin->done

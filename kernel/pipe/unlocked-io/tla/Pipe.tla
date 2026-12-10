@@ -1,21 +1,24 @@
 -------------------------------- MODULE Pipe --------------------------------
 (***************************************************************************)
-(* A pipe as work.pipe.mutex leaves it at 1410865e2680: nobody holds the   *)
-(* pipe lock across a page fault, a splice source or a splice sink.        *)
+(* A pipe as work.pipe.mutex.legible leaves it at 0d5958ff9f4f: nobody     *)
+(* holds the pipe lock across a page fault, a splice source or a splice    *)
+(* sink.                                                                   *)
 (*                                                                         *)
 (* - read() copies with page faults disabled and, when that comes up       *)
 (*   short, claims a batch of buffers at the tail, copies it without the   *)
 (*   lock and removes it in one go.                                        *)
 (* - write() copies with page faults disabled and, when that comes up      *)
-(*   short, takes back what it added in this lock hold, copies aside       *)
-(*   without the lock and adds all of it in one go.                        *)
+(*   short, takes back what it added in this lock hold, reserves the room  *)
+(*   the rest needs, copies into pages of its own without the lock and     *)
+(*   adds them in one go.                                                  *)
 (* - splice() out of a pipe claims the buffers it writes out and drops     *)
 (*   the lock across ->write_iter().                                       *)
 (* - splice() into a pipe reserves the room its read can fill, reads into  *)
 (*   the private pipe of its task without the lock and moves the buffers   *)
 (*   over afterwards.                                                      *)
-(* - vmsplice() pins its pages without the lock and links them in one go,  *)
-(*   tee() lets go of the lock of the pipe it fills to take both.          *)
+(* - vmsplice() reserves room, pins its pages without the lock and links   *)
+(*   them in one go; tee() lets go of the lock of the pipe it fills to     *)
+(*   take both.                                                            *)
 (* - pipe_release() doesn't take the pipe lock.                            *)
 (* - Who is told about room: a slot per task that waits for room, the      *)
 (*   SOCK_NOSPACE-like mark and its SIGIO twin for those who don't sleep,  *)
@@ -40,8 +43,13 @@ CONSTANTS
     Torn,           \* pipe_writable()'s loads of ->head_tail and
                     \* ->max_usage are steps of their own, in either order
     Parity,         \* keep tog, which the fairness of LiveSpec needs
-    \* The switches.  TRUE is the code at 1410865e2680, see README.md.
-    FIX_RESERVE,        \* a splice reserves room before it reads
+    \* The switches.  TRUE is the code at 0d5958ff9f4f, see README.md.
+    FIX_RESERVE,        \* splice() and vmsplice() reserve room before they
+                        \* fill without the lock
+    FIX_WRITE_RESERVE,  \* a write that faults reserves the room of what it
+                        \* copies without the lock
+    FIX_MERGE_ROOM,     \* the merge bytes of that write get a slot of their
+                        \* own only if one is left over for its pages
     FIX_RESIZE_RSV,     \* a resize keeps the reserved slots
     FIX_CLAIM,          \* consumers claim the tail before they unlock
     FIX_CLAIM_EOF,      \* no EOF while the tail is claimed
@@ -50,18 +58,18 @@ CONSTANTS
     FIX_NOSPACE,        \* those told "no room" who don't sleep leave a mark
     FIX_POLL_RECHECK,   \* the race breaker: poll() looks again after its mark
     FIX_SHORT_MARK,     \* a short count for lack of room leaves the mark
-    FIX_VMS_WAKE,       \* vmsplice()'s short count from a pipe with room
-                        \* wakes the writers
     FIX_SLOT,           \* a reservation leaves a slot per task that waits
-    FIX_COUNT_ASIDE,    \* a write copying aside counts as waiting for room
-    FIX_COUNT_VMS,      \* vmsplice() counts from its look to its link
     FIX_COUNT_TEE,      \* tee() counts from opipe_prep() to the two locks
     FIX_PAY,            \* owed wakeups are paid before a fault drops the lock
     FIX_PASS_ON,        \* an exclusive wakeup that isn't used is passed on
     FIX_WAS_EMPTY,      \* was_empty is looked at anew after every relock
     FIX_ROOM_CHECK,     \* the end of a reservation tells if the pipe has
                         \* room, not if slots were left over
-    FIX_UNRESERVE_WAKE  \* giving back a reservation wakes a waiting resize
+    FIX_UNRESERVE_WAKE, \* giving back a reservation wakes a waiting resize
+    FIX_SNAPSHOT,       \* opipe_prep() reads head and tail in one go
+    \* A proposal, FALSE is the code at 0d5958ff9f4f: pipe_writable() loads
+    \* ->max_usage first and ->head_tail after it (smp_rmb() between).
+    WRITABLE_MAX_FIRST
 
 VARIABLES
     pc,     \* pc[t]: where task t is
@@ -182,8 +190,8 @@ DeqAll(qq, t) ==
 (*                exclusive waiter and one exclusive one                  *)
 (*   "rdA"/"wrA"  wake_up_all(), wake_up_interruptible_all()               *)
 (*   "sigr"/"sigw" kill_fasync() of the readers / the writers             *)
-(*   "uncl"       pipe_wake_unclaimed(): "rdA", and SIGIO to the readers   *)
-(*                if the pipe is readable                                  *)
+(*   "uncl"       the wakeup of pipe_unclaim(): "rdA", and SIGIO to the    *)
+(*                readers if the pipe is readable                          *)
 (***************************************************************************)
 Wakes(qq, evv, sgg, pp, W) ==
     LET rdA == "rdA" \in W \/ "uncl" \in W
@@ -199,26 +207,24 @@ Wakes(qq, evv, sgg, pp, W) ==
         sg |-> [t \in Tasks |-> sgg[t] \/ (sigR /\ t \in pp.fasr)
                                        \/ (sigW /\ t \in pp.fasw)]]
 
-\* pipe_wake_unclaimed() reads pipe_readable(), which marks a new claim.
+\* pipe_unclaim() reads pipe_readable(), which marks a new claim.
 UnclMark(pp, W) ==
     IF "uncl" \in W /\ ~Empty(pp) THEN ClaimedMark(pp) ELSE pp
 
 (***************************************************************************)
 (* Locals.  The same record for every task, unused fields stay as here.   *)
+(* A write that faults: wm the merge units it copies first, wmg them once  *)
+(* copied, wnp the pages it copies, wpg them once copied, werr the error   *)
+(* of the copy, mrev: the merge bytes found no room and nothing went in.   *)
 (***************************************************************************)
-\* struct anon_pipe_aside: pages pg[first+1..nr] are copied and not added,
-\* mg the merge page with mlen units (hasm: it is copied), want: copy until
-\* nr gets there, max: what may be kept aside at once.
-A0 == [pg |-> <<>>, first |-> 0, nr |-> 0, want |-> 0, max |-> 0,
-       mg |-> <<>>, hasm |-> FALSE, mlen |-> 0, err |-> ""]
-
 L0 == [op |-> 0, nx |-> 0, src |-> <<>>, opu |-> <<>>, len |-> 0,
        ret |-> 0, err |-> "", wem |-> FALSE, wn |-> FALSE, wwr |-> FALSE,
-       wun |-> FALSE, flt |-> FALSE, ref |-> FALSE, mrg |-> 0, unc |-> 0,
-       added |-> 0, split |-> FALSE, a |-> A0, cnt |-> FALSE,
+       flt |-> FALSE, ref |-> FALSE, mrg |-> 0, unc |-> 0,
+       added |-> 0, split |-> FALSE, cnt |-> FALSE,
+       wm |-> 0, wmg |-> <<>>, wnp |-> 0, wpg |-> <<>>, werr |-> "", mrev |-> FALSE,
        snap |-> <<>>, cpd |-> 0, rsv |-> 0, stg |-> <<>>, sav |-> 0,
        post |-> {}, after |-> "", nwk |-> FALSE, nsp |-> 0, io |-> 0,
-       vp |-> <<>>, vmax |-> 0, sw |-> FALSE, retry |-> "",
+       vp |-> <<>>, vmax |-> 0, retry |-> "",
        tu |-> -1, tm |-> -1, kill |-> FALSE]
 
 \* Where an operation starts.
@@ -280,66 +286,31 @@ MergeLast(s, d) ==
                  !.app = @ \o d]
 
 (***************************************************************************)
-(* write(): anon_pipe_write() and the aside path.                          *)
+(* write(): anon_pipe_write() and anon_pipe_write_fault().                 *)
 (***************************************************************************)
-\* anon_pipe_aside_begin(): take back the s.l.unc pages and the merged
-\* units this lock hold added, nobody has seen them; bytes more to come.
-AsideBegin(s, merged, bytes) ==
+\* anon_pipe_write_undo(): take back the s.l.unc buffers and the merged
+\* units this lock hold added, nobody has seen them; they go back to the
+\* iov, the merged units first.
+WUndo(s) ==
     LET r == s.p.ring
         k == s.l.unc
         n == Len(r)
-        pages == [i \in 1..k |-> r[n - k + i].d]
+        pages == Cat([i \in 1..k |-> r[n - k + i].d])
         r1 == SubSeq(r, 1, n - k)
         m == Len(r1)
+        merged == s.l.mrg
         mg == IF merged > 0 THEN SubSeq(r1[m].d, Len(r1[m].d) - merged + 1, Len(r1[m].d))
               ELSE <<>>
         r2 == IF merged > 0
               THEN [r1 EXCEPT ![m] = [@ EXCEPT !.d = SubSeq(@, 1, Len(@) - merged),
                                                !.sp = @ + merged]]
               ELSE r1
-        back == merged + Len(Cat(pages))
-        pp == [s.p EXCEPT !.ring = r2]
-        need == k + CeilDiv(bytes, PG)
-    IN [s EXCEPT !.p = pp,
+        back == merged + Len(pages)
+    IN [s EXCEPT !.p.ring = r2,
                  !.app = SubSeq(@, 1, Len(@) - back),
                  !.l.ret = @ - back,
-                 !.l.unc = 0, !.l.mrg = 0, !.l.flt = TRUE,
-                 !.l.a = [pg |-> pages, first |-> 0, nr |-> k,
-                          want |-> Min(need, Room(pp)), max |-> Min(need, pp.maxu),
-                          mg |-> mg, hasm |-> merged > 0, mlen |-> merged, err |-> ""]]
-
-RECURSIVE AddPages(_)
-AddPages(s) ==
-    IF s.l.a.first < s.l.a.nr /\ ~Full(s.p)
-    THEN LET d == s.l.a.pg[s.l.a.first + 1]
-         IN AddPages([AddBuf(s, d, TRUE) EXCEPT !.l.a.first = @ + 1,
-                                                !.l.added = @ + Len(d),
-                                                !.l.ret = @ + Len(d)])
-    ELSE s
-
-\* anon_pipe_aside_add(): what is aside goes in as far as it fits, the
-\* merge first.  If the merge doesn't fit nothing goes in.
-AsideAdd(s) ==
-    LET a == s.l.a
-        r == s.p.ring
-        n == Len(r)
-    IN IF ~a.hasm THEN AddPages(s)
-       ELSE IF n > 0 /\ r[n].m /\ r[n].sp >= a.mlen THEN
-            AddPages([MergeLast(s, a.mg) EXCEPT !.l.a.hasm = FALSE, !.l.a.mg = <<>>,
-                         !.l.a.mlen = 0, !.l.added = @ + a.mlen, !.l.ret = @ + a.mlen])
-       ELSE IF ~Full(s.p) THEN
-            AddPages([AddBuf(s, a.mg, TRUE) EXCEPT !.l.a.hasm = FALSE, !.l.a.mg = <<>>,
-                         !.l.a.mlen = 0, !.l.added = @ + a.mlen, !.l.ret = @ + a.mlen])
-       ELSE s
-
-AsideEmpty(a) == ~a.hasm /\ a.first = a.nr
-
-\* anon_pipe_aside_end(): what is still aside goes back to the iov.
-AsideEnd(s) ==
-    LET a == s.l.a
-        back == (IF a.hasm THEN a.mg ELSE <<>>) \o Cat(SubSeq(a.pg, a.first + 1, a.nr))
-    IN [s EXCEPT !.l.src = back \o @, !.l.a = A0]
-EndAside(s) == IF s.l.flt THEN AsideEnd(s) ELSE s
+                 !.l.src = mg \o pages \o @,
+                 !.l.unc = 0, !.l.mrg = 0]
 
 \* The wakeups of out_unlocked:.
 WPost(l) == (IF l.wem THEN {"rd1"} ELSE {}) \cup {"sigr"}
@@ -355,53 +326,45 @@ WOut(s) ==
 WFull(s) ==
     LET s1 == [s EXCEPT !.l.mrg = 0, !.l.unc = 0, !.l.split = TRUE]
     IN IF Role[s.t].nb THEN
-          WOut(EndAside([s1 EXCEPT !.l.ref = TRUE,
-                                   !.l.err = IF s1.l.ret = 0 THEN "EAGAIN" ELSE @]))
+          WOut([s1 EXCEPT !.l.ref = TRUE, !.l.err = IF s1.l.ret = 0 THEN "EAGAIN" ELSE @])
        ELSE IF s.l.kill THEN
-          WOut(EndAside([s1 EXCEPT !.l.err = IF s1.l.ret = 0 THEN "ERESTARTSYS" ELSE @]))
+          WOut([s1 EXCEPT !.l.err = IF s1.l.ret = 0 THEN "ERESTARTSYS" ELSE @])
        ELSE Unlock([s1 EXCEPT !.p.rw = @ + 1, !.l.cnt = TRUE],
                    (IF s1.l.wem THEN {"rd1"} ELSE {}) \cup {"sigr"}, "w_wait")
 
-\* Back in anon_pipe_write() from anon_pipe_write_aside().
-WAfter(s, done) ==
-    IF done THEN WOut(EndAside(s)) ELSE WFull([s EXCEPT !.l.split = TRUE])
+\* anon_pipe_write_fault() up to the unlock: reserve the room for the merge
+\* units and the pages that follow, with no slot left for those who wait
+\* (__pipe_reserve()), pay what is owed and go off to copy.  A write that
+\* gets fewer slots than it has pages doesn't go in as one piece.
+WFault(s, merge) ==
+    LET npages == CeilDiv(Len(s.l.src) - merge, PG)
+        nr == Min(npages + (IF merge > 0 THEN 1 ELSE 0), Room(s.p))
+        r == IF FIX_WRITE_RESERVE THEN nr ELSE 0
+        np == Min(npages, nr)
+        pp == [s.p EXCEPT !.rsv = @ + r, !.maxu = @ - r]
+        pay == FIX_PAY /\ s.l.added > 0
+        pass == FIX_PAY /\ FIX_PASS_ON /\ s.l.wn /\ ~Full(pp)
+        W == (IF pay THEN (IF s.l.wem THEN {"rd1"} ELSE {}) \cup {"sigr"} ELSE {})
+             \cup (IF pass THEN {"wr1"} ELSE {})
+    IN Unlock([s EXCEPT !.p = pp, !.l.rsv = r, !.l.flt = TRUE,
+                        !.l.wm = merge, !.l.wnp = np, !.l.wmg = <<>>, !.l.wpg = <<>>,
+                        !.l.werr = "", !.l.split = @ \/ np < npages,
+                        !.l.wn = IF pass THEN FALSE ELSE @],
+              W, "w_fcopy")
 
-\* anon_pipe_write_aside(), from the top of its loop or (top = FALSE)
-\* right after the copy and the relock.
-RECURSIVE WAside(_, _)
-WAside(s, top) ==
-    LET a == s.l.a IN
-    IF top /\ (a.want > a.nr \/ (a.mlen > 0 /\ ~a.hasm)) THEN
-        \* anon_pipe_write_unlock(): pay, then copy aside without the lock
-        LET pass == FIX_PASS_ON /\ s.l.wn /\ ~Full(s.p)
-            W == IF FIX_PAY
-                 THEN (IF s.l.added > 0 THEN (IF s.l.wem THEN {"rd1"} ELSE {}) \cup {"sigr"}
-                       ELSE {}) \cup (IF pass THEN {"wr1"} ELSE {})
-                 ELSE {}
-        IN Unlock([s EXCEPT !.p.rw = IF FIX_COUNT_ASIDE THEN @ + 1 ELSE @,
-                            !.l.cnt = FIX_COUNT_ASIDE,
-                            !.l.wn = IF FIX_PAY /\ pass THEN FALSE ELSE @],
-                  W, "w_acopy")
-    ELSE
-        LET s1 == AsideAdd(s)
-            a1 == s1.l.a
-        IN IF ~AsideEmpty(a1) THEN WAfter(s1, FALSE)
-           ELSE IF a1.err # "" THEN
-                WAfter([s1 EXCEPT !.l.err = IF s1.l.ret = 0 THEN a1.err ELSE @], TRUE)
-           ELSE IF s1.l.src = <<>> THEN WAfter(s1, TRUE)
-           ELSE \* It didn't fit.  Go on with what there is room for now.
-                LET want == Min(Min(Room(s1.p), a1.max), CeilDiv(Len(s1.l.src), PG))
-                    s2 == [s1 EXCEPT !.l.a.first = 0, !.l.a.nr = 0, !.l.a.pg = <<>>,
-                                     !.l.a.want = want, !.l.split = TRUE]
-                IN IF want = 0 THEN WAfter(s2, FALSE) ELSE WAside(s2, TRUE)
+RECURSIVE AddWPages(_, _)
+AddWPages(s, pg) ==
+    IF pg = <<>> THEN s
+    ELSE AddWPages([AddBuf(s, Head(pg), TRUE) EXCEPT !.l.ret = @ + Len(Head(pg)),
+                                                     !.l.added = @ + Len(Head(pg))],
+                   Tail(pg))
 
 \* The for (;;) of anon_pipe_write().  fk: how many more copies with the
 \* pipe locked go through before one faults, -1: none faults.
 RECURSIVE WLoop(_, _)
 WLoop(s, fk) ==
-    IF s.l.flt THEN WAside(s, TRUE)
-    ELSE IF ~Full(s.p) THEN
-        IF fk = 0 THEN WLoop(AsideBegin(s, s.l.mrg, Len(s.l.src)), -1)
+    IF ~Full(s.p) THEN
+        IF fk = 0 THEN WFault(WUndo(s), s.l.mrg)    \* the merged units go first again
         ELSE LET k == Min(PG, Len(s.l.src))
                  s1 == [AddBuf(s, SubSeq(s.l.src, 1, k), TRUE)
                             EXCEPT !.l.src = SubSeq(@, k + 1, Len(@)),
@@ -409,20 +372,63 @@ WLoop(s, fk) ==
              IN IF s1.l.src = <<>> THEN WOut(s1) ELSE WLoop(s1, fk - 1)
     ELSE WFull(s)
 
+\* The rest of anon_pipe_write_fault() once it has the pipe lock again,
+\* which it takes uninterruptibly: give the reservation back, the merge
+\* units into the last buffer or a buffer of their own, the pages after
+\* them, pipe_end_reserve(); then back in anon_pipe_write().
+WFRelock(s, fk) ==
+    LET l == s.l
+        r == l.rsv
+        pp0 == [s.p EXCEPT !.rsv = @ - r, !.maxu = @ + r,
+                           !.rsvw = IF FIX_UNRESERVE_WAKE THEN FALSE ELSE @]
+        wres == IF FIX_UNRESERVE_WAKE /\ s.p.rsvw THEN {"wrA"} ELSE {}
+        s0 == [s EXCEPT !.p = pp0, !.now = @ \cup wres, !.l.rsv = 0,
+                        !.l.wem = IF FIX_WAS_EMPTY THEN Empty(pp0) ELSE FALSE,
+                        !.l.added = 0]
+        n == Len(l.wpg)
+        rr == pp0.ring
+        nb == Len(rr)
+        hasmg == l.wmg # <<>>
+        canmerge == nb > 0 /\ rr[nb].m /\ rr[nb].sp >= Len(l.wmg)
+        ownslot == IF FIX_MERGE_ROOM THEN Room(pp0) > n ELSE ~Full(pp0)
+        mgok == ~hasmg \/ canmerge \/ ownslot
+        \* anon_pipe_write_merge()
+        s1 == IF ~hasmg THEN s0
+              ELSE IF canmerge THEN [MergeLast(s0, l.wmg) EXCEPT !.l.ret = @ + Len(l.wmg),
+                                                                 !.l.added = @ + Len(l.wmg)]
+              ELSE IF ownslot THEN [AddBuf(s0, l.wmg, TRUE) EXCEPT !.l.ret = @ + Len(l.wmg),
+                                                                   !.l.added = @ + Len(l.wmg)]
+              \* No room for the merge bytes after all: none of it goes in.
+              ELSE [s0 EXCEPT !.l.src = l.wmg \o Cat(l.wpg) \o @, !.l.mrev = TRUE]
+        s2 == IF mgok THEN AddWPages(s1, l.wpg) ELSE s1
+        \* pipe_end_reserve(), for a write that reserved anything
+        tell == r > 0 /\ (IF FIX_ROOM_CHECK THEN ~Full(s2.p) ELSE n < r /\ ~Full(s2.p))
+        cs == CheckSpace(s2.p)
+        s3 == IF tell
+              THEN [s2 EXCEPT !.p = cs.p,
+                              !.now = @ \cup (IF cs.wake THEN {"wr1"} ELSE {})
+                                        \cup (IF cs.async THEN {"sigw"} ELSE {})]
+              ELSE s2
+        err == IF mgok THEN l.werr ELSE ""
+        s4 == [s3 EXCEPT !.l.wm = 0, !.l.wmg = <<>>, !.l.wpg = <<>>, !.l.wnp = 0,
+                         !.l.werr = ""]
+    IN IF err # "" THEN WOut([s4 EXCEPT !.l.err = IF s4.l.ret = 0 THEN err ELSE @])
+       ELSE IF s4.l.src = <<>> THEN WOut(s4)
+       ELSE WLoop(s4, fk)
+
 \* anon_pipe_write() once the pipe is locked: readers, the merge, the loop.
 WStart(s, fk) ==
     LET s0 == [s EXCEPT !.l.ret = 0, !.l.err = "", !.l.flt = FALSE, !.l.ref = FALSE,
                         !.l.wn = FALSE, !.l.wem = FALSE, !.l.mrg = 0, !.l.unc = 0,
-                        !.l.added = 0, !.l.split = FALSE, !.l.a = A0]
+                        !.l.added = 0, !.l.split = FALSE, !.l.mrev = FALSE]
         r == s.p.ring
         n == Len(r)
         chars == Len(s.l.src) % PG
     IN IF s.p.readers = 0 THEN WOut([s0 EXCEPT !.l.err = "EPIPE"])
        ELSE LET s1 == [s0 EXCEPT !.l.wem = Empty(s.p)]
             IN IF chars > 0 /\ n > 0 /\ r[n].m /\ r[n].sp >= chars THEN
-                   IF fk = 0 THEN
-                       WLoop([AsideBegin(s1, 0, Len(s.l.src) - chars)
-                                  EXCEPT !.l.a.mlen = chars], -1)
+                   \* Nothing is in the pipe yet when the merge faults.
+                   IF fk = 0 THEN WFault(s1, chars)
                    ELSE LET s2 == [MergeLast(s1, SubSeq(s.l.src, 1, chars))
                                        EXCEPT !.l.src = SubSeq(@, chars + 1, Len(@)),
                                               !.l.ret = chars, !.l.mrg = chars]
@@ -432,16 +438,10 @@ WStart(s, fk) ==
 \* After the wait for room: the count goes, readers are looked for again.
 WRelock(s, fk) ==
     LET s1 == [s EXCEPT !.p.rw = @ - 1, !.l.cnt = FALSE, !.l.unc = 0, !.l.mrg = 0,
-                        !.l.wem = Empty(s.p)]
+                        !.l.added = 0, !.l.wem = Empty(s.p)]
     IN IF s.p.readers = 0
-       THEN WOut(EndAside([s1 EXCEPT !.l.err = IF s1.l.ret = 0 THEN "EPIPE" ELSE @]))
+       THEN WOut([s1 EXCEPT !.l.err = IF s1.l.ret = 0 THEN "EPIPE" ELSE @])
        ELSE WLoop(s1, fk)
-
-\* After the copy aside: anon_pipe_aside_copy() took the lock again.
-WACopied(s) ==
-    WAside([s EXCEPT !.p.rw = IF s.l.cnt THEN @ - 1 ELSE @, !.l.cnt = FALSE,
-                     !.l.unc = 0, !.l.added = 0,
-                     !.l.wem = IF FIX_WAS_EMPTY THEN Empty(s.p) ELSE FALSE], FALSE)
 
 \* Locked copies that may fault in one step: the merge and a page per slot.
 FaultChoices(t) == IF Role[t].flt = "none" THEN {-1} ELSE -1..(Slots0 + 1)
@@ -486,9 +486,9 @@ ROut(s) ==
         wn1 == s.l.wn /\ hd
         eofbad == IF s.l.ret = 0 /\ s.l.err = "" /\ ~Empty(s.p) THEN {"eof-with-data"} ELSE {}
     IN Unlock([s EXCEPT !.p = pp1, !.l.wn = wn1, !.bad = @ \cup eofbad,
-                        !.l.wwr = FALSE, !.l.wun = FALSE],
+                        !.l.wwr = FALSE],
               (IF s.l.wwr THEN {"wr1"} ELSE {}) \cup (IF wn1 /\ FIX_PASS_ON THEN {"rd1"} ELSE {})
-              \cup (IF s.l.wun THEN {"uncl"} ELSE {}) \cup {"sigw"}, "r_ret")
+              \cup {"sigw"}, "r_ret")
 
 \* Nothing to take: EOF, done, -EAGAIN or wait.
 REmpty(s) ==
@@ -531,8 +531,8 @@ RLoop(s, fk) ==
                  ELSE REmpty(s1)
        ELSE REmpty([s EXCEPT !.p = ClaimedMark(pp)])
 
-\* After the copy of a batch: mutex_lock(), the end of the claim, take out
-\* what was copied, go on.
+\* After the copy of a batch: pipe_lock(), take out what was copied, the
+\* end of the claim with its wakeup (pipe_unclaim(), the pipe locked), go on.
 RFRelock(s) ==
     LET ec == EndClaim(s.p)
         pp0 == IF FIX_CLAIM THEN ec.p ELSE s.p
@@ -541,7 +541,8 @@ RFRelock(s) ==
         n == Len(Cat(SubSeq(s.l.snap, 1, s.l.cpd)))
         stop == s.l.cpd < Len(s.l.snap)
         s1 == [s EXCEPT !.p = tk.p, !.rem = @ \o tk.units, !.bad = @ \cup tk.bad,
-                        !.l.ret = @ + n, !.l.len = @ - n, !.l.wun = @ \/ told,
+                        !.now = @ \cup (IF told THEN {"uncl"} ELSE {}),
+                        !.l.ret = @ + n, !.l.len = @ - n,
                         !.l.wwr = @ \/ tk.wake, !.l.snap = <<>>, !.l.cpd = 0]
     IN IF stop THEN ROut([s1 EXCEPT !.l.err = IF s1.l.ret = 0 THEN "EFAULT" ELSE @])
        ELSE IF s1.l.len = 0 \/ Empty(s1.p) THEN ROut(s1)
@@ -634,7 +635,9 @@ MoveStaged(s, stg) ==
     ELSE IF Full(s.p) THEN [s EXCEPT !.bad = @ \cup {"staged-lost"}]
     ELSE MoveStaged([AddBuf(s, Head(stg), FALSE) EXCEPT !.l.io = @ + 1], Tail(stg))
 
-\* The relock after the read: unreserve, link, mark a short count, tell.
+\* The relock after the read: unreserve, link, mark a short count, tell the
+\* writers with the pipe locked (pipe_end_reserve()) and the readers after
+\* the unlock (wakeup_pipe_readers()).
 FLink(s) ==
     LET r == s.l.rsv
         pp0 == [s.p EXCEPT !.rsv = @ - r, !.maxu = @ + r,
@@ -649,17 +652,17 @@ FLink(s) ==
         tell == IF FIX_ROOM_CHECK THEN ~Full(pp2) ELSE nr < r /\ ~Full(pp2)
         cs == CheckSpace(pp2)
         pp3 == IF tell THEN cs.p ELSE pp2
-        W == (IF tell /\ cs.wake THEN {"wr1"} ELSE {})
-             \cup (IF tell /\ cs.async THEN {"sigw"} ELSE {})
-             \cup (IF nr > 0 THEN {"rd1", "sigr"} ELSE {})
+        Wnow == (IF tell /\ cs.wake THEN {"wr1"} ELSE {})
+                \cup (IF tell /\ cs.async THEN {"sigw"} ELSE {})
         lost == IF Len(Cat(s.l.stg)) # Len(Cat(SubSeq(s.l.stg, 1, nr))) THEN {"staged-lost"} ELSE {}
     IN Unlock([s1 EXCEPT !.p = pp3, !.l.rsv = 0, !.l.stg = <<>>, !.l.io = 0,
-                         !.bad = @ \cup lost], W, "f_ret")
+                         !.now = @ \cup Wnow, !.bad = @ \cup lost],
+              IF nr > 0 THEN {"rd1", "sigr"} ELSE {}, "f_ret")
 
 (***************************************************************************)
 (* vmsplice() to the pipe: vmsplice_to_pipe().                             *)
 (***************************************************************************)
-\* wait_for_space() for vmsplice() and tee() with the pipe locked.
+\* wait_for_space() for tee() with the pipe locked.
 VSpace(s, ok, waitpc, retpc, count) ==
     IF s.p.readers = 0 THEN Unlock([s EXCEPT !.l.err = "EPIPE"], {}, retpc)
     ELSE IF ~Full(s.p) THEN
@@ -670,30 +673,58 @@ VSpace(s, ok, waitpc, retpc, count) ==
     ELSE IF s.l.kill THEN Unlock([s EXCEPT !.l.err = "ERESTARTSYS"], {}, retpc)
     ELSE Unlock([s EXCEPT !.p.rw = @ + 1, !.l.cnt = TRUE], {}, waitpc)
 
-\* vmsplice_link_pages() and what follows with the pipe locked.
+\* wait_for_space() with the pipe locked, then pipe_reserve() for the pages
+\* of the call, at most max_usage of them.
+VReserve(s) ==
+    IF s.p.readers = 0 THEN Unlock([s EXCEPT !.l.err = "EPIPE"], {}, "v_ret")
+    ELSE IF ~Full(s.p) THEN
+        LET room == Room(s.p)
+            others == IF FIX_SLOT THEN Min(s.p.rw, room \div 2) ELSE 0
+            want == Min(CeilDiv(Len(s.l.src), PG), s.p.maxu)
+            r == IF FIX_RESERVE THEN Min(want, room - others) ELSE 0
+        IN Unlock([s EXCEPT !.p.rsv = @ + r, !.p.maxu = @ - r, !.l.rsv = r,
+                            !.l.vmax = Min(want, room)], {}, "v_get")
+    ELSE IF Role[s.t].nb THEN
+        Unlock([s EXCEPT !.p = SetNospace(@), !.l.err = "EAGAIN"], {}, "v_ret")
+    ELSE IF s.l.kill THEN Unlock([s EXCEPT !.l.err = "ERESTARTSYS"], {}, "v_ret")
+    ELSE Unlock([s EXCEPT !.p.rw = @ + 1, !.l.cnt = TRUE], {}, "v_wait")
+
+\* vmsplice_link_pages(): with the reservation all of them fit.  One that
+\* doesn't hits the WARN and isn't linked, nor is any after it.
 RECURSIVE LinkPages(_, _)
 LinkPages(s, pg) ==
-    IF pg = <<>> \/ Full(s.p) THEN s
+    IF pg = <<>> THEN s
+    ELSE IF Full(s.p) THEN [s EXCEPT !.bad = @ \cup {"link-warn"}]
     ELSE LinkPages([AddBuf(s, Head(pg), FALSE) EXCEPT !.l.io = @ + 1,
                                                       !.l.ret = @ + Len(Head(pg))],
                    Tail(pg))
 
+\* The relock after getting the pages, uninterruptible: give the reservation
+\* back, link the pages, mark a short count for lack of room, tell the
+\* writers with the pipe locked (pipe_end_reserve()) and the readers after
+\* the unlock.  What wasn't linked goes back to the caller.
 VLink(s) ==
-    LET nr == Len(s.l.vp)
-        s1 == LinkPages([s EXCEPT !.l.io = 0], s.l.vp)
+    LET r == s.l.rsv
+        pp0 == [s.p EXCEPT !.rsv = @ - r, !.maxu = @ + r,
+                           !.rsvw = IF FIX_UNRESERVE_WAKE THEN FALSE ELSE @]
+        wres == IF FIX_UNRESERVE_WAKE /\ s.p.rsvw THEN {"wrA"} ELSE {}
+        nr == Len(s.l.vp)
+        s1 == LinkPages([s EXCEPT !.p = pp0, !.now = @ \cup wres, !.l.rsv = 0, !.l.io = 0],
+                        s.l.vp)
         linked == s1.l.io
         back == Cat(SubSeq(s.l.vp, linked + 1, nr))
-        rest == back \o s.l.src
-        wake == FIX_VMS_WAKE /\ linked > 0 /\ rest # <<>> /\ ~Full(s1.p)
-        mark == ~wake /\ linked > 0 /\ (linked < nr \/ (nr = s.l.vmax /\ rest # <<>>))
-        pp2 == [IF mark THEN SetShort(s1.p) ELSE s1.p
-                   EXCEPT !.rw = IF s.l.cnt THEN @ - 1 ELSE @]
-        s2 == [s1 EXCEPT !.p = pp2, !.l.cnt = FALSE, !.l.src = rest, !.l.vp = <<>>,
-                         !.l.sw = @ \/ wake]
-    IN IF back # <<>> /\ linked = 0 THEN Unlock(s2, {}, "v_look")
-       ELSE IF s2.l.ret > 0
-            THEN Unlock(s2, (IF s2.l.sw THEN {"wr1", "sigw"} ELSE {}) \cup {"rd1", "sigr"}, "v_ret")
-            ELSE Unlock(s2, {}, "v_ret")
+        cap == IF FIX_RESERVE THEN r ELSE s.l.vmax
+        short == nr > 0 /\ nr = cap /\ s.l.src # <<>>
+        pp2 == IF short THEN SetShort(s1.p) ELSE s1.p
+        tell == IF FIX_ROOM_CHECK THEN ~Full(pp2) ELSE nr < r /\ ~Full(pp2)
+        cs == CheckSpace(pp2)
+        pp3 == IF tell THEN cs.p ELSE pp2
+        Wnow == (IF tell /\ cs.wake THEN {"wr1"} ELSE {})
+                \cup (IF tell /\ cs.async THEN {"sigw"} ELSE {})
+        s2 == [s1 EXCEPT !.p = pp3, !.now = @ \cup Wnow, !.l.src = back \o @,
+                         !.l.vp = <<>>, !.l.io = 0,
+                         !.l.err = IF nr = 0 /\ s1.l.ret = 0 THEN "EFAULT" ELSE @]
+    IN Unlock(s2, IF linked > 0 THEN {"rd1", "sigr"} ELSE {}, "v_ret")
 
 (***************************************************************************)
 (* tee() into the pipe: link_pipe() with an input pipe that always has     *)
@@ -770,11 +801,12 @@ Wait(t, qn, ex, ok, pp, okpc, intrpc) ==
 \* wait_event*(pipe->wr_wait, pipe_writable(pipe)), whose return value
 \* everybody ignores.  With Torn the two loads of pipe_writable() are two
 \* steps in either order: the task is on the queue after the first one.
+\* With WRITABLE_MAX_FIRST ->max_usage is always the first.
 RoomWait(t, ex, okpc) ==
     IF ~Torn THEN Wait(t, "wr", ex, Writable(p), p, okpc, okpc)
     ELSE /\ ~Asleep(t)
          /\ q' = Enq(q, "wr", t, ex)
-         /\ \E which \in {"u", "m"} :
+         /\ \E which \in (IF WRITABLE_MAX_FIRST THEN {"m"} ELSE {"u", "m"}) :
                L' = [L EXCEPT ![t].tu = IF which = "u" THEN Len(p.ring) ELSE -1,
                               ![t].tm = IF which = "m" THEN p.maxu ELSE -1]
          /\ Go(t, pc[t] \o "2")
@@ -878,44 +910,36 @@ W_Relock(t) ==
     /\ At(t, "w_relock")
     /\ LET l == [L[t] EXCEPT !.wn = TRUE] IN
        \/ /\ L[t].kill
-          /\ LET s == EndAside([S0(t) EXCEPT !.l = [l EXCEPT !.cnt = FALSE,
+          /\ LET s == [S0(t) EXCEPT !.l = [l EXCEPT !.cnt = FALSE,
                                      !.err = IF l.ret = 0 THEN "ERESTARTSYS" ELSE @],
-                                             !.p.rw = @ - 1])
+                                    !.p.rw = @ - 1]
              IN Commit(t, Unlock(s, WPost(s.l), "w_ret"))
        \/ \E fk \in FaultChoices(t) : Commit(t, WRelock([S0(t) EXCEPT !.l = l], fk))
 
-\* anon_pipe_aside_copy() without the lock: the merge, then pages until
-\* want.  With "efault" the copy can stop at any of them.
-W_ACopy(t) ==
-    /\ At(t, "w_acopy") /\ Env("fault")
+\* The copies of anon_pipe_write_fault() without the lock: the merge units
+\* into a page of their own, then the pages.  With "efault" the copy can
+\* stop at any of them; a page that can't be had in full isn't written.
+W_FCopy(t) ==
+    /\ At(t, "w_fcopy") /\ Env("fault")
     /\ LET l == L[t]
-           a == l.a
-           needm == a.mlen > 0 /\ ~a.hasm
-           npg == a.want - a.nr
-           copies == (IF needm THEN 1 ELSE 0) + npg
+           needm == l.wm > 0
+           copies == (IF needm THEN 1 ELSE 0) + l.wnp
        IN \E ok \in (IF Role[t].flt = "efault" THEN 0..copies ELSE {copies}) :
           LET mok == needm /\ ok >= 1
-              src1 == IF mok THEN SubSeq(l.src, a.mlen + 1, Len(l.src)) ELSE l.src
-              pgs == ok - (IF needm THEN 1 ELSE 0)
-              k == IF pgs > 0 THEN pgs ELSE 0
+              src1 == IF mok THEN SubSeq(l.src, l.wm + 1, Len(l.src)) ELSE l.src
+              k == IF needm THEN (IF mok THEN ok - 1 ELSE 0) ELSE ok
               newpg == [i \in 1..k |-> SubSeq(src1, (i - 1) * PG + 1, Min(i * PG, Len(src1)))]
-              a1 == [a EXCEPT !.hasm = @ \/ mok,
-                              !.mg = IF mok THEN SubSeq(l.src, 1, a.mlen) ELSE @,
-                              !.mlen = IF needm /\ ~mok THEN 0 ELSE @,
-                              !.pg = @ \o newpg, !.nr = @ + k, !.want = 0,
-                              !.err = IF ok < copies THEN "EFAULT" ELSE ""]
-          IN L' = [L EXCEPT ![t].a = a1,
-                            ![t].src = SubSeq(src1, k * PG + 1, Len(src1))]
-    /\ Go(t, "w_alock")
+          IN L' = [L EXCEPT ![t].wmg = IF mok THEN SubSeq(l.src, 1, l.wm) ELSE <<>>,
+                            ![t].wpg = newpg,
+                            ![t].src = SubSeq(src1, k * PG + 1, Len(src1)),
+                            ![t].werr = IF ok < copies THEN "EFAULT" ELSE ""]
+    /\ Go(t, "w_flock")
     /\ UNCHANGED <<p, q, ev, sg, h>>
 
-W_ALock(t) ==
-    /\ At(t, "w_alock")
-    /\ \/ /\ L[t].kill
-          /\ LET s0 == [S0(t) EXCEPT !.p.rw = IF L[t].cnt THEN @ - 1 ELSE @, !.l.cnt = FALSE]
-                 s == AsideEnd([s0 EXCEPT !.l.err = IF s0.l.ret = 0 THEN "ERESTARTSYS" ELSE @])
-             IN Commit(t, Unlock(s, WPost(s.l), "w_ret"))
-       \/ Commit(t, WACopied(S0(t)))
+\* The relock of anon_pipe_write_fault(), pipe_lock(): not given up on.
+W_FLock(t) ==
+    /\ At(t, "w_flock")
+    /\ \E fk \in FaultChoices(t) : Commit(t, WFRelock(S0(t), fk))
 
 W_Ret(t) ==
     /\ At(t, "w_ret")
@@ -928,7 +952,7 @@ W_Ret(t) ==
                  ELSE NextOp(t)
        IN /\ Go(t, go)
           /\ L' = [L EXCEPT ![t].ret = 0, ![t].err = "", ![t].split = FALSE,
-                            ![t].flt = FALSE, ![t].a = A0, ![t].wn = FALSE,
+                            ![t].flt = FALSE, ![t].wn = FALSE, ![t].mrev = FALSE,
                             ![t].retry = "w_lock"]
     /\ UNCHANGED <<p, q, ev, sg>>
 
@@ -947,7 +971,7 @@ R_Lock(t) ==
     /\ \/ Killed(t, [L[t] EXCEPT !.err = "ERESTARTSYS"]) /\ Go(t, "r_ret")
        \/ \E fk \in FaultChoices(t) :
              Commit(t, RLoop([S0(t) EXCEPT !.l.ret = 0, !.l.err = "", !.l.flt = FALSE,
-                                           !.l.wn = FALSE, !.l.wwr = FALSE, !.l.wun = FALSE,
+                                           !.l.wn = FALSE, !.l.wwr = FALSE,
                                            !.l.len = Role[t].n], fk))
 
 R_Wait(t) ==
@@ -1106,62 +1130,40 @@ V_Begin(t) ==
           LET u == Units(t, L[t].nx, Role[t].n)
           IN /\ L' = [L EXCEPT ![t].src = u, ![t].opu = u, ![t].nx = @ + Role[t].n,
                                ![t].op = IF Role[t].loop THEN @ ELSE @ + 1, ![t].ret = 0, ![t].err = "",
-                               ![t].sw = FALSE, ![t].retry = "v_look"]
-             /\ Go(t, "v_look")
+                               ![t].retry = "v_lock"]
+             /\ Go(t, "v_lock")
        ELSE Go(t, "fin") /\ UNCHANGED L
-    /\ UNCHANGED <<p, q, ev, sg, h>>
-
-\* wait_for_space_unlocked(): the look without the lock.
-V_Look(t) ==
-    /\ At(t, "v_look")
-    /\ IF Room(p) > 0 /\ p.readers > 0
-       THEN L' = [L EXCEPT ![t].vmax = Room(p)] /\ Go(t, "v_get")
-       ELSE Go(t, "v_lock") /\ UNCHANGED L
     /\ UNCHANGED <<p, q, ev, sg, h>>
 
 V_Lock(t) ==
     /\ At(t, "v_lock")
     /\ \/ Killed(t, [L[t] EXCEPT !.err = "ERESTARTSYS"]) /\ Go(t, "v_ret")
-       \/ Commit(t, VSpace(S0(t), "v_get", "v_wait", "v_ret", FIX_COUNT_VMS))
+       \/ Commit(t, VReserve(S0(t)))
 
 V_Wait(t) == At(t, "v_wait") /\ RoomWait(t, FALSE, "v_wrelock")
 V_Wait2(t) == At(t, "v_wait2") /\ RoomWait2(t, "v_wait", "v_wrelock")
 
+\* pipe_wait_writable(): pipe_lock(), the count goes, wait_for_space() again.
 V_WRelock(t) ==
     /\ At(t, "v_wrelock")
-    /\ Commit(t, VSpace([S0(t) EXCEPT !.p.rw = @ - 1, !.l.cnt = FALSE],
-                        "v_get", "v_wait", "v_ret", FIX_COUNT_VMS))
+    /\ Commit(t, VReserve([S0(t) EXCEPT !.p.rw = @ - 1, !.l.cnt = FALSE]))
 
-\* vmsplice_get_pages() without the lock: up to vmax pages; a page that
-\* can't be had ends it early ("efault").
+\* vmsplice_get_pages() without the lock: up to the reserved pages; a page
+\* that can't be had ends it early ("efault").
 V_Get(t) ==
     /\ At(t, "v_get") /\ Env("fault")
     /\ LET pages == CeilDiv(Len(L[t].src), PG)
-           most == Min(pages, L[t].vmax)
+           cap == IF FIX_RESERVE THEN L[t].rsv ELSE L[t].vmax
+           most == Min(pages, cap)
        IN \E k \in (IF Role[t].flt = "efault" THEN 0..most ELSE {most}) :
           L' = [L EXCEPT ![t].vp = [i \in 1..k |-> SubSeq(L[t].src, (i - 1) * PG + 1,
                                                           Min(i * PG, Len(L[t].src)))],
-                         ![t].src = SubSeq(@, k * PG + 1, Len(@)),
-                         ![t].vmax = most]
+                         ![t].src = SubSeq(@, k * PG + 1, Len(@))]
     /\ Go(t, "v_link")
     /\ UNCHANGED <<p, q, ev, sg, h>>
 
-V_Link(t) ==
-    /\ At(t, "v_link")
-    /\ IF L[t].vp = <<>> THEN
-          \* nothing pinned: the error of the lookup
-          /\ L' = [L EXCEPT ![t].err = IF L[t].ret = 0 THEN "EFAULT" ELSE @,
-                            ![t].cnt = FALSE]
-          /\ p' = [p EXCEPT !.rw = IF L[t].cnt THEN @ - 1 ELSE @]
-          /\ Go(t, "v_ret")
-          /\ UNCHANGED <<q, ev, sg, h>>
-       ELSE \/ /\ L[t].kill
-               /\ L' = [L EXCEPT ![t].err = "ERESTARTSYS", ![t].cnt = FALSE,
-                                 ![t].src = Cat(L[t].vp) \o @, ![t].vp = <<>>]
-               /\ p' = [p EXCEPT !.rw = IF L[t].cnt THEN @ - 1 ELSE @]
-               /\ Go(t, "v_ret")
-               /\ UNCHANGED <<q, ev, sg, h>>
-            \/ Commit(t, VLink(S0(t)))
+\* The relock after the pages, pipe_lock(): not given up on.
+V_Link(t) == At(t, "v_link") /\ Commit(t, VLink(S0(t)))
 
 V_Ret(t) ==
     /\ At(t, "v_ret")
@@ -1170,12 +1172,12 @@ V_Ret(t) ==
            go == IF l.kill THEN "fin"
                  ELSE IF l.err = "EPIPE" THEN "fin"
                  ELSE IF l.src # <<>> /\ Role[t].nb THEN EdgePc(t)
-                 ELSE IF l.src # <<>> /\ l.ret = 0 THEN "v_look"
-                 ELSE IF l.src # <<>> THEN "v_look"
+                 \* a short count or -EFAULT: the caller goes on with the rest
+                 ELSE IF l.src # <<>> THEN "v_lock"
                  ELSE NextOp(t)
        IN /\ Go(t, go)
-          /\ L' = [L EXCEPT ![t].err = "", ![t].ret = 0, ![t].sw = FALSE,
-                            ![t].opu = l.src, ![t].retry = "v_look"]
+          /\ L' = [L EXCEPT ![t].err = "", ![t].ret = 0, ![t].opu = l.src,
+                            ![t].retry = "v_lock"]
     /\ UNCHANGED <<p, q, ev, sg>>
 
 \* ---- tee() into the pipe ------------------------------------------------
@@ -1188,10 +1190,14 @@ T_Begin(t) ==
        ELSE Go(t, "fin") /\ UNCHANGED L
     /\ UNCHANGED <<p, q, ev, sg, h>>
 
-\* opipe_prep(): the look without the lock.
+\* opipe_prep(): the look without the lock, pipe_is_full_lockless(), which
+\* reads head and tail in one go.  Without FIX_SNAPSHOT they are two loads
+\* and the look may come out either way: whatever it says, the loop of
+\* link_pipe() looks again with both pipes locked.
 T_Prep(t) ==
     /\ At(t, "t_prep")
-    /\ Go(t, IF ~Full(p) THEN "t_lock" ELSE "t_plock")
+    /\ IF FIX_SNAPSHOT THEN Go(t, IF ~Full(p) THEN "t_lock" ELSE "t_plock")
+       ELSE \E full \in BOOLEAN : Go(t, IF full THEN "t_plock" ELSE "t_lock")
     /\ UNCHANGED <<L, p, q, ev, sg, h>>
 
 T_PLock(t) ==
@@ -1324,12 +1330,11 @@ E_Sig(t) ==
 \* The steps of t that only t's progress decides.
 TaskStep(t) ==
     \/ Post(t) \/ Fin(t) \/ Die(t)
-    \/ W_Lock(t) \/ W_Wait(t) \/ W_Wait2(t) \/ W_Relock(t) \/ W_ALock(t) \/ W_Ret(t)
+    \/ W_Lock(t) \/ W_Wait(t) \/ W_Wait2(t) \/ W_Relock(t) \/ W_FLock(t) \/ W_Ret(t)
     \/ R_Lock(t) \/ R_Wait(t) \/ R_Intr(t) \/ R_Relock(t) \/ R_FRelock(t) \/ R_Ret(t)
     \/ D_Lock(t) \/ D_Wait(t) \/ D_WRelock(t) \/ D_Relock(t) \/ D_Ret(t)
     \/ F_Lock(t) \/ F_Wait(t) \/ F_Wait2(t) \/ F_WRelock(t) \/ F_Link(t) \/ F_Ret(t)
-    \/ V_Look(t) \/ V_Lock(t) \/ V_Wait(t) \/ V_Wait2(t) \/ V_WRelock(t) \/ V_Link(t)
-    \/ V_Ret(t)
+    \/ V_Lock(t) \/ V_Wait(t) \/ V_Wait2(t) \/ V_WRelock(t) \/ V_Link(t) \/ V_Ret(t)
     \/ T_Prep(t) \/ T_PLock(t) \/ T_Wait(t) \/ T_Wait2(t) \/ T_WRelock(t) \/ T_Lock(t)
     \/ T_Ret(t)
     \/ Z_Lock(t) \/ Z_WCl(t) \/ Z_WRs(t) \/ Z_Ret(t)
@@ -1340,7 +1345,7 @@ TaskStep(t) ==
 EnvStep(t, kind) ==
     CASE kind = "begin" -> W_Begin(t) \/ R_Begin(t) \/ D_Begin(t) \/ F_Begin(t)
                            \/ V_Begin(t) \/ T_Begin(t) \/ Z_Begin(t)
-      [] kind = "fault" -> W_ACopy(t) \/ R_FCopy(t) \/ V_Get(t)
+      [] kind = "fault" -> W_FCopy(t) \/ R_FCopy(t) \/ V_Get(t)
       [] kind = "io"    -> D_IO(t)
       [] kind = "src"   -> F_Read(t)
       [] kind = "kill"  -> Kill(t)
@@ -1373,11 +1378,11 @@ Spec == Init /\ [][Next]_vars
 (* step is enabled exactly while the task is at its pc and takes it away   *)
 (* from there, so its weak fairness is []<>~CanEnv(t, k).                  *)
 (***************************************************************************)
-AlwaysPcs == {"post", "w_lock", "w_wait2", "w_relock", "w_alock", "w_ret",
+AlwaysPcs == {"post", "w_lock", "w_wait2", "w_relock", "w_flock", "w_ret",
               "r_lock", "r_intr", "r_relock", "r_frelock", "r_ret",
               "d_lock", "d_wrelock", "d_relock", "d_ret",
               "f_lock", "f_wait2", "f_wrelock", "f_link", "f_ret",
-              "v_look", "v_lock", "v_wait2", "v_wrelock", "v_link", "v_ret",
+              "v_lock", "v_wait2", "v_wrelock", "v_link", "v_ret",
               "t_prep", "t_plock", "t_wait2", "t_wrelock", "t_lock", "t_ret",
               "z_lock", "z_ret", "e_mark", "e_poll", "e_pmark", "e_pdone"}
 WaitPcs == {"w_wait", "f_wait", "v_wait", "t_wait", "r_wait", "d_wait", "z_wcl", "z_wrs"}
@@ -1393,7 +1398,7 @@ CanStep(t) ==
 
 CanEnv(t, k) ==
     CASE k = "begin" -> pc[t] \in BeginPcs
-      [] k = "fault" -> pc[t] \in {"w_acopy", "r_fcopy", "v_get"}
+      [] k = "fault" -> pc[t] \in {"w_fcopy", "r_fcopy", "v_get"}
       [] k = "io"    -> pc[t] = "d_io"
       [] k = "src"   -> pc[t] = "f_read"
       [] k = "kill"  -> Role[t].kill /\ ~L[t].kill /\ pc[t] # "done"
@@ -1476,7 +1481,14 @@ Done(t) == <>(pc[t] = "done")
 (* Witnesses: each says that something never happens and has to fail, so *)
 (* that the passing configurations are known to reach it.                  *)
 (***************************************************************************)
-NeverAside == \A t \in Tasks : pc[t] # "w_acopy"
+NeverWriteFault == \A t \in Tasks : pc[t] # "w_fcopy"
+NeverMergeRevert == \A t \in Tasks : ~L[t].mrev
+NeverVmsGet == \A t \in Tasks : ~(pc[t] = "v_get" /\ L[t].rsv > 0)
+\* A writer sleeps for room while another one's fault holds the room it
+\* reserved: the room isn't there for the sleeper until that copy is done.
+NeverWaitsBehindFault ==
+    ~\E t1, t2 \in Tasks : /\ pc[t1] \in {"w_fcopy", "w_flock"} /\ L[t1].rsv > 0
+                           /\ Asleep(t2) /\ pc[t2] = "w_wait"
 NeverBatch == \A t \in Tasks : pc[t] # "r_fcopy"
 NeverDrainIO == \A t \in Tasks : pc[t] # "d_io"
 NeverStaged == \A t \in Tasks : pc[t] # "f_read"

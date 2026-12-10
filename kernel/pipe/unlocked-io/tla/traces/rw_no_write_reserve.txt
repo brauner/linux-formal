@@ -1,0 +1,19 @@
+expected: violation: Accounting, a write that faults copies for the room it saw without reserving it, another write takes the room meanwhile and the pages go into a full pipe
+
+** Invariant Accounting is violated
+  1 Initial     [] max=2 r/w=1/2 rd:- wr:-
+    r1:r_begin w1:w_begin w2:w_begin
+  2 Next        [] max=2 r/w=1/2 rd:- wr:-
+    w1 w_begin->w_lock
+  3 Next        [] max=2 r/w=1/2 rd:- wr:-
+    w1 w_lock->post
+  4 Next        [] max=2 r/w=1/2 rd:- wr:-
+    w1 post->w_fcopy
+  5 Next        [] max=2 r/w=1/2 rd:- wr:-
+    w2 w_begin->w_lock
+  6 Next        [] max=2 r/w=1/2 rd:- wr:-
+    w1 w_fcopy->w_flock
+  7 Next        [w2.1+] max=2 r/w=1/2 rd:- wr:-
+    w2 w_lock->post; w2 owes rd1,sigr
+  8 Next        [w2.1+ | w1.1 w1.2 | w1.3+] max=2 r/w=1/2 rd:- wr:-
+    w1 w_flock->post; w1 owes sigr

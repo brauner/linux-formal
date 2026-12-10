@@ -4,10 +4,10 @@ C PIPE-N3-nospace-cleared-next-reservation
  * Expected: Never
  *
  * Only pipe_check_space() clears room_nospace, and it may clear a mark
- * it didn't see.  The comment above pipe_set_nospace() says why that is
- * fine: "A mark that is cleared under someone who then finds the room
- * gone again comes with a wakeup that makes them look and leave it
- * again."
+ * it didn't see.  That is fine because the end of the reservation then
+ * wakes up pipe->wr_wait (pipe_end_reserve(), with the pipe locked):
+ * whoever was told that there is no room looks again, and leaves its
+ * mark again if it finds the room gone.
  *
  * Someone else's mark is left (nsp=1) while a reservation X keeps the
  * pipe full.  A ends X, finds that mark, clears it and wakes up
@@ -21,9 +21,10 @@ C PIPE-N3-nospace-cleared-next-reservation
  * didn't wake W (1:r1=0 or 1:r2=0) and B's end doesn't see a mark
  * (2:r3=0).  m is the pipe lock.
  *
- * Code (work.pipe.mutex at 1410865e2680): include/linux/pipe_fs_i.h
- * 418-460 (the comment) and 461-466; fs/pipe.c 404-421, 1579-1592,
- * 2366-2417.
+ * Code (work.pipe.mutex.legible at 0d5958ff9f4f, fs/pipe.c): 350-364
+ * (the comment "Who is told about room"), 367-372 pipe_set_nospace(),
+ * 379-408 pipe_check_space() and pipe_end_reserve(), 1422-1435
+ * pipe_poll_room(), 329-348 pipe_reserve() and pipe_unreserve().
  *)
 
 {
@@ -53,15 +54,14 @@ P1(int *max, int *nsp, int *onq, int *endA, spinlock_t *wq, spinlock_t *m)
 	WRITE_ONCE(*max, 1);
 	smp_mb();
 	r1 = READ_ONCE(*nsp);
-	if (r1)
-		WRITE_ONCE(*nsp, 0);
-	WRITE_ONCE(*endA, 1);
-	spin_unlock(m);
 	if (r1) {
+		WRITE_ONCE(*nsp, 0);
 		spin_lock(wq);
 		r2 = READ_ONCE(*onq);
 		spin_unlock(wq);
 	}
+	WRITE_ONCE(*endA, 1);
+	spin_unlock(m);
 }
 
 P2(int *max, int *nsp, int *endA, spinlock_t *m)

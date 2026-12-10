@@ -1,0 +1,41 @@
+expected: violation: NoLostWakeup, the writer that got the exclusive wakeup leaves room behind and doesn't wake up the next one, which sleeps on room that is there while the first one never starts another call
+
+** Temporal properties were violated
+  1 Initial     [] max=2 r/w=1/3 rd:- wr:-
+    r1:r_begin w0:w_begin w1:w_begin w2:w_begin
+  2 Next        [] max=2 r/w=1/3 rd:- wr:-
+    w2 w_begin->w_lock
+  3 Next        [] max=2 r/w=1/3 rd:- wr:-
+    w1 w_begin->w_lock
+  4 Next        [x x] max=2 r/w=1/3 rd:- wr:-
+    w2 w_lock->post; w2 owes rd1,sigr
+  5 Next        [x x] max=2 r/w=1/3 rd:- wr:-
+    w0 w_begin->w_lock
+  6 Next        [x x] max=2 r/w=1/3 rd:- wr:-
+    r1 r_begin->r_lock
+  7 Next        [x x] max=2 r/w=1/3 rd:- wr:-
+    w2 post->w_ret
+  8 Next        [x x] max=2 r/w=1/3 rd:- wr:-
+    w2 w_ret->w_begin
+  9 Next        [x x | x x] max=2 rw=1 r/w=1/3 rd:- wr:-
+    w0 w_lock->post; w0 owes sigr
+ 10 Next        [x x | x x] max=2 rw=2 r/w=1/3 rd:- wr:-
+    w1 w_lock->post; w1 owes sigr
+ 11 Next        [x x | x x] max=2 rw=2 r/w=1/3 rd:- wr:-
+    w1 post->w_wait
+ 12 Next        [x x | x x] max=2 rw=2 r/w=1/3 rd:- wr:-
+    w0 post->w_wait
+ 13 Next        [x x | x x] max=2 rw=2 r/w=1/3 rd:- wr:<w1>
+ 14 Next        [x x | x x] max=2 rw=2 r/w=1/3 rd:- wr:<w1> <w0>
+ 15 Next        [] max=2 rw=2 r/w=1/3 rd:- wr:<w1> <w0>
+    r1 r_lock->post; r1 owes sigw,wr1
+ 16 Next        [] max=2 rw=2 r/w=1/3 rd:- wr:<w0>
+    r1 post->r_ret
+ 17 Next        [] max=2 rw=2 r/w=1/3 rd:- wr:<w0>
+    w1 w_wait->w_relock
+ 18 Next        [] max=2 rw=2 r/w=1/3 rd:- wr:<w0>
+    r1 r_ret->r_begin
+ 19 Next        [] max=1 rsv=1 rw=1 r/w=1/3 rd:- wr:<w0>
+    w1 w_relock->post
+ 20 Next        [] max=1 rsv=1 rw=1 r/w=1/3 rd:- wr:<w0>
+    w1 post->w_fcopy
