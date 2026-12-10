@@ -18,11 +18,7 @@ EXTENDS Pipe
 CONSTANT FIFO
 VARIABLE mq
 
-\* The steps of Pipe that take the pipe lock: every action whose step is
-\* Commit(), see TaskStep.
-LockPcs == {"w_lock", "w_relock", "w_flock", "r_lock", "r_relock", "r_frelock",
-            "d_lock", "d_wrelock", "d_relock", "f_lock", "f_wrelock", "f_link",
-            "v_lock", "v_wrelock", "v_link", "t_plock", "t_wrelock", "t_lock", "z_lock"}
+\* LockPcs: the steps of Pipe that take the pipe lock.
 
 varsF == <<pc, L, p, q, ev, sg, h, tog, mq>>
 

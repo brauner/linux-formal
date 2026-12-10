@@ -106,6 +106,7 @@ Pipes, [`kernel/pipe/`](kernel/pipe/):
 |---|---|---|---|
 | [`unlocked-io/`](kernel/pipe/unlocked-io/) | the pipe without the lock across blocking I/O: claims on the tail for splice() out of the pipe and read() into faulting memory, reservations for splice() into the pipe through the private pipe of the task, for a write() that faults and for vmsplice(), pipe_release() without the lock, and who is told about room and data | TLA+, LKMM litmus | proposed |
 | [`mainline/`](kernel/pipe/mainline/) | who gets the room in mainline's pipe next to a splice() loop, with the pipe mutex held across the read of the splice's source and a write's page fault | TLA+ | mainline |
+| [`spinlock/`](kernel/pipe/spinlock/) | a design on top of the series: the pipe lock is the spinlock of rd_wait, every read() claims what it copies and every write() reserves what it copies, so that nothing under the lock sleeps or touches user memory | TLA+ | proposed, as a design |
 
 Superblocks, [`kernel/super/`](kernel/super/):
 
@@ -213,6 +214,16 @@ finding. In short:
   either of them.
   [`kernel/pipe/unlocked-io/`](kernel/pipe/unlocked-io/),
   [`kernel/pipe/mainline/`](kernel/pipe/mainline/)
+- **The pipe with a spinlock as the pipe lock**: the design keeps every
+  property of the series, including that exception, and with it no
+  locked step sleeps or copies from or to user memory. A read whose copy
+  needs a page fault has to take out what it copied and tell the writers
+  before it takes the fault, which the pipe being full hides from the
+  lost-wakeup property. An O_NONBLOCK read that finds the tail claimed
+  either gets -EAGAIN with data in the pipe whenever another read copies,
+  or sleeps behind someone else's page fault, unless it waits only while
+  the owner of the claim copies without faults.
+  [`kernel/pipe/spinlock/`](kernel/pipe/spinlock/)
 
 ## Reading a TLA+ directory
 

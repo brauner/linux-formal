@@ -1,0 +1,31 @@
+expected: violation: NoBad (eof-with-data), a read() returns EOF while the writers are gone and another reader has the tail claimed, which it may leave in the pipe
+
+** Invariant NoBad is violated
+  1 Initial     [] max=2 r/w=2/1 rd:- wr:-
+    r1:r_begin r2:r_begin w1:w_begin
+  2 Next        [] max=2 r/w=2/1 rd:- wr:-
+    w1 w_begin->w_lock
+  3 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
+    w1 w_lock->post
+  4 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
+    w1 post->w_fcopy
+  5 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
+    w1 w_fcopy->w_flock
+  6 Next        [w1.1 w1.2 | w1.3+] max=2 r/w=2/1 rd:- wr:-
+    w1 w_flock->post; w1 owes rd1,sigr
+  7 Next        [w1.1 w1.2 | w1.3+] max=2 r/w=2/1 rd:- wr:-
+    r1 r_begin->r_lock
+  8 Next        [w1.1 w1.2 | w1.3+] max=2 r/w=2/1 rd:- wr:-
+    w1 post->w_ret
+  9 Next        [w1.1 w1.2 | w1.3+] max=2 r/w=2/1 rd:- wr:-
+    w1 w_ret->w_begin
+ 10 Next        [w1.1 w1.2 | w1.3+] max=2 r/w=2/1 rd:- wr:-
+    w1 w_begin->fin
+ 11 Next        [w1.1 w1.2 | w1.3+] max=2 r/w=2/0 rd:- wr:-
+    w1 fin->done
+ 12 Next        [w1.1 w1.2 | w1.3+] max=2 clm=1:r1 r/w=2/0 rd:- wr:-
+    r1 r_lock->post
+ 13 Next        [w1.1 w1.2 | w1.3+] max=2 clm=1:r1 r/w=2/0 rd:- wr:-
+    r2 r_begin->r_lock
+ 14 Next        [w1.1 w1.2 | w1.3+] max=2 clm=1:r1 cw r/w=2/0 rd:- wr:-
+    r2 r_lock->post; r2 owes sigw; BAD eof-with-data

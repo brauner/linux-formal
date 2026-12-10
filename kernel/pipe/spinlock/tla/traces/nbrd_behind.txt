@@ -1,0 +1,22 @@
+expected: violation: NoEagainBehindCopy, with NB_CLAIMED = eagain the -EAGAIN also comes while the owner of the claim copies without faults, which takes no time
+
+  1 Initial     [] max=2 r/w=2/1 rd:- wr:-
+    r1:r_begin r2:r_begin w1:w_begin
+  2 Next        [] max=2 r/w=2/1 rd:- wr:-
+    w1 w_begin->w_lock
+  3 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
+    w1 w_lock->post
+  4 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
+    w1 post->w_fcopy
+  5 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
+    r1 r_begin->r_lock
+  6 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
+    w1 w_fcopy->w_flock
+  7 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 r/w=2/1 rd:- wr:-
+    w1 w_flock->post; w1 owes rd1,sigr
+  8 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 r/w=2/1 rd:- wr:-
+    r2 r_begin->r_lock
+  9 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
+    r1 r_lock->post
+ 10 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 clm=1:r1 cw r/w=2/1 rd:- wr:-
+    r2 r_lock->post; r2 err=EAGAIN; r2 owes sigw

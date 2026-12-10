@@ -545,6 +545,11 @@ TypeOK ==
     /\ \A t \in Tasks : pc[t] \in STRING
 
 \* Who holds the lock is where the code holds it; the queue is sane.
+\* The rule of the spinlock design (kernel/pipe/spinlock), for the comparison:
+\* nobody sits at a step that may sleep for ever, a page fault or the read
+\* of a splice's source, with the pipe lock held.  Mainline does.
+NoSleepLocked == \A t \in Tasks : pc[t] \in {"w_fault", "f_read"} => lk # t
+
 LockInv ==
     /\ \A t \in Tasks : pc[t] \in HeldPcs => lk = t
     /\ lk # NoTask => (pc[lk] \in HeldPcs \/ (FIFO /\ pc[lk] \in LockPcs))

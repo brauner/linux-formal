@@ -1,4 +1,4 @@
-# TLC 2.19, jens, 2 workers and 8g heap per configuration, 16 at a time pinned to CPUs 224-239,480-495; starvetfifo_nofifo threw while TLC printed its lasso, the violation was reported before, 2026-12-10
+# TLC 2.19, jens, 2 workers and 8g heap per configuration, 16 at a time pinned to CPUs 224-239,480-495, rw_copylocked, nbrd_fixed, nbrd_data and lnbrd_fixed in a later round with the same settings; starvetfifo_nofifo threw while TLC printed its lasso, the violation was reported before, 2026-12-10
 config                     expected   result     states     time     check
 big_fixed                  pass       pass       66956      13s      ok
 big_no_pay                 deadlock   deadlock   31481      08s      ok
@@ -33,6 +33,7 @@ ledge_fixed                pass       pass       6288       05s      ok
 ledge_no_nospace           violation  violation  5317       04s      ok
 lfill_fixed                pass       pass       23814      11s      ok
 lmix_fixed                 pass       pass       1121952    07min51s ok
+lnbrd_fixed                pass       pass       7927       03s      ok
 lpass2_fixed               pass       pass       2543461    19min41s ok
 lpass2_no_pass_on          violation  violation  252524     01min24s ok
 lpass_fixed                pass       pass       652822     05min11s ok
@@ -53,6 +54,8 @@ ltorn_maxfirst             pass       pass       1149852    08min04s ok
 lvms_fixed                 pass       pass       17895      03s      ok
 lvmsr_fixed                violation  violation  30399      04s      ok
 mix_fixed                  pass       pass       296845     37s      ok
+nbrd_data                  violation  violation  115        01s      ok
+nbrd_fixed                 pass       pass       3490       02s      ok
 poll_fixed                 pass       pass       12510      02s      ok
 poll_no_nospace            deadlock   deadlock   7446       02s      ok
 pollfirst_fixed            pass       pass       13890      02s      ok
@@ -70,6 +73,7 @@ resizenb_no_resize_rsv     violation  violation  49         01s      ok
 room_fixed                 pass       pass       7559       02s      ok
 room_maxfirst_no_room_check deadlock   deadlock   5740       02s      ok
 room_no_room_check         deadlock   deadlock   7440       02s      ok
+rw_copylocked              violation  violation  10         01s      ok
 rw_fixed                   pass       pass       410565     38s      ok
 rw_no_merge_room           violation  violation  3691       02s      ok
 rw_no_was_empty            deadlock   deadlock   13104      03s      ok

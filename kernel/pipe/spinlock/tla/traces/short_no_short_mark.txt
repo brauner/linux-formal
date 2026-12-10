@@ -1,0 +1,72 @@
+expected: deadlock: vmsplice() returns a short count because a reservation has the rest of the room; its caller waits for an EPOLLET event and isn't told when the reservation ends
+
+** Deadlock reached
+  1 Initial     [] max=3 r/w=1/2 rd:- wr:-
+    f1:f_begin r1:r_begin v1:v_begin
+  2 Next        [] max=3 r/w=1/2 rd:- wr:-
+    f1 f_begin->f_lock
+  3 Next        [] max=1 rsv=2 r/w=1/2 rd:- wr:-
+    f1 f_lock->post
+  4 Next        [] max=1 rsv=2 r/w=1/2 rd:- wr:-
+    f1 post->f_read
+  5 Next        [] max=1 rsv=2 r/w=1/2 rd:- wr:-
+    f1 f_read->f_link
+  6 Next        [] max=1 rsv=2 r/w=1/2 rd:- wr:-
+    r1 r_begin->r_lock
+  7 Next        [] max=1 rsv=2 r/w=1/2 rd:- wr:-
+    v1 v_begin->v_lock
+  8 Next        [] max=0 rsv=3 r/w=1/2 rd:- wr:-
+    v1 v_lock->post
+  9 Next        [] max=2 rsv=1 r/w=1/2 rd:- wr:-
+    f1 f_link->post
+ 10 Next        [] max=2 rsv=1 r/w=1/2 rd:- wr:-
+    f1 post->f_ret
+ 11 Next        [] max=2 rsv=1 r/w=1/2 rd:- wr:-
+    f1 f_ret->f_begin
+ 12 Next        [] max=2 rsv=1 r/w=1/2 rd:- wr:-
+    f1 f_begin->fin
+ 13 Next        [] max=2 rsv=1 r/w=1/1 rd:- wr:-
+    f1 fin->done
+ 14 Next        [] max=2 rsv=1 r/w=1/1 rd:- wr:-
+    v1 post->v_get
+ 15 Next        [] max=2 rsv=1 r/w=1/1 rd:- wr:-
+    v1 v_get->v_link
+ 16 Next        [v1.1 v1.2] max=3 r/w=1/1 rd:- wr:-
+    v1 v_link->post; v1 owes rd1,sigr
+ 17 Next        [v1.1 v1.2] max=3 clm=1:r1 r/w=1/1 rd:- wr:-
+    r1 r_lock->post
+ 18 Next        [v1.1 v1.2] max=3 clm=1:r1 r/w=1/1 rd:- wr:-
+    r1 post->r_copy
+ 19 Next        [v1.1 v1.2] max=3 clm=1:r1 r/w=1/1 rd:- wr:-
+    r1 r_copy->r_frelock
+ 20 Next        [v1.2] max=3 r/w=1/1 rd:- wr:-
+    r1 r_frelock->post; r1 owes sigw
+ 21 Next        [v1.2] max=3 r/w=1/1 rd:- wr:-
+    r1 post->r_ret
+ 22 Next        [v1.2] max=3 r/w=1/1 rd:- wr:-
+    r1 r_ret->r_begin
+ 23 Next        [v1.2] max=3 r/w=1/1 rd:- wr:-
+    r1 r_begin->r_lock
+ 24 Next        [v1.2] max=3 clm=1:r1 r/w=1/1 rd:- wr:-
+    r1 r_lock->post
+ 25 Next        [v1.2] max=3 clm=1:r1 r/w=1/1 rd:- wr:-
+    r1 post->r_copy
+ 26 Next        [v1.2] max=3 clm=1:r1 r/w=1/1 rd:- wr:-
+    r1 r_copy->r_frelock
+ 27 Next        [] max=3 r/w=1/1 rd:- wr:-
+    r1 r_frelock->post; r1 owes sigw
+ 28 Next        [] max=3 r/w=1/1 rd:- wr:-
+    r1 post->r_ret
+ 29 Next        [] max=3 r/w=1/1 rd:- wr:-
+    r1 r_ret->r_begin
+ 30 Next        [] max=3 r/w=1/1 rd:- wr:-
+    v1 post->v_ret
+ 31 Next        [] max=3 r/w=1/1 rd:- wr:-
+    r1 r_begin->r_lock
+ 32 Next        [] max=3 r/w=1/1 rd:- wr:-
+    v1 v_ret->e_wait
+ 33 Next        [] max=3 r/w=1/1 rd:- wr:-
+    r1 r_lock->post
+ 34 Next        [] max=3 r/w=1/1 rd:- wr:-
+    r1 post->r_wait
+ 35 Next        [] max=3 r/w=1/1 rd:<r1> wr:-

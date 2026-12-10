@@ -1,0 +1,19 @@
+expected: violation: NoBad (link-warn), without the reservation a write takes the room while vmsplice() gets its pages and vmsplice_link_pages() hits its WARN
+
+** Invariant NoBad is violated
+  1 Initial     [] max=2 r/w=1/2 rd:- wr:-
+    r1:r_begin v1:v_begin w1:w_begin
+  2 Next        [] max=2 r/w=1/2 rd:- wr:-
+    v1 v_begin->v_lock
+  3 Next        [] max=2 r/w=1/2 rd:- wr:-
+    v1 v_lock->post
+  4 Next        [] max=2 r/w=1/2 rd:- wr:-
+    v1 post->v_get
+  5 Next        [] max=2 r/w=1/2 rd:- wr:-
+    v1 v_get->v_link
+  6 Next        [] max=2 r/w=1/2 rd:- wr:-
+    w1 w_begin->w_lock
+  7 Next        [] max=1 rsv=1 r/w=1/2 rd:- wr:-
+    w1 w_lock->post
+  8 Next        [v1.1 v1.2] max=1 rsv=1 r/w=1/2 rd:- wr:-
+    v1 v_link->post; v1 owes rd1,sigr; BAD link-warn

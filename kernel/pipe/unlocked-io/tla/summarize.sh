@@ -15,7 +15,7 @@ for cfg in $(ls *.cfg | sed 's/\.cfg$//'); do
         result=violation
         grep -q 'TLC threw an unexpected exception' "$log" && note='*'
     elif grep -q 'TLC threw an unexpected exception\|Parsing or semantic analysis failed\|Assertion\|OutOfMemory\|when writing the disk\|Error: TLC' "$log"; then result=ERROR
-    elif grep -q 'Invariant .* is violated' "$log"; then result=violation
+    elif grep -q 'Invariant .* is violated\|Action property .* is violated' "$log"; then result=violation
     elif grep -q 'Deadlock reached' "$log"; then result=deadlock
     elif grep -q 'Model checking completed. No error has been found' "$log"; then result=pass
     else result=running; fi

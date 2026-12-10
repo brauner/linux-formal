@@ -1,0 +1,70 @@
+expected: deadlock: the reservation ends between the first look of pipe_poll() and its mark, nobody sees the mark and poll() reports no room
+
+** Deadlock reached
+  1 Initial     [] max=2 r/w=1/2 rd:- wr:-
+    f1:f_begin r1:r_begin w1:w_begin
+  2 Next        [] max=2 r/w=1/2 rd:- wr:-
+    w1 w_begin->w_lock
+  3 Next        [] max=2 r/w=1/2 rd:- wr:-
+    f1 f_begin->f_lock
+  4 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    f1 f_lock->post
+  5 Next        [] max=0 rsv=2 nsp r/w=1/2 rd:- wr:-
+    w1 w_lock->post; w1 err=EAGAIN; w1 owes rd1,sigr
+  6 Next        [] max=0 rsv=2 nsp r/w=1/2 rd:- wr:-
+    f1 post->f_read
+  7 Next        [] max=0 rsv=2 nsp r/w=1/2 rd:- wr:-
+    f1 f_read->f_link
+  8 Next        [f1.1] max=2 r/w=1/2 rd:- wr:-
+    f1 f_link->post; f1 owes rd1,sigr; event:w1
+  9 Next        [f1.1] max=2 r/w=1/2 rd:- wr:-
+    f1 post->f_ret
+ 10 Next        [f1.1] max=2 r/w=1/2 rd:- wr:-
+    f1 f_ret->f_begin
+ 11 Next        [f1.1] max=2 r/w=1/2 rd:- wr:-
+    f1 f_begin->f_lock
+ 12 Next        [f1.1] max=1 rsv=1 r/w=1/2 rd:- wr:-
+    f1 f_lock->post
+ 13 Next        [f1.1] max=1 rsv=1 r/w=1/2 rd:- wr:-
+    w1 post->w_ret
+ 14 Next        [f1.1] max=1 rsv=1 r/w=1/2 rd:- wr:-
+    f1 post->f_read
+ 15 Next        [f1.1] max=1 rsv=1 r/w=1/2 rd:- wr:-
+    f1 f_read->f_link
+ 16 Next        [f1.1] max=1 rsv=1 r/w=1/2 rd:- wr:-
+    w1 w_ret->e_wait
+ 17 Next        [f1.1] max=1 rsv=1 r/w=1/2 rd:- wr:-
+    w1 e_wait->e_mark
+ 18 Next        [f1.1] max=2 r/w=1/2 rd:- wr:-
+    f1 f_link->post
+ 19 Next        [f1.1] max=2 r/w=1/2 rd:- wr:-
+    f1 post->f_ret
+ 20 Next        [f1.1] max=2 r/w=1/2 rd:- wr:-
+    f1 f_ret->f_begin
+ 21 Next        [f1.1] max=2 r/w=1/2 rd:- wr:-
+    f1 f_begin->fin
+ 22 Next        [f1.1] max=2 r/w=1/1 rd:- wr:-
+    f1 fin->done
+ 23 Next        [f1.1] max=2 nsp r/w=1/1 rd:- wr:-
+    w1 e_mark->e_wait
+ 24 Next        [f1.1] max=2 nsp r/w=1/1 rd:- wr:-
+    r1 r_begin->r_lock
+ 25 Next        [f1.1] max=2 clm=1:r1 nsp r/w=1/1 rd:- wr:-
+    r1 r_lock->post
+ 26 Next        [f1.1] max=2 clm=1:r1 nsp r/w=1/1 rd:- wr:-
+    r1 post->r_copy
+ 27 Next        [f1.1] max=2 clm=1:r1 nsp r/w=1/1 rd:- wr:-
+    r1 r_copy->r_frelock
+ 28 Next        [] max=2 nsp r/w=1/1 rd:- wr:-
+    r1 r_frelock->post; r1 owes sigw
+ 29 Next        [] max=2 nsp r/w=1/1 rd:- wr:-
+    r1 post->r_ret
+ 30 Next        [] max=2 nsp r/w=1/1 rd:- wr:-
+    r1 r_ret->r_begin
+ 31 Next        [] max=2 nsp r/w=1/1 rd:- wr:-
+    r1 r_begin->r_lock
+ 32 Next        [] max=2 nsp r/w=1/1 rd:- wr:-
+    r1 r_lock->post
+ 33 Next        [] max=2 nsp r/w=1/1 rd:- wr:-
+    r1 post->r_wait
+ 34 Next        [] max=2 nsp r/w=1/1 rd:<r1> wr:-

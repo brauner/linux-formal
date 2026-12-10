@@ -88,6 +88,11 @@ step is unfair in any layout.
   woken, is woken and the room is gone, saw room and lost it before it got the
   lock, waits for the lock, queues on it; the splice reads with the lock held;
   the write faults with the lock held; the sleeper gets through.
+- `NoSleepLocked`, for the comparison with the spinlock design of
+  [`../../spinlock/`](../../spinlock/README.md): nobody sits at a step that may
+  sleep for ever, a page fault or the read of a splice's source, with the pipe
+  lock held. Mainline does, so `starvea_nosleeplocked` and
+  `starve_nosleeplocked` fail.
 
 ## Layouts
 
@@ -123,8 +128,9 @@ runs it again with `-debug` and one worker, which prints it.
 
 ## Results
 
-`RESULTS.txt`: all 95 configurations as expected. Every starvation layout
+`RESULTS.txt`: all 97 configurations as expected. Every starvation layout
 violates `Done_<sleeper>` with every lock and fairness (`*_wf`, `*_sf`,
 `*_fifo`); the controls pass; no lost wakeup, no deadlock, the invariants hold;
-the witnesses are reached; `CanStep()`/`CanEnv()` match `ENABLED`. The lassos
-are in `traces/`.
+the witnesses are reached; `CanStep()`/`CanEnv()` match `ENABLED`; the page
+fault of a write and the read of a splice's source run with the mutex held
+(`*_nosleeplocked`). The lassos and counterexamples are in `traces/`.

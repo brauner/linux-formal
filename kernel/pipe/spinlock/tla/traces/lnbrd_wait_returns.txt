@@ -1,0 +1,54 @@
+expected: violation: NonblockReturns, with NB_CLAIMED = wait the O_NONBLOCK read sleeps until the claim ends, and the owner's page fault may never end
+
+** Temporal properties were violated
+  1 Initial     [] max=2 r/w=2/1 rd:- wr:-
+    r1:r_begin r2:r_begin w1:w_begin
+  2 Next        [] max=2 r/w=2/1 rd:- wr:-
+    w1 w_begin->w_lock
+  3 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
+    w1 w_lock->post
+  4 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
+    w1 post->w_fcopy
+  5 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
+    w1 w_fcopy->w_flock
+  6 Next        [x x | x x] max=2 r/w=2/1 rd:- wr:-
+    w1 w_flock->post; w1 owes rd1,sigr
+  7 Next        [x x | x x] max=2 r/w=2/1 rd:- wr:-
+    r2 r_begin->r_lock
+  8 Next        [x x | x x] max=2 r/w=2/1 rd:- wr:-
+    w1 post->w_ret; event:r2
+  9 Next        [x x | x x] max=2 r/w=2/1 rd:- wr:-
+    r1 r_begin->r_lock
+ 10 Next        [x x | x x] max=2 r/w=2/1 rd:- wr:-
+    w1 w_ret->w_begin
+ 11 Next        [x x | x x] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
+    r1 r_lock->post
+ 12 Next        [x x | x x] max=2 clm=1:r1 cw r/w=2/1 rd:- wr:-
+    r2 r_lock->post
+ 13 Next        [x x | x x] max=2 clm=1:r1 cw r/w=2/1 rd:- wr:-
+    r1 post->r_copy
+ 14 Next        [x x | x x] max=2 clm=1:r1 cw r/w=2/1 rd:- wr:-
+    r2 post->r_wcl
+ 15 Next        [x x | x x] max=2 clm=1:r1 cw r/w=2/1 rd:- wr:-
+    r1 r_copy->r_fcopy
+ 16 Next        [x x | x x] max=2 clm=1:r1 cw r/w=2/1 rd:- wr:-
+    w1 w_begin->fin
+ 17 Next        [x x | x x] max=2 clm=1:r1 cw r/w=2/0 rd:- wr:-
+    w1 fin->done
+ 18 Next        [x x | x x] max=2 clm=1:r1 cw r/w=2/0 rd:- wr:-
+    r1 r_fcopy->r_frelock
+ 19 Next        [x x] max=2 r/w=2/0 rd:- wr:-
+    r1 r_frelock->post; r1 owes sigw,wr1
+ 20 Next        [x x] max=2 r/w=2/0 rd:- wr:-
+    r1 post->r_ret
+ 21 Next        [x x] max=2 r/w=2/0 rd:- wr:-
+    r1 r_ret->r_begin
+ 22 Next        [x x] max=2 r/w=2/0 rd:- wr:-
+    r1 r_begin->r_lock
+ 23 Next        [x x] max=2 clm=1:r1 r/w=2/0 rd:- wr:-
+    r1 r_lock->post
+ 24 Next        [x x] max=2 clm=1:r1 cw r/w=2/0 rd:r2 wr:-
+ 25 Next        [x x] max=2 clm=1:r1 cw r/w=2/0 rd:r2 wr:-
+    r1 post->r_copy
+ 26 Next        [x x] max=2 clm=1:r1 cw r/w=2/0 rd:r2 wr:-
+    r1 r_copy->r_fcopy

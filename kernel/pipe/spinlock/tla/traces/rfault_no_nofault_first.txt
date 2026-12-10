@@ -1,0 +1,23 @@
+expected: violation: CopiedNotHeld, the read copied a buffer without faults, needs a fault for the next one and takes it with the copied buffer still claimed, so its room stays out of reach for as long as the fault lasts
+
+** Invariant CopiedNotHeld is violated
+  1 Initial     [] max=2 r/w=1/2 rd:- wr:-
+    r1:r_begin w0:w_begin w1:w_begin
+  2 Next        [] max=2 r/w=1/2 rd:- wr:-
+    w0 w_begin->w_lock
+  3 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    w0 w_lock->post
+  4 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    w0 post->w_fcopy
+  5 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    w0 w_fcopy->w_flock
+  6 Next        [w0.1 w0.2 | w0.3 w0.4] max=2 r/w=1/2 rd:- wr:-
+    w0 w_flock->post; w0 owes rd1,sigr
+  7 Next        [w0.1 w0.2 | w0.3 w0.4] max=2 r/w=1/2 rd:- wr:-
+    r1 r_begin->r_lock
+  8 Next        [w0.1 w0.2 | w0.3 w0.4] max=2 clm=2:r1 r/w=1/2 rd:- wr:-
+    r1 r_lock->post
+  9 Next        [w0.1 w0.2 | w0.3 w0.4] max=2 clm=2:r1 r/w=1/2 rd:- wr:-
+    r1 post->r_copy
+ 10 Next        [w0.1 w0.2 | w0.3 w0.4] max=2 clm=2:r1 r/w=1/2 rd:- wr:-
+    r1 r_copy->r_fcopy

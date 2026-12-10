@@ -20,7 +20,7 @@ two sections take more than one step.
 
 ## Results
 
-See [`tla/RESULTS.txt`](tla/RESULTS.txt). All 95 configurations come out
+See [`tla/RESULTS.txt`](tla/RESULTS.txt). All 97 configurations come out
 as expected:
 
 - every starvation layout violates `Done_<sleeper>` with every lock and
@@ -31,7 +31,11 @@ as expected:
   sleeper once the splice stops;
 - nobody sleeps on room or data that is there, no deadlock, the
   invariants hold, the witnesses are reached, and `CanStep()` and
-  `CanEnv()` match `ENABLED`.
+  `CanEnv()` match `ENABLED`;
+- for the comparison with the spinlock design of
+  [`../spinlock/`](../spinlock/README.md): a write's page fault and a
+  splice's read of its source run with the pipe mutex held
+  (`starvea_nosleeplocked`, `starve_nosleeplocked`).
 
 ## Findings
 

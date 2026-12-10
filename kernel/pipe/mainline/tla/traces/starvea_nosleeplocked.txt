@@ -1,0 +1,9 @@
+expected: violation: NoSleepLocked, the write() takes its page fault with the pipe mutex held
+
+** Invariant NoSleepLocked is violated
+  1 Initial      pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    f1:f_begin r1:r_begin w1:w_begin
+  2              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    f1 f_begin->f_lock
+  3              pipe 0/2 r/w=1/2 lk=f1 rd:- wr:-
+    f1 f_lock->f_read

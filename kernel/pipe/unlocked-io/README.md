@@ -51,7 +51,7 @@ The litmus tests check the barriers that the lockless marks rely on.
 
 ## Results
 
-All 122 TLC configurations on 53 layouts and all 15 litmus tests come
+All 126 TLC configurations on 55 layouts and all 15 litmus tests come
 out as expected (`tla/RESULTS.txt`, `litmus/RESULTS-lkmm.txt`):
 
 - 24 safety configurations with every protection on pass: the
@@ -83,6 +83,12 @@ out as expected (`tla/RESULTS.txt`, `litmus/RESULTS-lkmm.txt`):
   end.
 - 7 configurations check that the fairness of the liveness runs is
   weak fairness of the model's steps.
+- 4 configurations hold the series against properties the spinlock
+  design of [`../spinlock/`](../spinlock/README.md) adds: a write copies
+  with page faults disabled and the lock held (`rw_copylocked`), and an
+  O_NONBLOCK read() gets -EAGAIN with data in the pipe while another
+  read's copy faults (`nbrd_data`); both layouts pass everything else
+  (`nbrd_fixed`, `lnbrd_fixed`).
 - The barriers of the three lockless mark protocols hold under LKMM and
   each one is needed.
 

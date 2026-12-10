@@ -193,6 +193,13 @@ for lay, props in [("calmw", ["Done_w1", "Done_r1"]), ("calmv", ["Done_v1", "Don
     add("%s_nlw" % lay, False, props=["NoLostWakeup"], spec="LiveSpec",
         expect="pass: no lost wakeup")
 
+# the rule of the spinlock design (kernel/pipe/spinlock): mainline breaks it
+add("starvea_nosleeplocked", False, invs=["NoSleepLocked"],
+    expect="violation: NoSleepLocked, the write() takes its page fault with the pipe mutex "
+           "held")
+add("starve_nosleeplocked", False, invs=["NoSleepLocked"],
+    expect="violation: NoSleepLocked, the splice reads its source with the pipe mutex held")
+
 # the fairness: CanStep() and CanEnv() against ENABLED, both locks
 for lay in ["starvea", "starvev", "starvet", "calmwv"]:
     add("%s_enabled" % lay, False, invs=["CanStepOK", "CanEnvOK"], parity=True,

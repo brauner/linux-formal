@@ -1,4 +1,4 @@
-# TLC 2.19, jens, 1 worker and 4g heap per configuration, 14 at a time pinned to CPUs 224-239,480-495; starvet_fifo, starvet_wf and starvev_fifo again with -debug and one worker, as TLC threw while it printed their lassos, 2026-12-10
+# TLC 2.19, jens, 1 worker and 4g heap per configuration, 14 at a time pinned to CPUs 224-239,480-495, starvea_nosleeplocked and starve_nosleeplocked later with 2 workers and 8g; starvet_fifo, starvet_wf and starvev_fifo again with -debug and one worker, as TLC threw while it printed their lassos, 2026-12-10
 config                     expected   result     states     time     check
 calmt_fifo                 pass       pass       831        01s      ok
 calmt_nlw                  pass       pass       831        01s      ok
@@ -40,6 +40,7 @@ starve3_sf                 violation  violation  36075      04s      ok
 starve3_wf                 violation  violation  40713      04s      ok
 starve_fifo                violation  violation  40448      03s      ok
 starve_nlw                 pass       pass       57682      13s      ok
+starve_nosleeplocked       violation  violation  11         00s      ok
 starve_safe                pass       pass       9989       01s      ok
 starve_safefifo            pass       pass       13940      02s      ok
 starve_sf                  violation  violation  41934      04s      ok
@@ -56,6 +57,7 @@ starvea_enabled            pass       pass       79038      11s      ok
 starvea_enabledfifo        pass       pass       141661     20s      ok
 starvea_fifo               violation  violation  44898      03s      ok
 starvea_nlw                pass       pass       79038      20s      ok
+starvea_nosleeplocked      violation  violation  11         00s      ok
 starvea_safe               pass       pass       13437      02s      ok
 starvea_safefifo           pass       pass       19400      02s      ok
 starvea_sf                 violation  violation  41896      04s      ok

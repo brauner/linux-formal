@@ -1,0 +1,6 @@
+expected: violation: Done_t1 with the FIFO lock, a fair schedule in which tee() is woken up for room every time and the splice loop's next reservation takes the single free slot before it gets to the pipe lock: a single free slot goes to whoever is first
+
+** Temporal properties were violated
+TLC 2.19 threw an ArrayIndexOutOfBoundsException while it printed the
+lasso, after it had reported the violation.  starvet_fixed and
+starvetfifo_nofifo are the same scenario with a trace.

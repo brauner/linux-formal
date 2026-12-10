@@ -1,0 +1,8 @@
+expected: violation: EveryCopyUnlocked, a write copies with page faults disabled and the pipe locked
+
+  1 Initial     [] max=2 r/w=1/2 rd:- wr:-
+    r1:r_begin w1:w_begin w2:w_begin
+  2 Next        [] max=2 r/w=1/2 rd:- wr:-
+    w1 w_begin->w_lock
+  3 Next        [w1.1 w1.2 | w1.3+] max=2 r/w=1/2 rd:- wr:-
+    w1 w_lock->post; w1 owes rd1,sigr

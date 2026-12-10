@@ -275,6 +275,18 @@ LAYOUTS = {
              "unit, read() of 1 unit until EOF",
         slots=2, torn=True, track=False, unfair=ENV,
         tasks=dict(v1=R("v", 4), w1=R("w", 1), r1=R("r", 1, ops=0))),
+    # ---- for the comparison with kernel/pipe/spinlock -------------------------
+    "nbrd": dict(
+        desc="write() of two pages; read() of a page until EOF whose copy may need a "
+             "page fault; O_NONBLOCK read() of a page until EOF that waits with EPOLLET "
+             "after -EAGAIN",
+        slots=2, tasks=dict(w1=R("w", 4), r1=R("r", 2, ops=0, flt="slow"),
+                            r2=R("r", 2, ops=0, nb=True, ew="epoll"))),
+    "lnbrd": dict(
+        desc="liveness: as nbrd",
+        slots=2, track=False, unfair=ENV,
+        tasks=dict(w1=R("w", 4), r1=R("r", 2, ops=0, flt="slow"),
+                   r2=R("r", 2, ops=0, nb=True, ew="epoll"))),
     # ---- starvation: everything is fair, the splice never stops
     "starve": dict(
         desc="a splice() from a socket that always has data, in a loop; a read() of 1 unit "
@@ -597,6 +609,17 @@ add("starvefifo_witness_queuedbehind", FIXED, invs=["NeverQueuedBehind"], spec="
 add("starvefifo_witness_behindsplice", FIXED, invs=["NeverBehindSplice"], spec="SpecF",
     fifo=True, deadlock=True,
     expect="violation: NeverBehindSplice, the write() waits behind the splice at the lock")
+
+# ---- the properties the spinlock design adds (kernel/pipe/spinlock) --------
+add("rw_copylocked", FIXED, invs=["TypeOK"], props=["EveryCopyUnlocked"], deadlock=True,
+    expect="violation: EveryCopyUnlocked, a write copies with page faults disabled and the "
+           "pipe locked")
+add("nbrd_fixed", FIXED, expect="pass: the invariants, no deadlock")
+add("nbrd_data", FIXED, invs=["TypeOK"], props=["NoEagainWithData"],
+    expect="violation: NoEagainWithData, the O_NONBLOCK read gets -EAGAIN while the other "
+           "read, whose copy faulted, holds the tail claimed and data is there")
+add("lnbrd_fixed", FIXED, invs=["TypeOK", "Accounting", "RoomWaiters", "Claims"],
+    props=["NoLostWakeup"], spec="LiveSpec")
 
 # ---- the fairness of LiveSpec: CanStep() and CanEnv() against ENABLED -------
 # Slow: TLC's ENABLED costs exponentially more in the locked steps.

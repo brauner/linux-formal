@@ -1476,6 +1476,27 @@ NoLostWakeup == \A t \in Tasks : (Sleeping(t) /\ WaitFor(t)) ~> ~(Sleeping(t) /\
 \* The task gets through all it does.
 Done(t) == <>(pc[t] = "done")
 
+\* The properties the spinlock design of kernel/pipe/spinlock adds, for the
+\* comparison.  The steps that take the pipe lock: every action whose step
+\* is Commit().
+LockPcs == {"w_lock", "w_relock", "w_flock", "r_lock", "r_relock", "r_frelock",
+            "d_lock", "d_wrelock", "d_relock", "f_lock", "f_wrelock", "f_link",
+            "v_lock", "v_wrelock", "v_link", "t_plock", "t_wrelock", "t_lock", "z_lock"}
+
+\* No locked step touches user memory: a write's units leave its iov only in
+\* copies without the lock, and units reach a reader only in the steps that
+\* take out what it claimed and copied without the lock.  The series copies
+\* with page faults disabled and the lock held first.
+EveryCopyUnlocked ==
+    [][\A t \in Tasks :
+         pc[t] \in LockPcs /\ pc'[t] # pc[t] =>
+            /\ Len(L'[t].src) >= Len(L[t].src)
+            /\ (pc[t] \notin {"r_frelock", "d_relock"} => h'.con = h.con)]_vars
+
+\* An O_NONBLOCK read() gets -EAGAIN only from an empty pipe.
+EagainStep(t) == Role[t].k = "r" /\ L'[t].err = "EAGAIN" /\ L[t].err # "EAGAIN"
+NoEagainWithData == [][\A t \in Tasks : EagainStep(t) => Empty(p)]_vars
+
 
 (***************************************************************************)
 (* Witnesses: each says that something never happens and has to fail, so *)

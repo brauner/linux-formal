@@ -222,6 +222,18 @@ every CPU (F8 in [`../README.md`](../README.md)).
   someone else's page fault or I/O takes".
 * `Done_<task>` (under `LiveSpec`): the task gets through.
 
+For the comparison with the spinlock design of
+[`../../spinlock/`](../../spinlock/README.md), which adds them:
+
+* `EveryCopyUnlocked` (an action property): no locked step takes units
+  out of a write's iov, and units reach a reader only in the steps that
+  take out what it claimed and copied without the lock. The series
+  breaks it by design: it copies with page faults disabled and the lock
+  held first (`rw_copylocked`).
+* `NoEagainWithData` (an action property): an O_NONBLOCK read() gets
+  -EAGAIN only from an empty pipe. The series breaks it while another
+  read's copy faults (`nbrd_data`).
+
 `LiveSpec` doesn't use `WF_vars()`: TLC evaluates `ENABLED` of the
 action in every state for that, and it doesn't cache operator
 arguments while it does, which makes the locked steps cost
@@ -259,6 +271,8 @@ too. The first line of every configuration says what to expect.
 | `ltorn` | liveness: as lpass2 with the two loads of pipe_writable() as steps of their own | 2 | yes | yes |
 | `lspl` | liveness: a write() of two pages, two splice()s of 1 unit into the pipe from a file with 2 units, read() of two pages until EOF | 2 | yes | yes |
 | `lvmsr` | liveness: a write() of two pages, two vmsplice()s of a page, read() of two pages until EOF | 2 | yes | yes |
+| `nbrd` | write() of two pages; read() of a page until EOF whose copy may need a page fault; O_NONBLOCK read() of a page until EOF that waits with EPOLLET after -EAGAIN | 2 |  |  |
+| `lnbrd` | liveness: as nbrd | 2 |  | yes |
 | `lrd` | liveness: two read()s of 1 unit until EOF that may fault, a write() of 2 units | 2 |  | yes |
 | `lresize` | liveness: as resizenb | 2 |  | yes |
 | `lrw` | liveness: write() of 3 units that may fault, write() of 1 unit, read() of 2 units until EOF that may fault | 2 | yes | yes |
@@ -290,8 +304,10 @@ too. The first line of every configuration says what to expect.
 ### Results (jens, 2026-12-10)
 
 TLC 2.19, 2 workers and an 8g heap per configuration, 16 at a time pinned
-to the CPUs 224-239,480-495 of jens. `states` are distinct states. Every
-configuration came out as its first line says. TLC threw an exception
+to the CPUs 224-239,480-495 of jens; `rw_copylocked`, `nbrd_*` and
+`lnbrd_fixed` in a later round with the same settings (the properties they
+check are definitions that don't change the other state spaces). `states`
+are distinct states. Every configuration came out as its first line says. TLC threw an exception
 while it printed the lasso of `starvetfifo_nofifo`, after it had reported
 the violation; `starvet_fixed` and `starvetfifo_fixed` show the same
 scenario with a trace.
@@ -331,6 +347,7 @@ scenario with a trace.
 | `ledge_no_nospace` | violation | violation | 5317 | 04s |
 | `lfill_fixed` | pass | pass | 23814 | 11s |
 | `lmix_fixed` | pass | pass | 1121952 | 07min51s |
+| `lnbrd_fixed` | pass | pass | 7927 | 03s |
 | `lpass2_fixed` | pass | pass | 2543461 | 19min41s |
 | `lpass2_no_pass_on` | violation | violation | 252524 | 01min24s |
 | `lpass_fixed` | pass | pass | 652822 | 05min11s |
@@ -351,6 +368,8 @@ scenario with a trace.
 | `lvms_fixed` | pass | pass | 17895 | 03s |
 | `lvmsr_fixed` | violation | violation | 30399 | 04s |
 | `mix_fixed` | pass | pass | 296845 | 37s |
+| `nbrd_data` | violation | violation | 115 | 01s |
+| `nbrd_fixed` | pass | pass | 3490 | 02s |
 | `poll_fixed` | pass | pass | 12510 | 02s |
 | `poll_no_nospace` | deadlock | deadlock | 7446 | 02s |
 | `pollfirst_fixed` | pass | pass | 13890 | 02s |
@@ -368,6 +387,7 @@ scenario with a trace.
 | `room_fixed` | pass | pass | 7559 | 02s |
 | `room_maxfirst_no_room_check` | deadlock | deadlock | 5740 | 02s |
 | `room_no_room_check` | deadlock | deadlock | 7440 | 02s |
+| `rw_copylocked` | violation | violation | 10 | 01s |
 | `rw_fixed` | pass | pass | 410565 | 38s |
 | `rw_no_merge_room` | violation | violation | 3691 | 02s |
 | `rw_no_was_empty` | deadlock | deadlock | 13104 | 03s |

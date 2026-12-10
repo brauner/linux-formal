@@ -1,0 +1,65 @@
+expected: deadlock: F_SETPIPE_SZ waits for a claim to go and isn't woken up when it does
+
+** Deadlock reached
+  1 Initial     [] max=2 r/w=1/2 rd:- wr:-
+    d1:d_begin w1:w_begin z1:z_begin
+  2 Next        [] max=2 r/w=1/2 rd:- wr:-
+    z1 z_begin->z_lock
+  3 Next        [] max=2 r/w=1/2 rd:- wr:-
+    w1 w_begin->w_lock
+  4 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    w1 w_lock->post
+  5 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    w1 post->w_fcopy
+  6 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    w1 w_fcopy->w_flock
+  7 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    d1 d_begin->d_lock
+  8 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 r/w=1/2 rd:- wr:-
+    w1 w_flock->post; w1 owes rd1,sigr
+  9 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 r/w=1/2 rd:- wr:-
+    w1 post->w_ret
+ 10 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 r/w=1/2 rd:- wr:-
+    w1 w_ret->w_begin
+ 11 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 r/w=1/2 rd:- wr:-
+    w1 w_begin->fin
+ 12 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 r/w=1/1 rd:- wr:-
+    w1 fin->done
+ 13 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 clm=1:d1 r/w=1/1 rd:- wr:-
+    d1 d_lock->post
+ 14 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 clm=1:d1 r/w=1/1 rd:- wr:-
+    z1 z_lock->post
+ 15 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 clm=1:d1 r/w=1/1 rd:- wr:-
+    z1 post->z_wcl
+ 16 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 clm=1:d1 r/w=1/1 rd:z1 wr:-
+ 17 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 clm=1:d1 r/w=1/1 rd:z1 wr:-
+    d1 post->d_io
+ 18 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 clm=1:d1 r/w=1/1 rd:z1 wr:-
+    d1 d_io->d_relock
+ 19 Next        [w1.3 w1.4] max=2 r/w=1/1 rd:z1 wr:-
+    d1 d_relock->post
+ 20 Next        [w1.3 w1.4] max=2 r/w=1/1 rd:z1 wr:-
+    d1 post->d_ret
+ 21 Next        [w1.3 w1.4] max=2 r/w=1/1 rd:z1 wr:-
+    d1 d_ret->d_begin
+ 22 Next        [w1.3 w1.4] max=2 r/w=1/1 rd:z1 wr:-
+    d1 d_begin->d_lock
+ 23 Next        [w1.3 w1.4] max=2 clm=1:d1 r/w=1/1 rd:z1 wr:-
+    d1 d_lock->post
+ 24 Next        [w1.3 w1.4] max=2 clm=1:d1 r/w=1/1 rd:z1 wr:-
+    d1 post->d_io
+ 25 Next        [w1.3 w1.4] max=2 clm=1:d1 r/w=1/1 rd:z1 wr:-
+    d1 d_io->d_relock
+ 26 Next        [] max=2 r/w=1/1 rd:z1 wr:-
+    d1 d_relock->post
+ 27 Next        [] max=2 r/w=1/1 rd:z1 wr:-
+    d1 post->d_ret
+ 28 Next        [] max=2 r/w=1/1 rd:z1 wr:-
+    d1 d_ret->d_begin
+ 29 Next        [] max=2 r/w=1/1 rd:z1 wr:-
+    d1 d_begin->d_lock
+ 30 Next        [] max=2 r/w=1/1 rd:z1 wr:-
+    d1 d_lock->post
+ 31 Next        [] max=2 r/w=1/1 rd:z1 wr:-
+    d1 post->d_wait
+ 32 Next        [] max=2 r/w=1/1 rd:d1 z1 wr:-

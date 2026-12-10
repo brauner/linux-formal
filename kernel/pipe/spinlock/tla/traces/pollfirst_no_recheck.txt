@@ -1,0 +1,64 @@
+expected: deadlock: as edge_no_recheck for a writer that polls first
+
+** Deadlock reached
+  1 Initial     [] max=2 r/w=1/2 rd:- wr:-
+    f1:f_begin r1:r_begin w1:w_begin
+  2 Next        [] max=2 r/w=1/2 rd:- wr:-
+    f1 f_begin->f_lock
+  3 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    f1 f_lock->post
+  4 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    f1 post->f_read
+  5 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    f1 f_read->f_link
+  6 Next        [f1.1] max=2 r/w=1/2 rd:- wr:-
+    f1 f_link->post; f1 owes rd1,sigr
+  7 Next        [f1.1] max=2 r/w=1/2 rd:- wr:-
+    f1 post->f_ret
+  8 Next        [f1.1] max=2 r/w=1/2 rd:- wr:-
+    f1 f_ret->f_begin
+  9 Next        [f1.1] max=2 r/w=1/2 rd:- wr:-
+    f1 f_begin->f_lock
+ 10 Next        [f1.1] max=1 rsv=1 r/w=1/2 rd:- wr:-
+    f1 f_lock->post
+ 11 Next        [f1.1] max=1 rsv=1 r/w=1/2 rd:- wr:-
+    f1 post->f_read
+ 12 Next        [f1.1] max=1 rsv=1 r/w=1/2 rd:- wr:-
+    f1 f_read->f_link
+ 13 Next        [f1.1] max=1 rsv=1 r/w=1/2 rd:- wr:-
+    w1 w_begin->e_poll
+ 14 Next        [f1.1] max=1 rsv=1 r/w=1/2 rd:- wr:-
+    w1 e_poll->e_pmark
+ 15 Next        [f1.1] max=2 r/w=1/2 rd:- wr:-
+    f1 f_link->post
+ 16 Next        [f1.1] max=2 r/w=1/2 rd:- wr:-
+    f1 post->f_ret
+ 17 Next        [f1.1] max=2 r/w=1/2 rd:- wr:-
+    f1 f_ret->f_begin
+ 18 Next        [f1.1] max=2 r/w=1/2 rd:- wr:-
+    f1 f_begin->fin
+ 19 Next        [f1.1] max=2 r/w=1/1 rd:- wr:-
+    f1 fin->done
+ 20 Next        [f1.1] max=2 r/w=1/1 rd:- wr:-
+    r1 r_begin->r_lock
+ 21 Next        [f1.1] max=2 clm=1:r1 r/w=1/1 rd:- wr:-
+    r1 r_lock->post
+ 22 Next        [f1.1] max=2 clm=1:r1 r/w=1/1 rd:- wr:-
+    r1 post->r_copy
+ 23 Next        [f1.1] max=2 clm=1:r1 r/w=1/1 rd:- wr:-
+    r1 r_copy->r_frelock
+ 24 Next        [] max=2 r/w=1/1 rd:- wr:-
+    r1 r_frelock->post; r1 owes sigw
+ 25 Next        [] max=2 r/w=1/1 rd:- wr:-
+    r1 post->r_ret
+ 26 Next        [] max=2 r/w=1/1 rd:- wr:-
+    r1 r_ret->r_begin
+ 27 Next        [] max=2 r/w=1/1 rd:- wr:-
+    r1 r_begin->r_lock
+ 28 Next        [] max=2 r/w=1/1 rd:- wr:-
+    r1 r_lock->post
+ 29 Next        [] max=2 nsp r/w=1/1 rd:- wr:-
+    w1 e_pmark->e_psleep
+ 30 Next        [] max=2 nsp r/w=1/1 rd:- wr:-
+    r1 post->r_wait
+ 31 Next        [] max=2 nsp r/w=1/1 rd:<r1> wr:-
