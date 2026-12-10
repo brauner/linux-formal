@@ -1,0 +1,554 @@
+----------------------------- MODULE PipeCommon -----------------------------
+(***************************************************************************)
+(* What the three comprehensive models of the pipe share: mainline         *)
+(* (PipeBase), work.pipe.mutex.legible (PipeSeries) and the spinlock       *)
+(* design (PipeDesign).  The state, the ring with units that carry who     *)
+(* made them, the wait queues and the wakeups, the observable projection   *)
+(* of every call and the properties are defined here once, so that the     *)
+(* three models differ only in their actions.  A mechanism a model doesn't *)
+(* have (claims, reservations, marks in mainline) keeps its initial value  *)
+(* there.  README.md says what each model takes from which code.           *)
+(***************************************************************************)
+EXTENDS Naturals, Integers, Sequences, FiniteSets, TLC
+
+CONSTANTS
+    Tasks,          \* the tasks
+    Role,           \* Role[t]: what task t does, see RoleOK
+    PG,             \* units of data in a page
+    Slots0,         \* the slots of the ring the pipe starts with
+    Track,          \* units carry who made them and the history is kept
+    Unfair,         \* the kinds of environment steps that may never
+                    \* happen: "begin", "fault", "io", "src", "kill"
+    Torn,           \* pipe_writable()'s loads of ->head_tail and
+                    \* ->max_usage are steps of their own, in either order
+    Parity,         \* keep tog, which the fairness of LiveSpec needs
+    \* The switches of the series and the design, see ../../unlocked-io and
+    \* ../../spinlock.  TRUE is the code; the base model ignores them.
+    FIX_RESERVE,        \* splice() and vmsplice() reserve room before they
+                        \* fill without the lock
+    FIX_WRITE_RESERVE,  \* a write that faults reserves the room of what it
+                        \* copies without the lock
+    FIX_MERGE_ROOM,     \* the merge bytes of that write get a slot of their
+                        \* own only if one is left over for its pages
+    FIX_RESIZE_RSV,     \* a resize keeps the reserved slots
+    FIX_CLAIM,          \* consumers claim the tail before they unlock
+    FIX_CLAIM_EOF,      \* no EOF while the tail is claimed
+    FIX_CLAIM_MARK,     \* those a claim turns away leave a mark, the end
+                        \* of the claim wakes them
+    FIX_NOSPACE,        \* those told "no room" who don't sleep leave a mark
+    FIX_POLL_RECHECK,   \* the race breaker: poll() looks again after its mark
+    FIX_SHORT_MARK,     \* a short count for lack of room leaves the mark
+    FIX_SLOT,           \* a reservation leaves a slot per task that waits
+    FIX_COUNT_TEE,      \* tee() counts from opipe_prep() to the two locks
+    FIX_PAY,            \* owed wakeups are paid before a fault drops the lock
+    FIX_PASS_ON,        \* an exclusive wakeup that isn't used is passed on
+    FIX_WAS_EMPTY,      \* was_empty is looked at anew after every relock
+    FIX_ROOM_CHECK,     \* the end of a reservation tells if the pipe has
+                        \* room, not if slots were left over
+    FIX_UNRESERVE_WAKE, \* giving back a reservation wakes a waiting resize
+    FIX_SNAPSHOT,       \* opipe_prep() reads head and tail in one go
+    FIX_MAX_FIRST,      \* pipe_writable() and poll()'s second look load
+                        \* ->max_usage, then ->head_tail, smp_rmb() between
+                        \* (pipe_is_full_lockless())
+    FIX_NOFAULT_FIRST,  \* the design: a read copies without faults first
+    NB_CLAIMED,         \* the design: an O_NONBLOCK read and a claimed tail
+    SMALL_ONE_HOLD,     \* the design: a small write in one hold
+    LOCK_FIFO,          \* the pipe lock goes to the tasks in the order they
+                        \* got to it (mutex handoff, qspinlock), else to any
+    OBS,                \* record the projection of every call in obs
+    ALONE               \* a task whose own environment steps all happen
+                        \* (page faults, I/O, the start of its calls), while
+                        \* those of the others may not; "none" for nobody
+
+VARIABLES
+    pc,     \* pc[t]: where task t is
+    L,      \* L[t]: the locals of task t
+    p,      \* the pipe
+    q,      \* the wait queues rd_wait and wr_wait
+    ev,     \* ev[t]: a wakeup hit the poll or epoll entry of t
+    sg,     \* sg[t]: SIGIO was sent to t
+    h,      \* history: units added, units taken, failed checks
+    tog,    \* tog[t] flips with every step of t, see Fairness
+    mq,     \* the tasks at a step that takes the pipe lock, in the order
+            \* they got there (used with LOCK_FIFO)
+    obs     \* obs[t]: what the calls of t returned to it, see ObsRec
+
+vars == <<pc, L, p, q, ev, sg, h, tog, mq, obs>>
+
+NoTask == "-"
+Min(a, b) == IF a < b THEN a ELSE b
+Range(s) == {s[i] : i \in DOMAIN s}
+CeilDiv(a, b) == (a + b - 1) \div b
+PIPE_DEF_BUFFERS == 16
+
+RECURSIVE Cat(_)
+Cat(ss) == IF ss = <<>> THEN <<>> ELSE Head(ss) \o Cat(Tail(ss))
+
+(***************************************************************************)
+(* What a task does.                                                       *)
+(*   k     "w" write(), "r" read(), "d" splice() out of the pipe,          *)
+(*         "f" splice() into the pipe, "v" vmsplice(), "t" tee() into the *)
+(*         pipe, "z" F_SETPIPE_SZ                                          *)
+(*   n     units per call; for "z" the slots to resize to                  *)
+(*   ops   calls; 0 for "r" and "d": until EOF; for every kind with loop   *)
+(*         set: for ever                                                   *)
+(*   nb    O_NONBLOCK / SPLICE_F_NONBLOCK                                  *)
+(*   flt   "none", "slow": copies with the pipe locked may fault and the   *)
+(*         copy without it gets the memory; "efault": it may not           *)
+(*   ew    how a caller that doesn't block waits after -EAGAIN or a short *)
+(*         count: "epoll" (EPOLLET, registered before), "poll" (poll()),   *)
+(*         "sigio" (O_ASYNC), "pollfirst" (poll() before every call)       *)
+(*   aw    a writer waits until what it wrote is read before it closes    *)
+(*   src   the units the source of a splice into the pipe has             *)
+(*   sock  the source is a socket with ->splice_read(): all the room       *)
+(*   kill  the task may get a fatal signal                                 *)
+(*   loop  the task never stops                                            *)
+(***************************************************************************)
+Kinds == {"w", "r", "d", "f", "v", "t", "z"}
+RoleOK == \A t \in Tasks : Role[t].k \in Kinds
+
+ReadEnd(t) == Role[t].k \in {"r", "d"}
+WriteEnd(t) == Role[t].k \in {"w", "f", "v", "t", "z"}
+
+\* A unit of data: who made it and its number, or just "x".
+Unit(t, i) == IF Track THEN <<t, i>> ELSE "x"
+Units(t, from, n) == [i \in 1..n |-> Unit(t, from + i)]
+
+(***************************************************************************)
+(* The pipe.  ring holds the buffers from the tail to the head, each the  *)
+(* units it has, how many more units fit behind them in its page          *)
+(* (PAGE_SIZE - offset - len) and PIPE_BUF_FLAG_CAN_MERGE.  max_usage      *)
+(* plus reserved is the size of the pipe.                                 *)
+(***************************************************************************)
+Buf(d, m) == [d |-> d, sp |-> PG - Len(d), m |-> m]
+Flat(r) == Cat([i \in DOMAIN r |-> r[i].d])
+
+Empty(pp) == pp.ring = <<>>
+Full(pp) == Len(pp.ring) >= pp.maxu
+Room(pp) == IF Len(pp.ring) < pp.maxu THEN pp.maxu - Len(pp.ring) ELSE 0
+\* pipe_writable(), pipe_readable() without the mark, see Readable*()
+Writable(pp) == ~Full(pp) \/ pp.readers = 0
+Readable(pp) == IF ~Empty(pp) THEN pp.clm = 0 ELSE pp.writers = 0
+\* F_SETPIPE_SZ to n slots wouldn't be -EBUSY
+ResizeOK(pp, n) == n >= Len(pp.ring) + pp.rsv
+
+\* pipe_claimed() for everyone but the owner: a claimed tail gets the mark.
+ClaimedMark(pp) ==
+    IF pp.clm > 0 /\ FIX_CLAIM_MARK THEN [pp EXCEPT !.cw = TRUE] ELSE pp
+
+\* pipe_set_nospace(): room_nospace, and room_async if writers want SIGIO.
+SetNospace(pp) ==
+    IF FIX_NOSPACE THEN [pp EXCEPT !.nsp = TRUE, !.nas = @ \/ pp.fasw # {}]
+    ELSE pp
+\* The same for a short count for lack of room.
+SetShort(pp) == IF FIX_SHORT_MARK THEN SetNospace(pp) ELSE pp
+
+\* pipe_check_space(): clear the marks, wake if one was found or someone
+\* waits for room, SIGIO only for room_async.
+CheckSpace(pp) ==
+    [p |-> [pp EXCEPT !.nsp = FALSE, !.nas = FALSE],
+     wake |-> pp.nsp \/ pp.rw > 0, async |-> pp.nas]
+
+\* pipe_read_made_room(): a reader took a buffer out of a full pipe.
+MadeRoom(pp) ==
+    IF pp.rsv = 0 THEN [p |-> pp, wake |-> TRUE]
+    ELSE LET c == CheckSpace(pp) IN [p |-> c.p, wake |-> c.wake \/ c.async]
+
+\* pipe_end_claim(): the owner drops the claim, was anyone turned away?
+\* cflt: the owner may block (the design with NB_CLAIMED = "spin").
+EndClaim(pp) ==
+    [p |-> [pp EXCEPT !.clm = 0, !.cown = NoTask, !.cw = FALSE, !.cflt = FALSE],
+     told |-> pp.cw]
+
+(***************************************************************************)
+(* Wait queues.  ne: tasks asleep in a non-exclusive wait, ex: tasks       *)
+(* asleep in an exclusive wait in the order they queued, pl: poll and      *)
+(* epoll entries, which stay.  A wakeup removes the tasks it wakes         *)
+(* (autoremove_wake_function()), they look at their condition again.       *)
+(***************************************************************************)
+Q0 == [ne |-> {}, ex |-> <<>>, pl |-> {}]
+OnQ(Q, t) == t \in Q.ne \/ t \in Range(Q.ex)
+Asleep(t) == OnQ(q.rd, t) \/ OnQ(q.wr, t)
+AfterWake(Q, all) ==
+    [Q EXCEPT !.ne = {}, !.ex = IF all \/ Q.ex = <<>> THEN <<>> ELSE Tail(Q.ex)]
+Enq(qq, qn, t, ex) ==
+    IF ex THEN [qq EXCEPT ![qn].ex = Append(@, t)]
+    ELSE [qq EXCEPT ![qn].ne = @ \cup {t}]
+DeqAll(qq, t) ==
+    [n \in {"rd", "wr"} |->
+        [qq[n] EXCEPT !.ne = @ \ {t}, !.ex = SelectSeq(@, LAMBDA x : x # t)]]
+
+(***************************************************************************)
+(* Wakeups, as a set of tags:                                              *)
+(*   "rd1"/"wr1"  wake_up_interruptible{,_sync}_poll(): every non-         *)
+(*                exclusive waiter and one exclusive one                  *)
+(*   "rdA"/"wrA"  wake_up_all(), wake_up_interruptible_all()               *)
+(*   "sigr"/"sigw" kill_fasync() of the readers / the writers             *)
+(*   "uncl"       the wakeup of pipe_unclaim(): "rdA", and SIGIO to the    *)
+(*                readers if the pipe is readable                          *)
+(***************************************************************************)
+Wakes(qq, evv, sgg, pp, W) ==
+    LET rdA == "rdA" \in W \/ "uncl" \in W
+        rdH == rdA \/ "rd1" \in W
+        wrA == "wrA" \in W
+        wrH == wrA \/ "wr1" \in W
+        sigR == "sigr" \in W \/ ("uncl" \in W /\ Readable(pp))
+        sigW == "sigw" \in W
+    IN [q  |-> [rd |-> IF rdH THEN AfterWake(qq.rd, rdA) ELSE qq.rd,
+                wr |-> IF wrH THEN AfterWake(qq.wr, wrA) ELSE qq.wr],
+        ev |-> [t \in Tasks |-> evv[t] \/ (rdH /\ t \in qq.rd.pl)
+                                       \/ (wrH /\ t \in qq.wr.pl)],
+        sg |-> [t \in Tasks |-> sgg[t] \/ (sigR /\ t \in pp.fasr)
+                                       \/ (sigW /\ t \in pp.fasw)]]
+
+\* pipe_unclaim() reads pipe_readable(), which marks a new claim.
+UnclMark(pp, W) ==
+    IF "uncl" \in W /\ ~Empty(pp) THEN ClaimedMark(pp) ELSE pp
+
+(***************************************************************************)
+(* Locals.  The same record for every task, unused fields stay as here.   *)
+(* A write that faults: wm the merge units it copies first, wmg them once  *)
+(* copied, wnp the pages it copies, wpg them once copied, werr the error   *)
+(* of the copy, mrev: the merge bytes found no room and nothing went in.   *)
+(***************************************************************************)
+L0 == [op |-> 0, nx |-> 0, src |-> <<>>, opu |-> <<>>, len |-> 0,
+       ret |-> 0, err |-> "", wem |-> FALSE, wn |-> FALSE, wwr |-> FALSE,
+       flt |-> FALSE, ref |-> FALSE, mrg |-> 0, unc |-> 0,
+       added |-> 0, split |-> FALSE, cnt |-> FALSE,
+       wm |-> 0, wmg |-> <<>>, wnp |-> 0, wpg |-> <<>>, werr |-> "", mrev |-> FALSE,
+       snap |-> <<>>, cpd |-> 0, rsv |-> 0, stg |-> <<>>, sav |-> 0,
+       post |-> {}, after |-> "", nwk |-> FALSE, nsp |-> 0, io |-> 0,
+       vp |-> <<>>, vmax |-> 0, retry |-> "",
+       tu |-> -1, tm |-> -1, kill |-> FALSE,
+       stk |-> <<>>, cpd0 |-> 0, got |-> <<>>]
+
+\* Where an operation starts.
+BeginPc(t) == CASE Role[t].k = "w" -> "w_begin"
+                [] Role[t].k = "r" -> "r_begin"
+                [] Role[t].k = "d" -> "d_begin"
+                [] Role[t].k = "f" -> "f_begin"
+                [] Role[t].k = "v" -> "v_begin"
+                [] Role[t].k = "t" -> "t_begin"
+                [] Role[t].k = "z" -> "z_begin"
+
+Init ==
+    /\ pc = [t \in Tasks |-> BeginPc(t)]
+    /\ L = [t \in Tasks |-> L0]
+    /\ p = [ring |-> <<>>, slots |-> Slots0, maxu |-> Slots0, rsv |-> 0,
+            clm |-> 0, cown |-> NoTask, cw |-> FALSE, cflt |-> FALSE, nsp |-> FALSE,
+            nas |-> FALSE, rw |-> 0, rsvw |-> FALSE,
+            readers |-> Cardinality({t \in Tasks : ReadEnd(t)}),
+            writers |-> Cardinality({t \in Tasks : WriteEnd(t)}),
+            fasw |-> {t \in Tasks : WriteEnd(t) /\ Role[t].ew = "sigio"},
+            fasr |-> {t \in Tasks : ReadEnd(t) /\ Role[t].ew = "sigio"}]
+    \* EPOLL_CTL_ADD before anything happens, and the event it found on an
+    \* empty pipe was consumed by a first epoll_wait().
+    /\ q = [rd |-> [Q0 EXCEPT !.pl = {t \in Tasks : ReadEnd(t) /\ Role[t].ew = "epoll"}],
+            wr |-> [Q0 EXCEPT !.pl = {t \in Tasks : WriteEnd(t) /\ Role[t].ew = "epoll"}]]
+    /\ ev = [t \in Tasks |-> FALSE]
+    /\ sg = [t \in Tasks |-> FALSE]
+    /\ h = [ins |-> <<>>, con |-> <<>>, bad |-> {}]
+    /\ tog = [t \in Tasks |-> 0]
+    /\ mq = <<>>
+    /\ obs = [t \in Tasks |-> [s |-> <<>>, f |-> {}]]
+
+(***************************************************************************)
+(* A locked section runs on a record s: the pipe, the locals of the task,  *)
+(* wakeups done with the pipe locked, units added and taken, failed        *)
+(* checks, and where the task goes next.  Wakeups done after the unlock    *)
+(* go into s.l.post and are done by Post.                                  *)
+(***************************************************************************)
+S0(t) == [t |-> t, p |-> p, l |-> L[t], now |-> {}, app |-> <<>>,
+          rem |-> <<>>, bad |-> {}, nxt |-> pc[t]]
+
+\* Go on to nxt with the pipe lock held (a mutex only).
+Hold(s, nxt) == [s EXCEPT !.nxt = nxt]
+
+\* Go to "post" for the wakeups after the unlock, then to after.
+Unlock(s, W, after) == [s EXCEPT !.l.post = W, !.l.after = after, !.nxt = "post"]
+
+Commit(t, s) ==
+    LET wk == Wakes(q, ev, sg, s.p, s.now)
+    IN /\ p' = UnclMark(s.p, s.now)
+       /\ L' = [L EXCEPT ![t] = [s.l EXCEPT !.got = IF OBS THEN @ \o s.rem ELSE @]]
+       /\ pc' = [pc EXCEPT ![t] = s.nxt]
+       /\ q' = wk.q
+       /\ ev' = wk.ev
+       /\ sg' = wk.sg
+       /\ h' = [h EXCEPT !.ins = IF Track THEN @ \o s.app ELSE @,
+                         !.con = IF Track THEN @ \o s.rem ELSE @,
+                         !.bad = @ \cup s.bad]
+
+AddBuf(s, d, m) == [s EXCEPT !.p.ring = Append(@, Buf(d, m)), !.app = @ \o d]
+MergeLast(s, d) ==
+    LET n == Len(s.p.ring)
+    IN [s EXCEPT !.p.ring[n] = [@ EXCEPT !.d = @ \o d, !.sp = @ - Len(d)],
+                 !.app = @ \o d]
+
+(***************************************************************************)
+(* read(): anon_pipe_read() and anon_pipe_read_fault().                    *)
+(***************************************************************************)
+\* The batch of pipe_copy_tail_fault(): from buffer i on, tot units.
+RECURSIVE Batch(_, _, _)
+Batch(r, tot, i) ==
+    IF i > Len(r) \/ tot = 0 \/ i > PIPE_DEF_BUFFERS THEN <<>>
+    ELSE LET k == Min(Len(r[i].d), tot)
+         IN <<SubSeq(r[i].d, 1, k)>> \o Batch(r, tot - k, i + 1)
+
+\* Take the units of segs out of the tail after a batch: they must be the
+\* ones that were claimed.  Returns the pipe, the units, failed checks and
+\* whether writers have to be woken.
+RECURSIVE TakeSegs(_, _)
+TakeSegs(pp, segs) ==
+    IF segs = <<>> THEN [p |-> pp, units |-> <<>>, bad |-> {}, wake |-> FALSE]
+    ELSE IF Empty(pp) THEN [p |-> pp, units |-> <<>>, bad |-> {"claim-gone"}, wake |-> FALSE]
+    ELSE LET seg == Head(segs)
+             buf == pp.ring[1]
+             c == Min(Len(seg), Len(buf.d))
+             taken == SubSeq(buf.d, 1, c)
+             rest == SubSeq(buf.d, c + 1, Len(buf.d))
+             gone == rest = <<>>
+             pp1 == [pp EXCEPT !.ring = IF gone THEN Tail(@)
+                                        ELSE [@ EXCEPT ![1] = [@ EXCEPT !.d = rest]]]
+             mr == IF gone /\ Full(pp) THEN MadeRoom(pp1) ELSE [p |-> pp1, wake |-> FALSE]
+             more == TakeSegs(mr.p, Tail(segs))
+         IN [p |-> more.p, units |-> taken \o more.units,
+             bad |-> (IF taken # seg THEN {"claim-mismatch"} ELSE {})
+                     \cup (IF ~gone /\ Tail(segs) # <<>> THEN {"batch-left"} ELSE {})
+                     \cup more.bad,
+             wake |-> mr.wake \/ more.wake]
+
+\* Take k units off the tail: whole buffers go, the last one may stay.
+RECURSIVE DropUnits(_, _)
+DropUnits(r, k) ==
+    IF k = 0 \/ r = <<>> THEN r
+    ELSE IF k >= Len(r[1].d) THEN DropUnits(Tail(r), k - Len(r[1].d))
+    ELSE <<[r[1] EXCEPT !.d = SubSeq(@, k + 1, Len(@))]>> \o Tail(r)
+
+\* How many buffers that frees.
+RECURSIVE FreedBufs(_, _)
+FreedBufs(r, k) ==
+    IF k = 0 \/ r = <<>> THEN 0
+    ELSE IF k >= Len(r[1].d) THEN 1 + FreedBufs(Tail(r), k - Len(r[1].d))
+    ELSE 0
+
+(***************************************************************************)
+(* The actions.                                                            *)
+(***************************************************************************)
+At(t, l) == pc[t] = l
+Go(t, l) == pc' = [pc EXCEPT ![t] = l]
+Env(kind) == TRUE   \* a marker for the environment steps, see EnvStep()
+
+\* The wakeups after an unlock.
+Post(t) ==
+    /\ At(t, "post")
+    /\ LET wk == Wakes(q, ev, sg, p, L[t].post)
+       IN /\ p' = UnclMark(p, L[t].post)
+          /\ q' = wk.q /\ ev' = wk.ev /\ sg' = wk.sg
+    /\ L' = [L EXCEPT ![t].post = {}]
+    /\ Go(t, L[t].after)
+    /\ UNCHANGED h
+
+\* prepare_to_wait_event() and the condition in one step: the task is on
+\* the queue before it looks.  ok: the condition, pp: the pipe after the
+\* look (pipe_claimed() leaves its mark).  A fatal signal ends the wait.
+Wait(t, qn, ex, ok, pp, okpc, intrpc) ==
+    /\ ~Asleep(t)
+    /\ p' = pp
+    /\ IF ok THEN Go(t, okpc) /\ UNCHANGED q
+       ELSE IF L[t].kill THEN Go(t, intrpc) /\ UNCHANGED q
+       ELSE q' = Enq(q, qn, t, ex) /\ UNCHANGED pc
+    /\ UNCHANGED <<L, ev, sg, h>>
+
+\* wait_event*(pipe->wr_wait, pipe_writable(pipe)), whose return value
+\* everybody ignores.  With Torn the two loads of pipe_writable() are two
+\* steps: ->max_usage first with FIX_MAX_FIRST, as the smp_rmb() of
+\* pipe_is_full_lockless() orders them, in either order without it.  The
+\* task is on the queue before the first one.
+LoadOrder == IF FIX_MAX_FIRST THEN {"m"} ELSE {"u", "m"}
+RoomWait(t, ex, okpc) ==
+    IF ~Torn THEN Wait(t, "wr", ex, Writable(p), p, okpc, okpc)
+    ELSE /\ ~Asleep(t)
+         /\ q' = Enq(q, "wr", t, ex)
+         /\ \E which \in LoadOrder :
+               L' = [L EXCEPT ![t].tu = IF which = "u" THEN Len(p.ring) ELSE -1,
+                              ![t].tm = IF which = "m" THEN p.maxu ELSE -1]
+         /\ Go(t, pc[t] \o "2")
+         /\ UNCHANGED <<p, ev, sg, h>>
+
+\* The second load and the decision.  Woken up meanwhile, it looks again.
+RoomWait2(t, waitpc, okpc) ==
+    LET u == IF L[t].tu >= 0 THEN L[t].tu ELSE Len(p.ring)
+        m == IF L[t].tm >= 0 THEN L[t].tm ELSE p.maxu
+        ok == u < m \/ p.readers = 0
+    IN /\ L' = [L EXCEPT ![t].tu = -1, ![t].tm = -1]
+       /\ IF ok \/ L[t].kill THEN q' = DeqAll(q, t) /\ Go(t, okpc)
+          ELSE UNCHANGED q /\ Go(t, waitpc)
+       /\ UNCHANGED <<p, ev, sg, h>>
+
+\* Close: pipe_fasync() off, eventpoll_release(), pipe_release().
+Release(t) ==
+    LET pp == [p EXCEPT !.readers = @ - (IF ReadEnd(t) THEN 1 ELSE 0),
+                        !.writers = @ - (IF WriteEnd(t) THEN 1 ELSE 0),
+                        !.fasw = @ \ {t}, !.fasr = @ \ {t}]
+        wake == (pp.readers = 0) # (pp.writers = 0)
+        qq == [q EXCEPT !.rd.pl = @ \ {t}, !.wr.pl = @ \ {t}]
+        wk == Wakes(qq, ev, sg, pp, IF wake THEN {"rdA", "wrA", "sigr", "sigw"} ELSE {})
+    IN /\ p' = pp /\ q' = wk.q /\ ev' = wk.ev /\ sg' = wk.sg
+
+\* A fatal signal: it wakes the task out of an interruptible sleep.
+Kill(t) ==
+    /\ Role[t].kill /\ ~L[t].kill /\ pc[t] # "done"
+    /\ L' = [L EXCEPT ![t].kill = TRUE]
+    /\ q' = DeqAll(q, t)
+    /\ UNCHANGED <<pc, p, ev, sg, h>>
+
+\* Next operation, or the end.
+More(t) == Role[t].loop \/ L[t].op < Role[t].ops
+NextOp(t) == IF L[t].kill THEN "fin" ELSE BeginPc(t)
+
+\* The checks of a write that returned: what it added is the first ret
+\* units of what it was given, in one piece unless it had to stop for room.
+WCheck(t) ==
+    IF ~Track THEN {}
+    ELSE LET mine == SelectSeq(h.ins, LAMBDA u : u \in Range(L[t].opu))
+             pos == {i \in DOMAIN h.ins : h.ins[i] \in Range(L[t].opu)}
+             n == IF L[t].ret > 0 THEN L[t].ret ELSE 0
+             contig == pos = {} \/ \A i \in pos, j \in pos : \A k \in i..j : k \in pos
+         IN (IF mine # SubSeq(L[t].opu, 1, n) THEN {"write-count"} ELSE {})
+            \cup (IF ~L[t].split /\ ~contig THEN {"write-split"} ELSE {})
+
+\* After -EAGAIN or a short count, how a caller that doesn't block waits.
+EdgePc(t) == CASE Role[t].ew = "epoll" -> "e_wait"
+               [] Role[t].ew = "poll" -> "e_poll"
+               [] Role[t].ew = "pollfirst" -> "e_poll"
+               [] Role[t].ew = "sigio" -> "e_sig"
+               [] OTHER -> "fin"
+
+Side(t) == IF ReadEnd(t) THEN "rd" ELSE "wr"
+\* What poll() reports for the task's end: EPOLLIN/EPOLLHUP, EPOLLOUT/EPOLLERR.
+PollOK(t, pp) == IF ReadEnd(t) THEN Readable(pp) ELSE Writable(pp)
+
+(***************************************************************************)
+(* Properties.                                                             *)
+(***************************************************************************)
+RECURSIVE SumRsv(_)
+SumRsv(S) == IF S = {} THEN 0
+             ELSE LET x == CHOOSE x \in S : TRUE IN L[x].rsv + SumRsv(S \ {x})
+TypeOK ==
+    /\ \A t \in Tasks : pc[t] \in STRING
+    /\ p.rw \in Nat /\ p.rsv \in Nat /\ p.clm \in Nat /\ p.maxu \in Nat
+
+\* Every unit that went in is taken out once, in order, or still in.
+Integrity == Track => h.con \o Flat(p.ring) = h.ins
+
+\* The size of the pipe is what is usable plus what is reserved, and the
+\* ring never holds more than what is usable.
+Accounting ==
+    /\ p.maxu + p.rsv = p.slots
+    /\ Len(p.ring) <= p.maxu
+    /\ p.rsv = SumRsv(Tasks)
+
+\* room_waiters is the number of tasks counted in it.
+RoomWaiters == p.rw = Cardinality({t \in Tasks : L[t].cnt})
+
+\* A claim has an owner whose snapshot is what the tail holds.
+Claims ==
+    /\ (p.clm = 0) <=> (p.cown = NoTask)
+    /\ p.clm > 0 =>
+         /\ p.clm <= Len(p.ring)
+         /\ Track => \A i \in 1..Len(L[p.cown].snap) :
+                       SubSeq(p.ring[i].d, 1, Len(L[p.cown].snap[i])) = L[p.cown].snap[i]
+
+\* No check inside a step failed: staged data that didn't fit, claimed
+\* data that wasn't what the owner took out, EOF with data in the pipe, a
+\* write whose count doesn't match what went in or that went in in pieces.
+NoBad == h.bad = {}
+
+\* Who sleeps and what for.
+KernelWait(t) == Asleep(t) /\ pc[t] \notin {"w_wait2", "f_wait2", "v_wait2", "t_wait2"}
+EdgeWait(t) == \/ pc[t] = "e_wait" /\ ~ev[t]
+               \/ pc[t] = "e_psleep" /\ ~ev[t]
+               \/ pc[t] = "e_sig" /\ ~sg[t]
+Sleeping(t) == KernelWait(t) \/ EdgeWait(t)
+
+\* The condition the sleep is for, as the task would see it now.
+WaitFor(t) ==
+    CASE pc[t] \in {"w_wait", "f_wait", "v_wait", "t_wait"} -> Writable(p)
+      [] pc[t] \in {"r_wait", "d_wait"} -> Readable(p)
+      [] pc[t] \in {"z_wcl", "r_wcl"} -> p.clm = 0
+      [] pc[t] = "z_wrs" -> ~p.rsvw
+      [] pc[t] \in {"e_wait", "e_psleep", "e_sig"} ->
+            IF Role[t].k = "z" THEN ResizeOK(p, Role[t].n) ELSE PollOK(t, p)
+      [] OTHER -> FALSE
+
+\* Nobody sleeps on what is there for longer than it takes the others to
+\* tell: not while someone else is in a page fault or in splice I/O, which
+\* may take forever.
+\* Free(t): t could take the pipe lock if it were woken up.  A task that
+\* sleeps on what is there while someone holds the pipe mutex across a page
+\* fault or I/O (mainline) isn't left asleep by a lost wakeup: woken, it
+\* would wait for the mutex.  That wait shows in Done_<task> instead.
+\* (TLC takes no operator as an argument in a temporal formula: each model
+\* says NoLostWakeup == \A t \in Tasks : SleepsOn(t, LockFree(t)) ~> ...)
+SleepsOn(t, free) == Sleeping(t) /\ WaitFor(t) /\ free
+
+\* The task gets through all it does.
+Done(t) == <>(pc[t] = "done")
+
+\* An O_NONBLOCK read() gets -EAGAIN only from an empty pipe.
+EagainStep(t) == Role[t].k = "r" /\ L'[t].err = "EAGAIN" /\ L[t].err # "EAGAIN"
+NoEagainWithData == [][\A t \in Tasks : EagainStep(t) => Empty(p)]_vars
+
+(***************************************************************************)
+(* The observable projection.  obs[t].s: every call of t that returns a   *)
+(* count to userspace appends it with its data: the units a read or a      *)
+(* splice out of the pipe got, the units a write, a vmsplice() or a splice *)
+(* into the pipe put in.  obs[t].f: the errors calls of t returned         *)
+(* ("w!EAGAIN") and what epoll_wait(), poll() or SIGIO told it              *)
+(* ("epoll:out"), as a set: a task may retry for as long as the others     *)
+(* take, and a sequence of those would grow without end.  A call that is   *)
+(* restarted (-ERESTARTSYS with SA_RESTART) or ended by a fatal signal     *)
+(* returns nothing to userspace.  At the end of a layout obs together with *)
+(* which tasks are done is what the diff of two models compares.          *)
+(***************************************************************************)
+Max0(n) == IF n > 0 THEN n ELSE 0
+ObsRec(t) ==
+    [c |-> Role[t].k, r |-> L[t].ret,
+     d |-> IF Role[t].k \in {"r", "d"} THEN L[t].got
+           ELSE SubSeq(L[t].opu, 1, Min(Max0(L[t].ret), Len(L[t].opu)))]
+\* The environment steps of t that are fair: those of every task but the
+\* ones in Unfair, and for ALONE all of them but a kill.
+FairEnv(t, K) == {k \in K : k \notin Unfair \/ (t = ALONE /\ k # "kill")}
+
+RetPcs == {"w_ret", "r_ret", "d_ret", "f_ret", "v_ret", "t_ret", "z_ret"}
+\* What epoll_wait() (EPOLLET), poll() or SIGIO told a caller that doesn't
+\* block when it goes back to its call: for a read end EPOLLIN or EPOLLHUP,
+\* for a write end EPOLLOUT or EPOLLERR, as pipe_poll() sees the pipe then.
+EdgePcs == {"e_wait", "e_mark", "e_mark2", "e_pmark", "e_pmark2", "e_pdone", "e_sig"}
+PollFlag(t) ==
+    Role[t].ew \o ":" \o (IF ReadEnd(t) THEN (IF p.writers = 0 THEN "hup" ELSE "in")
+                         ELSE (IF p.readers = 0 THEN "err" ELSE "out"))
+\* obs after a step of t that leaves one of the return points, or a wait
+\* for an event, a poll() or SIGIO.
+ObsNext(t) ==
+    IF ~OBS THEN obs
+    ELSE IF pc[t] \in RetPcs /\ pc'[t] # pc[t] /\ ~L[t].kill
+            /\ L[t].err # "ERESTARTSYS"
+         THEN IF L[t].err = ""
+              THEN [obs EXCEPT ![t].s = Append(@, ObsRec(t))]
+              ELSE [obs EXCEPT ![t].f = @ \cup {Role[t].k \o "!" \o L[t].err}]
+    ELSE IF pc[t] \in EdgePcs /\ pc'[t] = L[t].retry
+         THEN [obs EXCEPT ![t].f = @ \cup {PollFlag(t)}]
+    ELSE obs
+
+\* With LOCK_FIFO a task at a step that takes the pipe lock goes only when
+\* it is first in mq; mq after a step of t: t leaves it when it moved on
+\* and queues at the end when it got to such a step.
+FirstAt(t, LP) == pc[t] \in LP => (~LOCK_FIFO \/ (mq # <<>> /\ Head(mq) = t))
+MqNext(t, LP) ==
+    LET m1 == IF pc'[t] # pc[t] THEN SelectSeq(mq, LAMBDA x : x # t) ELSE mq
+    IN IF ~LOCK_FIFO THEN mq
+       ELSE IF pc'[t] \in LP /\ t \notin Range(m1) THEN Append(m1, t) ELSE m1
+
+=============================================================================

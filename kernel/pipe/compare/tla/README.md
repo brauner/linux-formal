@@ -1,0 +1,120 @@
+# The pipe in mainline, in the series and in the design, side by side
+
+Three models at one level, to see where the series and the design change
+what userspace sees, and where they break something mainline guarantees:
+
+- `PipeBase.tla`: mainline 55b53566aca7 (fs/pipe.c, fs/splice.c and
+  include/linux/pipe_fs_i.h of v7.4-rc5). The pipe mutex is held across
+  the page faults of read() and write(), the read of a splice()'s source,
+  ->write_iter() of a splice() out of the pipe and getting vmsplice()'s
+  pages, as the code holds it. Line numbers in its comments are those of
+  55b53566aca7.
+- `PipeSeries.tla`: work.pipe.mutex.legible a5847e22f0ed, the actions of
+  [`../../unlocked-io/tla/Pipe.tla`](../../unlocked-io/tla/README.md).
+- `PipeDesign.tla`: the spinlock design on top of it, the actions of
+  [`../../spinlock/tla/PipeSpin.tla`](../../spinlock/tla/README.md).
+
+All three EXTEND `PipeCommon.tla`: the state (the ring of buffers with
+units that carry who made them, the wait queues, the marks, claims and
+reservations where a model uses them), the wakeups, the projection and
+the properties. They differ in their actions only, so `diff
+PipeSeries.tla PipeDesign.tla` is their difference at the model's level.
+
+## The locks
+
+The pipe mutex of base and series is held by whoever is at one of
+`HeldPcs`: a section that contains a step that may sleep keeps the lock
+across it, and `LockFree(t)` is what a step that takes the lock waits for.
+In the series no section keeps it across a step. The spinlock of the
+design is never held across a step either, and there `CommitA` asserts
+that every locked section ends with the unlock.
+
+How the lock is handed on is an abstraction, in three variants:
+
+- weak fairness (`LiveSpec`): a task that waits for the mutex may be
+  overtaken for ever, an unfair mutex;
+- strong fairness (`LiveSpecSF`): a task that can take the lock
+  infinitely often takes it, which is what the handoff of a mutex to a
+  waiter that has waited too long makes sure of;
+- `LOCK_FIFO`: tasks take the lock in the order they got to it (`mq`).
+
+Optimistic spinning, the handoff after a millisecond and the order of a
+qspinlock lie between these and are not modelled as such. The comparison
+of who can be kept from ending (`_alone_`, `_done_`) uses strong
+fairness, so that only a holder that never lets go keeps someone out, not
+an unlucky schedule of an unfair mutex. kernel/pipe/mainline's
+configurations run with all three.
+
+## The projection
+
+`obs[t].s`: every call of t that returns a count to userspace, with the
+count and the data, the units a read or a splice out of the pipe got or
+the units a write, vmsplice() or splice into the pipe put in.
+`obs[t].f`: the set of the errors t's calls returned and of what
+epoll_wait(), poll() and SIGIO told it; a set, because a task may retry
+for as long as the others take. A call that is restarted or ended by a
+fatal signal returns nothing. With `OBS` the model prints `obs` and which
+tasks are done in every state in which no task can take a step
+(`Report`), and `outcomes.py` turns that into one line per outcome:
+
+    r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [epoll:out w!EAGAIN] done
+
+A task that is not done at the end waits for good (`BLOCKED`).
+
+## The configurations
+
+`gen-cfgs.py` writes `base/`, `series/` and `design/`, the same
+configuration under the same name in each, from the layouts of
+`../../unlocked-io/tla/gen-cfgs.py` (but the FIFO copies and the two
+layouts of three slots for poll(), whose liveness runs take an hour),
+those of `../../spinlock/tla/gen-cfgs.py` for the design, and the six
+layouts of kernel/pipe/mainline that unlocked-io doesn't have:
+
+- `<layout>_safe`: the shared invariants, and no deadlock in a layout
+  whose tasks all end;
+- `<layout>_obs`: the outcomes of a layout whose tasks all end;
+- `<layout>_live`: `NoLostWakeup` where page faults, I/O and the start of
+  a call may never happen: nobody who could take the lock sleeps on room
+  or data that is there;
+- `<layout>_alone_<task>`: `Done_<task>` where the task's own page
+  faults, I/O and calls all happen and the others' may not: can a stall
+  of someone else keep it from ending;
+- `<layout>_done_<task>`: `Done_<task>` where nobody's have to;
+- kernel/pipe/mainline's configurations under their names there
+  (`starve_wf`, `calmw_fifo`, ...): F5 and its controls with the three
+  locks, the invariants, `NoLostWakeup`, the fairness checks, and in the
+  base model the witnesses that need none of PipeMain's places;
+- in `series/` and `design/`, every configuration of the focused model
+  with every protection on, under its name there.
+
+## Checks of the models
+
+- `series/` gives every configuration of unlocked-io the same verdict and
+  every pass the same number of states, and `design/` those of the
+  spinlock model: the shared module changes nothing.
+- `base/` gives kernel/pipe/mainline's configurations the verdicts they
+  have there, 91 of its 97; the other six are witnesses of its own
+  bookkeeping of wakeups.
+
+## Running
+
+    python3 gen-cfgs.py                    # base/, series/, design/
+    ./run.sh base; ./run.sh series; ./run.sh design
+    ./diff.sh                              # base-series, series-design, base-design
+    ./outcomes.py base rw                  # the outcomes of one layout
+    ./blame.py base lclaim_alone_w1        # who sits where over a lasso
+
+`run.sh` runs a model's configurations `MAXJOBS` at a time with 2 workers
+each and writes `<model>/logs/summary.txt`; on jens pin it with `taskset`.
+`diff.py a b` prints per layout the outcomes only one model has and the
+verdicts that differ. Every difference has a line in
+[`classify.md`](classify.md): intended (with the commit), unintended
+(with the trace and the code), or an artifact of the model; one that
+hasn't is marked NEW.
+
+## Adding a layout
+
+Add it to `LAYOUTS` in `../../unlocked-io/tla/gen-cfgs.py`, or for a
+layout only the comparison needs to `MLAYOUTS` here, run `python3
+gen-cfgs.py`, the three models and `./diff.sh`, and classify what it
+prints.
