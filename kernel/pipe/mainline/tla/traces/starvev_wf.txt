@@ -1,0 +1,64 @@
+expected: violation: Done_v1, a fair schedule in which vmsplice() is woken up for room every time and the splice loop takes the room first: the lock is free for whoever comes, every step weakly fair
+
+** Temporal properties were violated
+** Back to state 15
+  1 Initial      pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    f1:f_begin r1:r_begin v1:v_begin
+  2              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    f1 f_begin->f_lock
+  3              pipe 0/2 r/w=1/2 lk=f1 rd:- wr:-
+    f1 f_lock->f_read
+  4              pipe 0/2 r/w=1/2 lk=f1 rd:- wr:-
+    r1 r_begin->r_lock
+  5              pipe 2/2 r/w=1/2 lk=- rd:- wr:-
+    f1 f_read->post; f1 owes rd1
+  6              pipe 2/2 r/w=1/2 lk=- rd:- wr:-
+    f1 post->f_ret
+  7              pipe 2/2 r/w=1/2 lk=- rd:- wr:-
+    f1 f_ret->f_begin
+  8              pipe 2/2 r/w=1/2 lk=- rd:- wr:-
+    v1 v_begin->v_lock
+  9              pipe 2/2 r/w=1/2 lk=- rd:- wr:-
+    v1 v_lock->post
+ 10              pipe 2/2 r/w=1/2 lk=- rd:- wr:-
+    v1 post->v_wait
+ 11              pipe 2/2 r/w=1/2 lk=- rd:- wr:-
+    f1 f_begin->f_lock
+ 12              pipe 2/2 r/w=1/2 lk=- rd:- wr:-
+    f1 f_lock->post
+ 13              pipe 2/2 r/w=1/2 lk=- rd:- wr:-
+    f1 post->f_wait
+ 14              pipe 2/2 r/w=1/2 lk=- rd:- wr:v1
+    v1 at v_wait; v1 sleeps
+ 15              pipe 0/2 r/w=1/2 lk=- rd:- wr:v1
+    r1 r_lock->post; r1 owes wr1
+ 16              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    r1 post->r_ret
+ 17              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    r1 r_ret->r_begin
+ 18              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    v1 v_wait->v_relock; v1 looks after its wakeup: room
+ 19              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    r1 r_begin->r_lock
+ 20              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    f1 f_wait->f_relock
+ 21              pipe 0/2 r/w=1/2 lk=f1 rd:- wr:-
+    f1 f_relock->f_read
+ 22              pipe 2/2 r/w=1/2 lk=- rd:- wr:-
+    f1 f_read->post; f1 owes rd1
+ 23              pipe 2/2 r/w=1/2 lk=- rd:- wr:-
+    f1 post->f_ret
+ 24              pipe 2/2 r/w=1/2 lk=- rd:- wr:-
+    v1 v_relock->post
+ 25              pipe 2/2 r/w=1/2 lk=- rd:- wr:-
+    f1 f_ret->f_begin
+ 26              pipe 2/2 r/w=1/2 lk=- rd:- wr:-
+    v1 post->v_wait
+ 27              pipe 2/2 r/w=1/2 lk=- rd:- wr:-
+    f1 f_begin->f_lock
+ 28              pipe 2/2 r/w=1/2 lk=- rd:- wr:-
+    f1 f_lock->post
+ 29              pipe 2/2 r/w=1/2 lk=- rd:- wr:-
+    f1 post->f_wait
+ 30              pipe 2/2 r/w=1/2 lk=- rd:- wr:v1
+    v1 at v_wait; v1 sleeps

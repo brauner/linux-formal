@@ -1,0 +1,108 @@
+expected: violation: Done_w1, a fair schedule in which the write() is woken up for room every time and the splice loop takes the room first: the lock is handed to the tasks queued on it in order
+
+** Temporal properties were violated
+** Back to state 11
+  1 Initial      pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    f1:f_begin r1:r_begin w1:w_begin
+  2              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    w1 w_begin->w_lock
+  3              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    f1 f_begin->f_lock
+  4              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    r1 r_begin->r_lock
+  5              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    r1 r_lock->post
+  6              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    r1 post->r_wait
+  7              pipe 0/2 r/w=1/2 lk=f1 rd:- wr:-
+    f1 f_lock->f_read
+  8              pipe 2/2 r/w=1/2 lk=- rd:- wr:-
+    f1 f_read->post; f1 owes rd1
+  9              pipe 2/2 r/w=1/2 lk=- rd:- wr:-
+    w1 w_lock->post
+ 10              pipe 2/2 r/w=1/2 lk=- rd:- wr:-
+    r1 r_wait->r_relock
+ 11              pipe 2/2 r/w=1/2 lk=- rd:- wr:-
+    w1 post->w_wait
+ 12              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    r1 r_relock->post; r1 owes wr1
+ 13              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    f1 post->f_ret
+ 14              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    r1 post->r_ret
+ 15              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    r1 r_ret->r_begin
+ 16              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    f1 f_ret->f_begin
+ 17              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    f1 f_begin->f_lock
+ 18              pipe 0/2 r/w=1/2 lk=f1 rd:- wr:-
+    f1 f_lock->f_read
+ 19              pipe 2/2 r/w=1/2 lk=- rd:- wr:-
+    f1 f_read->post; f1 owes rd1
+ 20              pipe 2/2 r/w=1/2 lk=- rd:- wr:-
+    f1 post->f_ret
+ 21              pipe 2/2 r/w=1/2 lk=- rd:- wr:-
+    f1 f_ret->f_begin
+ 22              pipe 2/2 r/w=1/2 lk=- rd:- wr:<w1>
+    w1 at w_wait; w1 sleeps
+ 23              pipe 2/2 r/w=1/2 lk=- rd:- wr:<w1>
+    r1 r_begin->r_lock
+ 24              pipe 2/2 r/w=1/2 lk=- rd:- wr:<w1>
+    f1 f_begin->f_lock
+ 25              pipe 0/2 r/w=1/2 lk=- rd:- wr:<w1>
+    r1 r_lock->post; r1 owes wr1
+ 26              pipe 0/2 r/w=1/2 lk=f1 rd:- wr:<w1>
+    f1 f_lock->f_read
+ 27              pipe 2/2 r/w=1/2 lk=- rd:- wr:<w1>
+    f1 f_read->post; f1 owes rd1
+ 28              pipe 2/2 r/w=1/2 lk=- rd:- wr:<w1>
+    f1 post->f_ret
+ 29              pipe 2/2 r/w=1/2 lk=- rd:- wr:<w1>
+    f1 f_ret->f_begin
+ 30              pipe 2/2 r/w=1/2 lk=- rd:- wr:<w1>
+    f1 f_begin->f_lock
+ 31              pipe 2/2 r/w=1/2 lk=- rd:- wr:-
+    r1 post->r_ret
+ 32              pipe 2/2 r/w=1/2 lk=- rd:- wr:-
+    r1 r_ret->r_begin
+ 33              pipe 2/2 r/w=1/2 lk=- rd:- wr:-
+    w1 at w_wait; w1 looks after its wakeup: nothing
+ 34              pipe 2/2 r/w=1/2 lk=- rd:- wr:-
+    r1 r_begin->r_lock
+ 35              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    r1 r_lock->post; r1 owes wr1
+ 36              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    r1 post->r_ret
+ 37              pipe 0/2 r/w=1/2 lk=f1 rd:- wr:-
+    f1 f_lock->f_read
+ 38              pipe 0/2 r/w=1/2 lk=f1 rd:- wr:-
+    r1 r_ret->r_begin
+ 39              pipe 0/2 r/w=1/2 lk=f1 rd:- wr:-
+    r1 r_begin->r_lock
+ 40              pipe 0/2 r/w=1/2 lk=f1 mq=r1 rd:- wr:-
+    r1 at r_lock; r1 queues on the lock
+ 41              pipe 1/2 r/w=1/2 lk=r1 rd:- wr:-
+    f1 f_read->post; f1 owes rd1; lock handed from f1 to r1
+ 42              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    r1 r_lock->post
+ 43              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    r1 post->r_ret
+ 44              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    f1 post->f_ret
+ 45              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    r1 r_ret->r_begin
+ 46              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    f1 f_ret->f_begin
+ 47              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    r1 r_begin->r_lock
+ 48              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    r1 r_lock->post
+ 49              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    f1 f_begin->f_lock
+ 50              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    r1 post->r_wait
+ 51              pipe 0/2 r/w=1/2 lk=f1 rd:- wr:-
+    f1 f_lock->f_read
+ 52              pipe 2/2 r/w=1/2 lk=- rd:- wr:-
+    f1 f_read->post; f1 owes rd1

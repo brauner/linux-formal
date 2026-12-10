@@ -1,0 +1,76 @@
+expected: violation: Done_v1, a fair schedule in which vmsplice() is woken up for room every time and the splice loop takes the room first: every step strongly fair, so nobody waits for the lock for ever
+
+** Temporal properties were violated
+** Back to state 15
+  1 Initial      pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    f1:f_begin r1:r_begin v1:v_begin
+  2              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    r1 r_begin->r_lock
+  3              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    f1 f_begin->f_lock
+  4              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    v1 v_begin->v_lock
+  5              pipe 0/2 r/w=1/2 lk=f1 rd:- wr:-
+    f1 f_lock->f_read
+  6              pipe 1/2 r/w=1/2 lk=- rd:- wr:-
+    f1 f_read->post; f1 owes rd1
+  7              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    r1 r_lock->post
+  8              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    r1 post->r_ret
+  9              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    r1 r_ret->r_begin
+ 10              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    f1 post->f_ret
+ 11              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    f1 f_ret->f_begin
+ 12              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    f1 f_begin->f_lock
+ 13              pipe 0/2 r/w=1/2 lk=f1 rd:- wr:-
+    f1 f_lock->f_read
+ 14              pipe 2/2 r/w=1/2 lk=- rd:- wr:-
+    f1 f_read->post; f1 owes rd1
+ 15              pipe 2/2 r/w=1/2 lk=- rd:- wr:-
+    v1 v_lock->post
+ 16              pipe 2/2 r/w=1/2 lk=- rd:- wr:-
+    r1 r_begin->r_lock
+ 17              pipe 2/2 r/w=1/2 lk=- rd:- wr:-
+    f1 post->f_ret
+ 18              pipe 2/2 r/w=1/2 lk=- rd:- wr:-
+    f1 f_ret->f_begin
+ 19              pipe 2/2 r/w=1/2 lk=- rd:- wr:-
+    f1 f_begin->f_lock
+ 20              pipe 2/2 r/w=1/2 lk=- rd:- wr:-
+    v1 post->v_wait
+ 21              pipe 2/2 r/w=1/2 lk=- rd:- wr:v1
+    v1 at v_wait; v1 sleeps
+ 22              pipe 0/2 r/w=1/2 lk=- rd:- wr:v1
+    r1 r_lock->post; r1 owes wr1
+ 23              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    r1 post->r_ret
+ 24              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    r1 r_ret->r_begin
+ 25              pipe 0/2 r/w=1/2 lk=f1 rd:- wr:-
+    f1 f_lock->f_read
+ 26              pipe 0/2 r/w=1/2 lk=f1 rd:- wr:-
+    r1 r_begin->r_lock
+ 27              pipe 1/2 r/w=1/2 lk=- rd:- wr:-
+    f1 f_read->post; f1 owes rd1
+ 28              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    r1 r_lock->post
+ 29              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    f1 post->f_ret
+ 30              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    f1 f_ret->f_begin
+ 31              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    r1 post->r_ret
+ 32              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    r1 r_ret->r_begin
+ 33              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    f1 f_begin->f_lock
+ 34              pipe 0/2 r/w=1/2 lk=- rd:- wr:-
+    v1 v_wait->v_relock; v1 looks after its wakeup: room
+ 35              pipe 0/2 r/w=1/2 lk=f1 rd:- wr:-
+    f1 f_lock->f_read
+ 36              pipe 2/2 r/w=1/2 lk=- rd:- wr:-
+    f1 f_read->post; f1 owes rd1

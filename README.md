@@ -105,6 +105,7 @@ Pipes, [`kernel/pipe/`](kernel/pipe/):
 | Model | What it models | Methods | Status |
 |---|---|---|---|
 | [`unlocked-io/`](kernel/pipe/unlocked-io/) | the pipe without the lock across blocking I/O: claims on the tail for splice() out of the pipe and read() into faulting memory, reservations for splice() into the pipe through the private pipe of the task, for a write() that faults and for vmsplice(), pipe_release() without the lock, and who is told about room and data | TLA+, LKMM litmus | proposed |
+| [`mainline/`](kernel/pipe/mainline/) | who gets the room in mainline's pipe next to a splice() loop, with the pipe mutex held across the read of the splice's source and a write's page fault | TLA+ | mainline |
 
 Superblocks, [`kernel/super/`](kernel/super/):
 
@@ -207,9 +208,11 @@ finding. In short:
   that is there until the reservation ends, which it may never do.
   Loading max_usage first closes it. A task that sleeps for room next
   to a splice loop has no progress guarantee: a single free slot goes
-  to whoever is first, and that can be the splice for ever, also with
-  a pipe lock taken in order.
-  [`kernel/pipe/unlocked-io/`](kernel/pipe/unlocked-io/)
+  to whoever is first, and that can be the splice for ever. Mainline
+  has the same exposure, and a pipe lock taken in order doesn't help
+  either of them.
+  [`kernel/pipe/unlocked-io/`](kernel/pipe/unlocked-io/),
+  [`kernel/pipe/mainline/`](kernel/pipe/mainline/)
 
 ## Reading a TLA+ directory
 
