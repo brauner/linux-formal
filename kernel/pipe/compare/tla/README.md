@@ -45,6 +45,16 @@ fairness, so that only a holder that never lets go keeps someone out, not
 an unlucky schedule of an unfair mutex. kernel/pipe/mainline's
 configurations run with all three.
 
+## Failed confirms and allocations
+
+A splice source whose role has `ce` may hand out a page cache buffer
+whose ->confirm() fails (`CBuf`): a read() that gets to it returns -EIO,
+or what it read before, and the buffer stays; the batch of a read that
+faults stops before it. A writer whose role has `nm` may find its first
+page allocation of a call failing (`WNomem`): -ENOMEM. Both give up on
+the error. A failure later in a call, which returns a short count, isn't
+modelled. `cerr`, `nomem`.
+
 ## Packets and empty buffers
 
 A write() of a task whose role has `pkt` (a write end opened O_DIRECT)

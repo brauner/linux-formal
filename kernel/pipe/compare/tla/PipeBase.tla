@@ -138,7 +138,8 @@ RTake(s) ==
 RECURSIVE RLoop(_, _)
 RLoop(s, fk) ==
     IF ~Empty(s.p) THEN
-        IF fk = 0 THEN Hold(s, "r_fault")
+        IF s.p.ring[1].ce THEN ROut([s EXCEPT !.l.err = IF s.l.ret = 0 THEN "EIO" ELSE @])
+        ELSE IF fk = 0 THEN Hold(s, "r_fault")
         ELSE LET s1 == RTake(s)
              IN IF s1.l.len = 0 THEN ROut(s1)
                 ELSE IF ~Empty(s1.p) THEN RLoop(s1, fk - 1)
@@ -210,8 +211,10 @@ FSpace(s) ==
 FLink(s) ==
     LET k == Len(s.l.stg)
         s1 == [s EXCEPT !.l.io = 0]
-        s2 == [s1 EXCEPT !.p.ring = @ \o [i \in 1..k |-> Buf(s.l.stg[i], FALSE)],
-                         !.app = @ \o Cat(s.l.stg)]
+        s2 == [s1 EXCEPT !.p.ring = @ \o [i \in 1..k |-> IF i = 1 /\ s.l.cebuf
+                                                       THEN CBuf(s.l.stg[i])
+                                                       ELSE Buf(s.l.stg[i], FALSE)],
+                         !.app = @ \o Cat(s.l.stg), !.l.cebuf = FALSE]
     IN Unlock([s2 EXCEPT !.l.stg = <<>>], IF k > 0 THEN {"rd1", "sigr"} ELSE {}, "f_ret")
 
 (***************************************************************************)
@@ -315,7 +318,8 @@ W_Begin(t) ==
 
 W_Lock(t) ==
     /\ At(t, "w_lock") /\ LockFree(t)
-    /\ \E fk \in FaultChoices(t) : Commit(t, WStart([S0(t) EXCEPT !.l.opu = L[t].src], fk))
+    /\ \/ \E fk \in FaultChoices(t) : Commit(t, WStart([S0(t) EXCEPT !.l.opu = L[t].src], fk))
+       \/ Role[t].nm /\ Commit(t, WNomem([S0(t) EXCEPT !.l.opu = L[t].src]))
 
 W_Wait(t) == At(t, "w_wait") /\ RoomWait(t, TRUE, "w_relock")
 W_Wait2(t) == At(t, "w_wait2") /\ RoomWait2(t, "w_wait", "w_relock")
@@ -342,6 +346,7 @@ W_Ret(t) ==
     /\ h' = [h EXCEPT !.bad = @ \cup WCheck(t)]
     /\ LET l == L[t]
            go == IF l.kill THEN "fin"
+                 ELSE IF l.err = "ENOMEM" THEN "fin"
                  ELSE IF l.err = "EPIPE" THEN "fin"
                  ELSE IF l.src # <<>> /\ Role[t].nb THEN EdgePc(t)
                  ELSE IF l.src # <<>> THEN "w_lock"
@@ -400,6 +405,7 @@ R_Ret(t) ==
     /\ LET l == L[t]
            eof == l.ret = 0 /\ l.err = ""
            go == IF l.kill THEN "fin"
+                 ELSE IF l.err = "EIO" THEN "fin"
                  ELSE IF l.err = "EAGAIN" THEN EdgePc(t)
                  ELSE IF l.err \in {"ERESTARTSYS", "EINTR"} THEN "r_lock"
                  ELSE IF eof /\ Role[t].ops = 0 THEN "fin"
@@ -478,9 +484,11 @@ F_Read(t) ==
     /\ LET left == IF Role[t].loop THEN Role[t].n ELSE Role[t].src - L[t].sav
            most == Min(Min(L[t].len, L[t].vmax), left)
        IN \E k \in (IF most = 0 THEN {0} ELSE IF Role[t].sock THEN 1..most ELSE {most}) :
-          \E z \in (IF Role[t].zb /\ k + 1 <= L[t].vmax THEN BOOLEAN ELSE {FALSE}) :
+          \E z \in (IF Role[t].zb /\ k + 1 <= L[t].vmax THEN BOOLEAN ELSE {FALSE}),
+             ce \in (IF Role[t].ce /\ k > 0 THEN BOOLEAN ELSE {FALSE}) :
           L' = [L EXCEPT ![t].stg = (IF z THEN <<<<>>>> ELSE <<>>)
                                     \o [i \in 1..k |-> <<Unit(t, L[t].sav + i)>>],
+                         ![t].cebuf = ce,
                          ![t].sav = IF Role[t].loop THEN @ ELSE @ + k,
                          ![t].ret = k]
     /\ Go(t, "f_link")

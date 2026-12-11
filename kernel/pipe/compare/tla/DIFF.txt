@@ -89,7 +89,7 @@
 == lclaim
   lclaim_alone_d1: base pass, series violation
   lclaim_alone_w1: base violation, series pass
-== lfifo  NEW
+== lfifo
   lfifo_alone_o1: base violation, series pass
 == lfill
   lfill_alone_f1: base violation, series pass
@@ -168,6 +168,12 @@
   lhsw_alone_w2: series violation, design pass
 == lrw
   lrw_alone_w1: series pass, design violation
+== nomem
+  only design: r1: r=1{w1.1} r=1{w1.2} r=1{w2.1} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+== pkt
+  only design: r1: r=1{w1.1} r=1{w2.1} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+== pktf
+  only design: r1: r=2{w1.1 w1.2} r=1{w2.1} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
 == room
   only design: f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} r=2{w1.3 w1.4} r=1{w1.5} r=0 done | w1: w=5{w1.1 w1.2 w1.3 w1.4 w1.5} done
   only design: f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} r=3{w1.3 w1.4 w1.5} r=0 done | w1: w=5{w1.1 w1.2 w1.3 w1.4 w1.5} done
@@ -268,7 +274,7 @@
 == lclaim
   lclaim_alone_d1: base pass, design violation
   lclaim_alone_w1: base violation, design pass
-== lfifo  NEW
+== lfifo
   lfifo_alone_o1: base violation, design pass
 == lfill
   lfill_alone_f1: base violation, design pass
@@ -298,6 +304,12 @@
   ltorn_alone_w2: base violation, design pass
 == lvmsr
   lvmsr_alone_w0: base violation, design pass
+== nomem
+  only design: r1: r=1{w1.1} r=1{w1.2} r=1{w2.1} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+== pkt
+  only design: r1: r=1{w1.1} r=1{w2.1} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+== pktf
+  only design: r1: r=2{w1.1 w1.2} r=1{w2.1} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
 == poll
   only design: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [poll:out w!EAGAIN] done
 == pollfirst

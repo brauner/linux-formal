@@ -66,12 +66,15 @@ def write_mc(d, mod, name, lay):
     for t, r in tasks.items():
         lines.append("    %s t = \"%s\" -> %s" % ("CASE" if first else "  []", t,
                                                     uio.role(r)[:-1]
-                                                    + ", sig |-> %s, hs |-> %s, oe |-> %s, pkt |-> %s, zb |-> %s]"
+                                                    + (", sig |-> %s, hs |-> %s, oe |-> %s, pkt |-> %s, "
+                                                       "zb |-> %s, ce |-> %s, nm |-> %s]")
                                                     % (tla_val(r.get("sig", False)),
                                                        tla_val(r.get("hs", False)),
                                                        tla_val(r.get("oe", "none")),
                                                        tla_val(r.get("pkt", False)),
-                                                       tla_val(r.get("zb", False)))))
+                                                       tla_val(r.get("zb", False)),
+                                                       tla_val(r.get("ce", False)),
+                                                       tla_val(r.get("nm", False)))))
         first = False
     lines[-1] += "]"
     lines.append("UnfairDef == {%s}" % ", ".join('"%s"' % u for u in lay.get("unfair", ["kill"])))
@@ -158,6 +161,11 @@ def main():
         for name, c in cmp_configs().items():
             write_cfg(d, mod, name, c, dict(EXTRA, OBS=c.get("obs", False),
                                             ALONE=c.get("alone", "none")))
+            used.add(c["layout"])
+            n += 1
+        # row 29: failed confirms, -ENOMEM
+        for name, c in c_configs().items():
+            write_cfg(d, mod, name, c, dict(EXTRA, OBS=c.get("obs", False)))
             used.add(c["layout"])
             n += 1
         # rows 1 and 30: packets, empty buffers
@@ -391,6 +399,22 @@ PLAYOUTS = {
 }
 MLAYOUTS.update(PLAYOUTS)
 
+# Row 29: a ->confirm() that fails, an allocation that fails.
+CLAYOUTS = {
+    "cerr": dict(
+        desc="a splice() of 2 units into the pipe from a file whose page may fail "
+             "->confirm(); a write() of 1 unit; a read() of 2 units until EOF that may "
+             "fault and gives up on -EIO; 3 slots",
+        slots=3, tasks=dict(f1=dict(R("f", 2, src=2), ce=True), w1=R("w", 1),
+                            r1=R("r", 2, ops=0, flt="slow"))),
+    "nomem": dict(
+        desc="a write() of 3 units whose page allocations may fail (gives up on "
+             "-ENOMEM); a write() of 1 unit; a read() of 1 unit until EOF; 2 slots",
+        slots=2, tasks=dict(w1=dict(R("w", 3), nm=True), w2=R("w", 1),
+                            r1=R("r", 1, ops=0))),
+}
+MLAYOUTS.update(CLAYOUTS)
+
 SLEEPER = {"starve": "w1", "starve3": "w1", "starver": "w1", "starvea": "w1",
            "starvev": "v1", "starvet": "t1", "starvef": "w1"}
 CALM = {"calmw": ["w1", "r1"], "calmv": ["v1", "r1"], "calmt": ["t1", "r1"],
@@ -556,6 +580,18 @@ def p_configs():
                                props=["Done_r1"], spec="LiveSpecSF", deadlock=False, alone="r1",
                                expect="compare: whether a stall of the others keeps the task "
                                       "from ending")
+    return out
+
+
+def c_configs():
+    """Row 29."""
+    out = {}
+    for lay in ["cerr", "nomem"]:
+        base = dict(layout=lay, sw=FIXED, fifo=None)
+        out[lay + "_safe"] = dict(base, invs=SHARED_INVS, props=[], spec=None, deadlock=True,
+                                  expect="pass: the invariants, no deadlock")
+        out[lay + "_obs"] = dict(base, invs=["TypeOK"], props=[], spec=None, deadlock=False,
+                                 obs=True, expect="pass: prints the outcomes")
     return out
 
 

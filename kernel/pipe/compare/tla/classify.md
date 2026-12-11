@@ -223,6 +223,8 @@ it.
 | `pktf:series-design` | by design (D1) | the same next to a read that faults |
 | `pkt:base-design` | by design (D1) | a write() of two packets gets another writer's packet between them in the design, which links a write's pages per reservation; mainline adds both packets in one lock hold (evidence/base-design/pkt-1.txt) |
 | `pktf:base-design` | by design (D1) | the same next to a read that faults |
+| `nomem:series-design` | by design (D1) | a write() of 3 units gets another writer's unit between its pages in the design, which links them per reservation |
+| `nomem:base-design` | by design (D1) | as `nomem:series-design` |
 | `lclaim:series-design` | - | (no difference: C1 is in both) |
 | `lrw:series-design` | open (D2) | `lrw_alone_w1`: the series passes, the design fails. Two writes that start on an empty pipe both reserve in the design (W1); the write of 3 units can't merge its first unit into the buffer of the write of 1 unit, which wasn't there when it reserved, so it needs one slot more than in the series, and a read() that claimed the other slot and sits in its page fault keeps it waiting (trace: the design's lasso, w1 at `w_wait`, r1 at `r_fcopy`). In the series the 3-unit write merges and is done without the reader |
 | `fill:series-design` | by design (D1) | the order of a splice's and a write's data relative to the reads (fill-1, fill-2 of evidence/series-design) |

@@ -131,8 +131,11 @@ Units(t, from, n) == [i \in 1..n |-> Unit(t, from + i)]
 \* write() of a task whose role has pkt (a write end opened O_DIRECT) makes
 \* one packet per page, which nothing merges into, and a read() takes one
 \* packet whole and ends, whatever of it didn't fit is gone.
-Buf(d, m) == [d |-> d, sp |-> PG - Len(d), m |-> m, k |-> FALSE]
-PBuf(d) == [d |-> d, sp |-> PG - Len(d), m |-> FALSE, k |-> TRUE]
+\* ce (row 29): a page cache buffer whose ->confirm() fails, -EIO for the
+\* reader that gets to it; it stays in the pipe.
+Buf(d, m) == [d |-> d, sp |-> PG - Len(d), m |-> m, k |-> FALSE, ce |-> FALSE]
+PBuf(d) == [d |-> d, sp |-> PG - Len(d), m |-> FALSE, k |-> TRUE, ce |-> FALSE]
+CBuf(d) == [d |-> d, sp |-> PG - Len(d), m |-> FALSE, k |-> FALSE, ce |-> TRUE]
 Flat(r) == Cat([i \in DOMAIN r |-> r[i].d])
 
 Empty(pp) == pp.ring = <<>>
@@ -231,7 +234,7 @@ L0 == [op |-> 0, nx |-> 0, src |-> <<>>, opu |-> <<>>, len |-> 0,
        snap |-> <<>>, cpd |-> 0, rsv |-> 0, stg |-> <<>>, sav |-> 0,
        post |-> {}, after |-> "", nwk |-> FALSE, nsp |-> 0, io |-> 0,
        vp |-> <<>>, vmax |-> 0, retry |-> "",
-       tu |-> -1, tm |-> -1, kill |-> FALSE, sig |-> FALSE,
+       tu |-> -1, tm |-> -1, kill |-> FALSE, sig |-> FALSE, cebuf |-> FALSE,
        stk |-> <<>>, cpd0 |-> 0, got |-> <<>>]
 
 \* Where an operation starts.
@@ -380,8 +383,12 @@ Commit(t, s) ==
                          !.con = IF Track THEN @ \o s.rem \o s.drop ELSE @,
                          !.bad = @ \cup s.bad]
 
-AddBuf(s, d, m) == [s EXCEPT !.p.ring = Append(@, IF Role[s.t].pkt THEN PBuf(d) ELSE Buf(d, m)),
-                             !.app = @ \o d]
+AddBuf(s, d, m) == [s EXCEPT !.p.ring = Append(@, IF s.l.cebuf THEN CBuf(d)
+                                                 ELSE IF Role[s.t].pkt THEN PBuf(d) ELSE Buf(d, m)),
+                             !.app = @ \o d, !.l.cebuf = FALSE]
+\* A write whose allocation of a page fails (row 29), with the pipe locked:
+\* what it wrote, or -ENOMEM.
+WNomem(s) == Unlock([s EXCEPT !.l.err = IF s.l.ret = 0 THEN "ENOMEM" ELSE @], {}, "w_ret")
 MergeLast(s, d) ==
     LET n == Len(s.p.ring)
     IN [s EXCEPT !.p.ring[n] = [@ EXCEPT !.d = @ \o d, !.sp = @ - Len(d)],
@@ -396,7 +403,8 @@ RECURSIVE Batch(_, _, _)
 \* first one ends the batch (pipe_copy_tail_fault(), fs/pipe.c:579-617 at
 \* 0d883480335a).
 Batch(r, tot, i) ==
-    IF i > Len(r) \/ tot = 0 \/ i > PIPE_DEF_BUFFERS \/ (i > 1 /\ (r[i].k \/ r[i].d = <<>>))
+    IF i > Len(r) \/ tot = 0 \/ i > PIPE_DEF_BUFFERS
+       \/ (i > 1 /\ (r[i].k \/ r[i].d = <<>> \/ r[i].ce))
     THEN <<>>
     ELSE LET k == Min(Len(r[i].d), tot)
          IN <<SubSeq(r[i].d, 1, k)>> \o (IF r[i].k THEN <<>> ELSE Batch(r, tot - k, i + 1))

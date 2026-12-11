@@ -205,7 +205,9 @@ RECURSIVE RLoop(_, _)
 RLoop(s, fk) ==
     LET pp == s.p
         l == s.l
-    IN IF ~Empty(pp) /\ pp.clm = 0 THEN
+    IN IF ~Empty(pp) /\ pp.clm = 0 /\ pp.ring[1].ce THEN
+          ROut([s EXCEPT !.l.err = IF l.ret = 0 THEN "EIO" ELSE @])
+       ELSE IF ~Empty(pp) /\ pp.clm = 0 THEN
         LET buf == pp.ring[1]
             chars == Min(Len(buf.d), l.len)
         IN IF (l.flt \/ fk = 0) /\ chars > 0 THEN
@@ -522,6 +524,7 @@ W_Lock(t) ==
     /\ \/ Killed(t, [L[t] EXCEPT !.err = "ERESTARTSYS", !.ret = 0, !.opu = L[t].src])
           /\ Go(t, "w_ret")
        \/ \E fk \in FaultChoices(t) : Commit(t, WStart([S0(t) EXCEPT !.l.opu = L[t].src], fk))
+       \/ Role[t].nm /\ Commit(t, WNomem([S0(t) EXCEPT !.l.opu = L[t].src]))
 
 W_Wait(t) == At(t, "w_wait") /\ RoomWait(t, TRUE, "w_relock")
 W_Wait2(t) == At(t, "w_wait2") /\ RoomWait2(t, "w_wait", "w_relock")
@@ -567,6 +570,7 @@ W_Ret(t) ==
     /\ h' = [h EXCEPT !.bad = @ \cup WCheck(t)]
     /\ LET l == L[t]
            go == IF l.kill THEN "fin"
+                 ELSE IF l.err = "ENOMEM" THEN "fin"
                  ELSE IF l.err = "EPIPE" THEN "fin"
                  ELSE IF l.src # <<>> /\ Role[t].nb THEN EdgePc(t)
                  ELSE IF l.src # <<>> THEN "w_lock"        \* -ERESTARTSYS: restart
@@ -631,6 +635,7 @@ R_Ret(t) ==
     /\ LET l == L[t]
            eof == l.ret = 0 /\ l.err = ""
            go == IF l.kill THEN "fin"
+                 ELSE IF l.err = "EIO" THEN "fin"
                  ELSE IF l.err = "EAGAIN" THEN EdgePc(t)
                  ELSE IF l.err \in {"ERESTARTSYS", "EINTR"} THEN "r_lock"
                  ELSE IF eof /\ Role[t].ops = 0 THEN "fin"
@@ -721,9 +726,11 @@ F_Read(t) ==
            cap == IF FIX_RESERVE THEN L[t].rsv ELSE Role[t].n
            most == Min(Min(L[t].len, cap), left)
        IN \E k \in (IF most = 0 THEN {0} ELSE IF Role[t].sock THEN 1..most ELSE {most}) :
-          \E z \in (IF Role[t].zb /\ k + 1 <= cap THEN BOOLEAN ELSE {FALSE}) :
+          \E z \in (IF Role[t].zb /\ k + 1 <= cap THEN BOOLEAN ELSE {FALSE}),
+             ce \in (IF Role[t].ce /\ k > 0 THEN BOOLEAN ELSE {FALSE}) :
           L' = [L EXCEPT ![t].stg = (IF z THEN <<<<>>>> ELSE <<>>)
                                     \o [i \in 1..k |-> <<Unit(t, L[t].sav + i)>>],
+                         ![t].cebuf = ce,
                          ![t].sav = IF Role[t].loop THEN @ ELSE @ + k,
                          ![t].ret = k]
     /\ Go(t, "f_link")
