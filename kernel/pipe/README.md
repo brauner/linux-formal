@@ -8,6 +8,7 @@ drains pipes.
 | [`unlocked-io/`](unlocked-io/) | the pipe without the lock across blocking I/O: claims on the tail for splice() out of the pipe and for read() into faulting memory, reservations for splice() into the pipe through the private pipe of the task, for a write() that faults and for vmsplice(), pipe_release() without the lock, and who is told about room and data | proposed |
 | [`mainline/`](mainline/) | who gets the room in mainline's pipe next to a splice() loop, with the pipe mutex held across the read of the splice's source and a write's page fault | mainline |
 | [`spinlock/`](spinlock/) | a design on top of the series: the pipe lock is the spinlock of rd_wait, every read() claims what it copies, every write() reserves what it copies, nothing under the lock sleeps or touches user memory | proposed, as a design |
+| [`compare/`](compare/) | mainline, the series and the design at one level and in the same layouts, with what userspace sees of every run (the counts and data of the calls, their errors, what epoll_wait(), poll() and SIGIO report, who waits for good), so that the differences between them can be told apart into intended changes, unintended ones and artifacts | mainline, proposed, proposed as a design |
 
 ## Properties shared by the models
 
