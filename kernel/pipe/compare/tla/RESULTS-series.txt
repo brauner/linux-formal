@@ -401,7 +401,7 @@ vms_witness_vmsget         violation  violation  26         00s      ok
 vmsf_fixed                 pass       pass       72567      06s      ok
 vmsf_obs                   pass       pass       139162     12s      ok
 vmsf_safe                  pass       pass       72567      06s      ok
-wq_enabled                 pass       running    -          -        MISMATCH
+wq_enabled                 pass       pass       21641      01h33min ok
 wq_obs                     pass       pass       77399      11s      ok
 wq_safe                    pass       pass       21641      05s      ok
 wq_witness_lossclaimed     violation  violation  1310       02s      ok

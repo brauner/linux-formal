@@ -367,8 +367,8 @@ starve_small_fixed         violation  violation  189084     33s      ok
 starve_wf                  violation  violation  215962     01min23s ok
 starvea_alone_w1           compare    violation  231906     45s      -
 starvea_done_w1            compare    violation  231906     31s      -
-starvea_enabled            pass       running    -          -        MISMATCH
-starvea_enabledfifo        pass       running    -          -        MISMATCH
+starvea_enabled            pass       pass       35231      03h20min ok
+starvea_enabledfifo        pass       pass       38133      03h05min ok
 starvea_fifo               violation  violation  248906     01min05s ok
 starvea_fixed              violation  violation  231906     45s      ok
 starvea_live               pass       pass       231906     01min20s ok
@@ -396,8 +396,8 @@ starver_wf                 violation  violation  231906     41s      ok
 starver_witness_slotleft   violation  violation  2776       02s      ok
 starvet_alone_t1           compare    violation  -          -        -
 starvet_done_t1            compare    violation  310792     40s      -
-starvet_enabled            pass       running    -          -        MISMATCH
-starvet_enabledfifo        pass       running    -          -        MISMATCH
+starvet_enabled            pass       pass       41368      03h45min ok
+starvet_enabledfifo        pass       pass       44354      03h24min ok
 starvet_fifo               violation  violation  332340     53s      ok
 starvet_fixed              violation  violation  -          -        ok*
 starvet_live               pass       pass       310792     01min22s ok
@@ -422,7 +422,7 @@ tee_enabled                pass       pass       9664       06min37s ok
 tee_fixed                  pass       pass       9664       03s      ok
 tee_obs                    pass       pass       12216      02s      ok
 tee_safe                   pass       pass       9664       02s      ok
-two_enabled                pass       running    -          -        MISMATCH
+two_enabled                pass       pass       3155       02h37min ok
 two_fixed                  pass       pass       3155       02s      ok
 two_obs                    pass       pass       3377       02s      ok
 two_safe                   pass       pass       3155       02s      ok
@@ -436,7 +436,7 @@ vmsf_fixed                 pass       pass       253440     28s      ok
 vmsf_obs                   pass       pass       528155     44s      ok
 vmsf_safe                  pass       pass       253440     21s      ok
 vmsf_small_fixed           pass       pass       134720     15s      ok
-wq_enabled                 pass       running    -          -        MISMATCH
+wq_enabled                 pass       pass       28016      01h24min ok
 wq_obs                     pass       pass       99090      10s      ok
 wq_safe                    pass       pass       28016      05s      ok
 wq_witness_lossclaimed     violation  violation  1718       02s      ok
