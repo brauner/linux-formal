@@ -199,13 +199,23 @@ are now `seriespre/` (`base-seriespre`, `series-seriespre`).
   takes the mutex with mutex_lock() for IOCB_NOWAIT too and gets a turn
   between the retries. Layout `iourc` (`iourc_c1` passes in mainline,
   fails in the series before and after the fixes and in the design);
-  evidence/turn/iourc_c1-series.txt. Open.
+  evidence/turn/iourc_c1-series.txt. By design, documented: the message
+  of "pipe: let a consumer claim the buffers at the tail" says "Only
+  those who sleep ask. So a reader that doesn't block, io_uring's
+  included, can get -EAGAIN every time next to a consumer that fails and
+  tries again at once, where today it sleeps on the pipe lock and gets
+  its turn.", and Documentation/filesystems/splice.rst the same in its
+  section on turns.
 - **E2, E1 stays for aio and io-wq.** aio_rw_done() and
   io_fixup_restart_res() turn every restart code into -EINTR, so an aio
   read (or io_uring's blocking read in io-wq, cancelled) next to a
   claimed tail completes with -EINTR where mainline waited on the mutex.
   Layout `aiord` (`aiord_e1`); a property only, `aiord_obs` has no
-  difference; evidence/turn/aiord_e1-series.txt. Open.
+  difference; evidence/turn/aiord_e1-series.txt. By design, documented:
+  the same message says "aio and io_uring can't restart it and complete
+  such a read with -EINTR, as they do on an empty pipe.", and
+  Documentation/filesystems/splice.rst "aio and io_uring can't restart a
+  call and complete it with -EINTR."
 
 ## Pre-existing, in all three models
 
@@ -475,15 +485,15 @@ are now `seriespre/` (`base-seriespre`, `series-seriespre`).
 | `tee:base-seriesg1a` | as `tee:base-series` | the variant keeps the series' change |
 | `tee:base-seriesg2` | as `tee:base-series` | the variant keeps the series' change |
 | `tee:base-seriesg2a` | as `tee:base-series` | the variant keeps the series' change |
-| `aiord:base-design` | open (E2) | E1 stays for aio and io-wq: their restart codes complete the read with -EINTR next to a claimed tail; a property only (evidence/turn/aiord_e1-series.txt) |
-| `aiord:base-series` | open (E2) | E1 stays for aio and io-wq: their restart codes complete the read with -EINTR next to a claimed tail; a property only (evidence/turn/aiord_e1-series.txt) |
-| `aiord:base-seriesg1` | open (E2) | E1 stays for aio and io-wq: their restart codes complete the read with -EINTR next to a claimed tail; a property only (evidence/turn/aiord_e1-series.txt) |
-| `aiord:base-seriesg1a` | open (E2) | E1 stays for aio and io-wq: their restart codes complete the read with -EINTR next to a claimed tail; a property only (evidence/turn/aiord_e1-series.txt) |
-| `aiord:base-seriesg1ai` | open (E2) | E1 stays for aio and io-wq: their restart codes complete the read with -EINTR next to a claimed tail; a property only (evidence/turn/aiord_e1-series.txt) |
-| `aiord:base-seriesg2` | open (E2) | E1 stays for aio and io-wq: their restart codes complete the read with -EINTR next to a claimed tail; a property only (evidence/turn/aiord_e1-series.txt) |
-| `aiord:base-seriesg2a` | open (E2) | E1 stays for aio and io-wq: their restart codes complete the read with -EINTR next to a claimed tail; a property only (evidence/turn/aiord_e1-series.txt) |
-| `aiord:base-seriesg2ac` | open (E2) | E1 stays for aio and io-wq: their restart codes complete the read with -EINTR next to a claimed tail; a property only (evidence/turn/aiord_e1-series.txt) |
-| `aiord:base-seriesg2ai` | open (E2) | E1 stays for aio and io-wq: their restart codes complete the read with -EINTR next to a claimed tail; a property only (evidence/turn/aiord_e1-series.txt) |
+| `aiord:base-design` | by design (E2, documented) | E1 stays for aio and io-wq: their restart codes complete the read with -EINTR next to a claimed tail; a property only (evidence/turn/aiord_e1-series.txt) |
+| `aiord:base-series` | by design (E2, documented) | E1 stays for aio and io-wq: their restart codes complete the read with -EINTR next to a claimed tail; a property only (evidence/turn/aiord_e1-series.txt) |
+| `aiord:base-seriesg1` | by design (E2, documented) | E1 stays for aio and io-wq: their restart codes complete the read with -EINTR next to a claimed tail; a property only (evidence/turn/aiord_e1-series.txt) |
+| `aiord:base-seriesg1a` | by design (E2, documented) | E1 stays for aio and io-wq: their restart codes complete the read with -EINTR next to a claimed tail; a property only (evidence/turn/aiord_e1-series.txt) |
+| `aiord:base-seriesg1ai` | by design (E2, documented) | E1 stays for aio and io-wq: their restart codes complete the read with -EINTR next to a claimed tail; a property only (evidence/turn/aiord_e1-series.txt) |
+| `aiord:base-seriesg2` | by design (E2, documented) | E1 stays for aio and io-wq: their restart codes complete the read with -EINTR next to a claimed tail; a property only (evidence/turn/aiord_e1-series.txt) |
+| `aiord:base-seriesg2a` | by design (E2, documented) | E1 stays for aio and io-wq: their restart codes complete the read with -EINTR next to a claimed tail; a property only (evidence/turn/aiord_e1-series.txt) |
+| `aiord:base-seriesg2ac` | by design (E2, documented) | E1 stays for aio and io-wq: their restart codes complete the read with -EINTR next to a claimed tail; a property only (evidence/turn/aiord_e1-series.txt) |
+| `aiord:base-seriesg2ai` | by design (E2, documented) | E1 stays for aio and io-wq: their restart codes complete the read with -EINTR next to a claimed tail; a property only (evidence/turn/aiord_e1-series.txt) |
 | `aiord:base-seriespre` | as `aiord:base-series` before the fixes were folded | the series before the fixes |
 | `aiord:series-seriesg1ax` | artifact | with `"x"` the property looks at the wait's last look, not at the step that turns the restart of an aio read into -EINTR |
 | `aiord:series-seriesg2ax` | artifact | with `"x"` the property looks at the wait's last look, not at the step that turns the restart of an aio read into -EINTR |
@@ -496,8 +506,8 @@ are now `seriespre/` (`base-seriespre`, `series-seriespre`).
 | `eturn:series-seriespre` | T1 | E1 (also for tee() and splice() between pipes) without the fix; the folded series has it |
 | `fill:base-seriespre` | as `fill:base-series` before the fixes were folded | the series before the fixes |
 | `fshort:base-seriespre` | as `fshort:base-series` before the fixes were folded | the series before the fixes |
-| `iourc:base-design` | open (C2) | an io_uring read starves next to a splice() that keeps failing and is retried at once (evidence/turn/iourc_c1-series.txt) |
-| `iourc:base-series` | open (C2) | an io_uring read starves next to a splice() that keeps failing and is retried at once (evidence/turn/iourc_c1-series.txt) |
+| `iourc:base-design` | by design (C2, documented) | an io_uring read starves next to a splice() that keeps failing and is retried at once (evidence/turn/iourc_c1-series.txt) |
+| `iourc:base-series` | by design (C2, documented) | an io_uring read starves next to a splice() that keeps failing and is retried at once (evidence/turn/iourc_c1-series.txt) |
 | `iourc:base-seriespre` | as `iourc:base-series` before the fixes were folded | the series before the fixes |
 | `kill:base-seriespre` | as `kill:base-series` before the fixes were folded | the series before the fixes |
 | `lclaim:base-seriespre` | as `lclaim:base-series` before the fixes were folded | the series before the fixes |
