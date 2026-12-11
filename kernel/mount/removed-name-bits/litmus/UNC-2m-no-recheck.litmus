@@ -1,0 +1,39 @@
+C UNC-2m-no-recheck
+
+(*
+ * Expected: Sometimes.  UNC-2-rcu-lookup-recheck without the d_unhashed()
+ * re-check in __d_lookup_rcu(): the lookup reaches the dentry through the
+ * chain before ___d_drop() unlinks it and reads d_seq after
+ * write_seqcount_invalidate().  That count is current, so no
+ * read_seqcount_retry() of the walk catches it.  Allowed even under
+ * sequential consistency: the whole of __d_drop() fits between the two
+ * loads.
+ *)
+
+{
+	next=1;
+	hashed=1;
+	dseq=0;
+}
+
+P0(int *next, int *dseq)
+{
+	int r0;
+	int r1;
+
+	r0 = READ_ONCE(*next);
+	r1 = READ_ONCE(*dseq);
+	smp_rmb();
+}
+
+P1(spinlock_t *D, int *next, int *hashed, int *dseq)
+{
+	spin_lock(D);
+	WRITE_ONCE(*next, 0);
+	WRITE_ONCE(*hashed, 0);
+	smp_wmb();
+	WRITE_ONCE(*dseq, 2);
+	spin_unlock(D);
+}
+
+exists (0:r0=1 /\ 0:r1=2)

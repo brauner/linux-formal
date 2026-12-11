@@ -1,0 +1,16 @@
+Test UNC-2-rcu-lookup-recheck Allowed
+States 6
+0:r0=0; 0:r1=0; 0:r2=0;
+0:r0=0; 0:r1=0; 0:r2=1;
+0:r0=0; 0:r1=2; 0:r2=0;
+0:r0=1; 0:r1=0; 0:r2=0;
+0:r0=1; 0:r1=0; 0:r2=1;
+0:r0=1; 0:r1=2; 0:r2=0;
+No
+Witnesses
+Positive: 0 Negative: 6
+Condition exists (0:r0=1 /\ 0:r1=2 /\ 0:r2=1)
+Observation UNC-2-rcu-lookup-recheck Never 0 6
+Time UNC-2-rcu-lookup-recheck 0.01
+Hash=65fc2b2d56501ac4f1679276a0dd4d72
+

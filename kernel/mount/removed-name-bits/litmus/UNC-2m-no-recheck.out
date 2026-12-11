@@ -1,0 +1,14 @@
+Test UNC-2m-no-recheck Allowed
+States 4
+0:r0=0; 0:r1=0;
+0:r0=0; 0:r1=2;
+0:r0=1; 0:r1=0;
+0:r0=1; 0:r1=2;
+Ok
+Witnesses
+Positive: 1 Negative: 3
+Condition exists (0:r0=1 /\ 0:r1=2)
+Observation UNC-2m-no-recheck Sometimes 1 3
+Time UNC-2m-no-recheck 0.01
+Hash=83998ddee0823e430db7277eda75fb64
+

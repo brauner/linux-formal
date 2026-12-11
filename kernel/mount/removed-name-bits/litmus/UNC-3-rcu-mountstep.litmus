@@ -1,0 +1,55 @@
+C UNC-3-rcu-mountstep
+
+(*
+ * Expected: Never.  The RCU walk's mount step, which has no
+ * mountpoint_removed() check.  P1 is __detach_mounts() as in
+ * UNC-1-refwalk-seqcount.  P0 is an RCU walk: path_init() samples the
+ * count into nd->m_seq (it spins on 1, then smp_rmb()), the lookup finds
+ * the name hashed (0:r1=1), __follow_mount_rcu() finds no mount
+ * (0:r2=0) and read_seqretry(&mount_lock, nd->m_seq) passes, so the walk
+ * would go on with the removed name without trapping it.
+ *
+ * Forbidden: exactly that with the count validated.  An m_seq from after
+ * the write section sees the name unhashed, the lookup doesn't find it;
+ * from before, the empty lookup fails the retry and the walk drops to a
+ * ref-walk, which UNC-1-refwalk-seqcount covers.
+ *)
+
+{
+	mnt=1;
+	unc=0;
+	hashed=1;
+	seq=0;
+}
+
+P0(int *mnt, int *hashed, int *seq)
+{
+	int r0;
+	int r1;
+	int r2;
+	int r3;
+
+	r0 = READ_ONCE(*seq);
+	smp_rmb();
+	r1 = READ_ONCE(*hashed);
+	r2 = READ_ONCE(*mnt);
+	smp_rmb();
+	r3 = READ_ONCE(*seq);
+}
+
+P1(spinlock_t *ML, spinlock_t *D, int *mnt, int *unc, int *hashed, int *seq)
+{
+	spin_lock(ML);
+	WRITE_ONCE(*seq, 1);
+	smp_wmb();
+	spin_lock(D);
+	WRITE_ONCE(*unc, 1);
+	WRITE_ONCE(*hashed, 0);
+	spin_unlock(D);
+	WRITE_ONCE(*mnt, 0);
+	smp_wmb();
+	WRITE_ONCE(*seq, 2);
+	spin_unlock(ML);
+}
+
+exists (((0:r0=0 /\ 0:r3=0) \/ (0:r0=2 /\ 0:r3=2)) /\ 0:r1=1 /\ 0:r2=0)

@@ -1,0 +1,57 @@
+C UNC-5-refwalk-flags-only
+
+(*
+ * From the v4 audit. The ref-walk's mount step when the d_flags snapshot of
+ * traverse_mounts() (smp_load_acquire()) already has DCACHE_MOUNTED clear
+ * and DCACHE_UNCOVERED set: __traverse_mounts() skips lookup_mnt() and
+ * goes straight to mountpoint_removed(), READ_ONCE(d_flags) and
+ * d_unhashed(). d_flags is one word: 1 = MOUNTED, 3 = MOUNTED|UNCOVERED,
+ * 2 = UNCOVERED.
+ * P1: __detach_mounts(): write_seqlock(&mount_lock); d_lock; flags |=
+ * UNCOVERED; __d_drop(): pprev = NULL, smp_wmb, d_seq += 2; d_unlock;
+ * umount (mnt = 0); maybe_free_mountpoint(): d_lock; flags &= ~MOUNTED;
+ * d_unlock; write_sequnlock().
+ * Forbidden: the snapshot sees 2 and mountpoint_removed() sees the name
+ * hashed or the mark clear.
+ *)
+
+{
+	flags=1;
+	hashed=1;
+	dseq=0;
+	mnt=1;
+	seq=0;
+}
+
+P0(int *flags, int *hashed)
+{
+	int r0;
+	int r1;
+	int r2;
+
+	r0 = smp_load_acquire(flags);
+	r1 = READ_ONCE(*flags);
+	r2 = READ_ONCE(*hashed);
+}
+
+P1(spinlock_t *ML, spinlock_t *D, int *flags, int *hashed, int *dseq, int *mnt, int *seq)
+{
+	spin_lock(ML);
+	WRITE_ONCE(*seq, 1);
+	smp_wmb();
+	spin_lock(D);
+	WRITE_ONCE(*flags, 3);
+	WRITE_ONCE(*hashed, 0);
+	smp_wmb();
+	WRITE_ONCE(*dseq, 2);
+	spin_unlock(D);
+	WRITE_ONCE(*mnt, 0);
+	spin_lock(D);
+	WRITE_ONCE(*flags, 2);
+	spin_unlock(D);
+	smp_wmb();
+	WRITE_ONCE(*seq, 2);
+	spin_unlock(ML);
+}
+
+exists (0:r0=2 /\ (0:r2=1 \/ 0:r1=1))

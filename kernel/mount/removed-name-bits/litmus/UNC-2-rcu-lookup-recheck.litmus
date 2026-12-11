@@ -1,0 +1,48 @@
+C UNC-2-rcu-lookup-recheck
+
+(*
+ * Expected: Never.  The RCU walk's name lookup against the unhash.  P1 is
+ * __d_drop() under the dentry's d_lock: ___d_drop() unlinks the dentry
+ * from its hash chain (next), d_hash.pprev = NULL (hashed), then
+ * write_seqcount_invalidate() (smp_wmb(), d_seq += 2).  P0 is
+ * __d_lookup_rcu(): it reached the dentry through the chain (r0),
+ * raw_seqcount_begin() reads d_seq and does smp_rmb(), and it re-checks
+ * d_unhashed() before it returns the dentry with that count.
+ *
+ * Forbidden: the lookup found the dentry (0:r0=1), read the count after
+ * the invalidation (0:r1=2), so no later read_seqcount_retry() catches
+ * it, and still saw it hashed (0:r2=1).  A count read before the
+ * invalidation fails the walk's later check instead.  So the RCU walk
+ * can't go on with a name __detach_mounts() unhashed, whatever the order
+ * of its loads; UNC-2m-no-recheck shows that d_seq alone doesn't do it.
+ *)
+
+{
+	next=1;
+	hashed=1;
+	dseq=0;
+}
+
+P0(int *next, int *hashed, int *dseq)
+{
+	int r0;
+	int r1;
+	int r2;
+
+	r0 = READ_ONCE(*next);
+	r1 = READ_ONCE(*dseq);
+	smp_rmb();
+	r2 = READ_ONCE(*hashed);
+}
+
+P1(spinlock_t *D, int *next, int *hashed, int *dseq)
+{
+	spin_lock(D);
+	WRITE_ONCE(*next, 0);
+	WRITE_ONCE(*hashed, 0);
+	smp_wmb();
+	WRITE_ONCE(*dseq, 2);
+	spin_unlock(D);
+}
+
+exists (0:r0=1 /\ 0:r1=2 /\ 0:r2=1)

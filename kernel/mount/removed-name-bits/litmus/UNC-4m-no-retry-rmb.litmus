@@ -1,0 +1,67 @@
+C UNC-4m-no-retry-rmb
+
+(*
+ * From the v4 audit. The RCU mount step on a name whose d_flags no longer have
+ * DCACHE_MOUNTED: __follow_mount_rcu() skips __lookup_mnt() and the
+ * read_seqretry(&mount_lock) and returns true (no NEED_AUTOMOUNT), so the
+ * only thing that stops the walk is the d_seq check of the next step
+ * (read_seqcount_retry(&parent->d_seq, nd->seq) in lookup_fast() or
+ * legitimize_path()).
+ * P1: __detach_mounts(): write_seqlock(&mount_lock); d_lock; UNCOVERED,
+ * ___d_drop (next, pprev), write_seqcount_invalidate(d_seq); d_unlock;
+ * umount (mnt=0); maybe_free_mountpoint(): d_lock; clear MOUNTED; d_unlock;
+ * write_sequnlock.
+ * P0: __d_lookup_rcu() (next, raw_seqcount_begin = load + rmb, d_unhashed),
+ * then the plain d_flags load of __follow_mount_rcu() sees MOUNTED clear,
+ * then read_seqcount_retry() (smp_rmb + load d_seq) passes.
+ * Forbidden: found hashed, saw MOUNTED clear, and d_seq unchanged.
+ *)
+
+{
+	next=1;
+	hashed=1;
+	dseq=0;
+	mounted=1;
+	unc=0;
+	mnt=1;
+	seq=0;
+}
+
+P0(int *next, int *hashed, int *dseq, int *mounted)
+{
+	int r0;
+	int r1;
+	int r2;
+	int r3;
+	int r4;
+
+	r0 = READ_ONCE(*next);
+	r1 = READ_ONCE(*dseq);
+	smp_rmb();
+	r2 = READ_ONCE(*hashed);
+	r3 = READ_ONCE(*mounted);
+	r4 = READ_ONCE(*dseq);
+}
+
+P1(spinlock_t *ML, spinlock_t *D, int *next, int *hashed, int *dseq, int *mounted, int *unc, int *mnt, int *seq)
+{
+	spin_lock(ML);
+	WRITE_ONCE(*seq, 1);
+	smp_wmb();
+	spin_lock(D);
+	WRITE_ONCE(*unc, 1);
+	WRITE_ONCE(*next, 0);
+	WRITE_ONCE(*hashed, 0);
+	smp_wmb();
+	WRITE_ONCE(*dseq, 2);
+	spin_unlock(D);
+	WRITE_ONCE(*mnt, 0);
+	spin_lock(D);
+	WRITE_ONCE(*mounted, 0);
+	spin_unlock(D);
+	smp_wmb();
+	WRITE_ONCE(*seq, 2);
+	spin_unlock(ML);
+}
+
+exists (0:r0=1 /\ 0:r2=1 /\ 0:r3=0 /\ 0:r1=0:r4)

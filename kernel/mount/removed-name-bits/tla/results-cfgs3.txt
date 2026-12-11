@@ -1,0 +1,18 @@
+ex3_fixes_norevive ok 157431175 distinct states found
+ex3_fixes_revive ok 361791313 distinct states found
+ex3_nofixes_norevive ok 139506012 distinct states found
+ex3_nofixes_revive ok 287226278 distinct states found
+gap_fixes_norevive ok(fails:NoRevealRemoved) 103314 distinct states found
+gap_nofixes_norevive ok(fails:NoRevealRemoved) 86696 distinct states found
+sim3_fixes_norevive ok 1015388395 states checked
+sim3_fixes_revive ok 1149187580 states checked
+sim3_nofixes_norevive ok 1125342187 states checked
+sim3_nofixes_revive ok 1202513006 states checked
+simroot_fixes_norevive ok 1359417743 states checked
+simroot_fixes_revive ok 1601245726 states checked
+simroot_nofixes_norevive ok 1563593047 states checked
+simroot_nofixes_revive ok 1518384926 states checked
+two_fixes_norevive ok 12866679 distinct states found
+two_fixes_revive ok 21416116 distinct states found
+two_nofixes_norevive ok 9955639 distinct states found
+two_nofixes_revive ok 14023578 distinct states found

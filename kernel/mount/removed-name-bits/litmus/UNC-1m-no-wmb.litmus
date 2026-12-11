@@ -1,0 +1,60 @@
+C UNC-1m-no-wmb
+
+(*
+ * Expected: Sometimes.  UNC-1-refwalk-seqcount without the smp_wmb()s of
+ * write_seqlock() and write_sequnlock(): the writer side of the count is
+ * load-bearing.  The ref-walk's mount step on a name the remover takes
+ * away.  P1 is __detach_mounts(): under write_seqlock(&mount_lock) (the
+ * spinlock ML, seq++ to odd, smp_wmb()) it marks the dentry with
+ * DCACHE_UNCOVERED and unhashes it under its d_lock, then umount_tree()
+ * takes the mount off the mount hash, and write_sequnlock() ends with
+ * smp_wmb(), seq++ to even.  P0 is __traverse_mounts(): lookup_mnt() reads
+ * the count as read_seqbegin() does (it spins on 1, the test looks at 0
+ * and 2), looks the mount up, and read_seqretry() validates an empty
+ * result; then mountpoint_removed() loads d_flags and the hash state.
+ *
+ * Forbidden: lookup_mnt() returned NULL for the removed mount with the
+ * count validated (0:r1=0, 0:r0=0:r2 even), and mountpoint_removed()
+ * misses the mark or the unhash (0:r3=0 or 0:r4=1).  The empty lookup
+ * can't come from before the write section, and after it every store of
+ * the section is visible: the walk gets -ESTALE.
+ *)
+
+{
+	mnt=1;
+	unc=0;
+	hashed=1;
+	seq=0;
+}
+
+P0(int *mnt, int *unc, int *hashed, int *seq)
+{
+	int r0;
+	int r1;
+	int r2;
+	int r3;
+	int r4;
+
+	r0 = READ_ONCE(*seq);
+	smp_rmb();
+	r1 = READ_ONCE(*mnt);
+	smp_rmb();
+	r2 = READ_ONCE(*seq);
+	r3 = READ_ONCE(*unc);
+	r4 = READ_ONCE(*hashed);
+}
+
+P1(spinlock_t *ML, spinlock_t *D, int *mnt, int *unc, int *hashed, int *seq)
+{
+	spin_lock(ML);
+	WRITE_ONCE(*seq, 1);
+	spin_lock(D);
+	WRITE_ONCE(*unc, 1);
+	WRITE_ONCE(*hashed, 0);
+	spin_unlock(D);
+	WRITE_ONCE(*mnt, 0);
+	WRITE_ONCE(*seq, 2);
+	spin_unlock(ML);
+}
+
+exists (((0:r0=0 /\ 0:r2=0) \/ (0:r0=2 /\ 0:r2=2)) /\ 0:r1=0 /\ (0:r3=0 \/ 0:r4=1))

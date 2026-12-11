@@ -1,0 +1,21 @@
+Test UNC-5-refwalk-flags-only Allowed
+States 11
+0:r0=1; 0:r1=1; 0:r2=0;
+0:r0=1; 0:r1=1; 0:r2=1;
+0:r0=1; 0:r1=2; 0:r2=0;
+0:r0=1; 0:r1=2; 0:r2=1;
+0:r0=1; 0:r1=3; 0:r2=0;
+0:r0=1; 0:r1=3; 0:r2=1;
+0:r0=2; 0:r1=2; 0:r2=0;
+0:r0=3; 0:r1=2; 0:r2=0;
+0:r0=3; 0:r1=2; 0:r2=1;
+0:r0=3; 0:r1=3; 0:r2=0;
+0:r0=3; 0:r1=3; 0:r2=1;
+No
+Witnesses
+Positive: 0 Negative: 11
+Condition exists (0:r0=2 /\ (0:r2=1 \/ 0:r1=1))
+Observation UNC-5-refwalk-flags-only Never 0 11
+Time UNC-5-refwalk-flags-only 0.05
+Hash=b433281d367135d342bd941276360c9f
+

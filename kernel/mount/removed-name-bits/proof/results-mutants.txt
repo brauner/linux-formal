@@ -1,0 +1,24 @@
+=== nomanaged: VERDICT: NOT PROVED: 1 of 36 modules have unproved obligations
+WFlags_Inv_Land
+WFlags_Inv_Rvu
+=== setfree: VERDICT: NOT PROVED: 4 of 36 modules have unproved obligations
+Attach_Inv_Type
+Attach_Inv_Unc
+InvDetachBegin_Inv_Rmv
+RmDetachBegin_Inv_Rmv
+Umount_Inv_Unc
+=== setlate: VERDICT: NOT PROVED: 2 of 36 modules have unproved obligations
+InvDetachBegin_Inv_Rmv
+RmDetachBegin_Inv_Rmv
+=== snapshot: VERDICT: NOT PROVED: 1 of 36 modules have unproved obligations
+WCheck1_Inv_Land
+WCheck1_Inv_Rvu
+=== noskip: VERDICT: NOT PROVED: 2 of 36 modules have unproved obligations
+InvDetachUnpin_Inv_Spin
+InvPick_Inv_InvTgt
+=== nodelclear: VERDICT: NOT PROVED: 2 of 36 modules have unproved obligations
+FnDelete_Inv_Unc
+RmDelete_Inv_Unc
+=== rootedgo: VERDICT: NOT PROVED: 2 of 36 modules have unproved obligations
+InvDetachUmount_Inv_RootWalk
+RmDetachUmount_Inv_RootWalk
