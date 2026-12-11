@@ -130,15 +130,23 @@ RTake(s) ==
         rest == SubSeq(buf.d, chars + 1, Len(buf.d))
         gone == buf.k \/ rest = <<>>
         pp1 == [s.p EXCEPT !.ring = IF gone THEN Tail(@)
-                                    ELSE [@ EXCEPT ![1] = [@ EXCEPT !.d = rest]]]
+                                    ELSE [@ EXCEPT ![1] = [@ EXCEPT !.d = rest]],
+                           !.nl = @ \/ (gone /\ buf.ls)]
     IN [s EXCEPT !.p = pp1, !.rem = @ \o taken, !.drop = @ \o (IF buf.k THEN rest ELSE <<>>),
                  !.l.ret = @ + chars, !.l.len = IF buf.k THEN 0 ELSE @ - chars,
                  !.l.wwr = @ \/ (gone /\ Full(s.p))]
 
 RECURSIVE RLoop(_, _)
+\* note_loss first (331-350): the copy of the loss record may fault, with
+\* the mutex held (lf: what the fault was for).
 RLoop(s, fk) ==
-    IF ~Empty(s.p) THEN
+    IF s.p.nl THEN
+        IF fk = 0 THEN Hold([s EXCEPT !.l.lf = TRUE], "r_fault")
+        ELSE LET s1 == RLoss(s) IN IF s1.l.len = 0 THEN ROut(s1) ELSE RLoop(s1, fk - 1)
+    ELSE IF ~Empty(s.p) THEN
         IF s.p.ring[1].ce THEN ROut([s EXCEPT !.l.err = IF s.l.ret = 0 THEN "EIO" ELSE @])
+        ELSE IF s.p.ring[1].wh /\ Len(s.p.ring[1].d) > s.l.len
+        THEN ROut([s EXCEPT !.l.err = IF s.l.ret = 0 THEN "ENOBUFS" ELSE @])
         ELSE IF fk = 0 THEN Hold(s, "r_fault")
         ELSE LET s1 == RTake(s)
              IN IF s1.l.len = 0 THEN ROut(s1)
@@ -149,7 +157,10 @@ RLoop(s, fk) ==
 \* After the fault, with the mutex held: the copy completes, or -EFAULT or
 \* the count (377-381).
 RCont(s, ok) ==
-    IF ~ok THEN ROut([s EXCEPT !.l.err = IF s.l.ret = 0 THEN "EFAULT" ELSE @])
+    IF ~ok THEN ROut([s EXCEPT !.l.err = IF s.l.ret = 0 THEN "EFAULT" ELSE @, !.l.lf = FALSE])
+    ELSE IF s.l.lf THEN
+        LET s1 == RLoss([s EXCEPT !.l.lf = FALSE])
+        IN IF s1.l.len = 0 THEN ROut(s1) ELSE RLoop(s1, -1)
     ELSE LET s1 == RTake(s)
          IN IF s1.l.len = 0 THEN ROut(s1)
             ELSE IF ~Empty(s1.p) THEN RLoop(s1, -1)
@@ -297,7 +308,7 @@ Fin(t) ==
     /\ UNCHANGED <<L, h>>
 
 DiePcs == {"w_begin", "r_begin", "d_begin", "f_begin", "v_begin", "t_begin", "z_begin",
-           "e_wait", "e_poll", "e_psleep", "e_pdone", "e_sig", "x_begin", "q_begin", "o_begin"}
+           "e_wait", "e_poll", "e_psleep", "e_pdone", "e_sig", "x_begin", "q_begin", "o_begin", "y_begin"}
 Die(t) ==
     /\ pc[t] \in DiePcs /\ L[t].kill
     /\ q' = [n \in {"rd", "wr"} |-> [q[n] EXCEPT !.pl = @ \ {t}]]
@@ -405,7 +416,7 @@ R_Ret(t) ==
     /\ LET l == L[t]
            eof == l.ret = 0 /\ l.err = ""
            go == IF l.kill THEN "fin"
-                 ELSE IF l.err = "EIO" THEN "fin"
+                 ELSE IF l.err \in {"EIO", "ENOBUFS"} THEN "fin"
                  ELSE IF l.err = "EAGAIN" THEN EdgePc(t)
                  ELSE IF l.err \in {"ERESTARTSYS", "EINTR"} THEN "r_lock"
                  ELSE IF eof /\ Role[t].ops = 0 THEN "fin"
@@ -718,6 +729,24 @@ O_Lock(t) == At(t, "o_lock") /\ LockFree(t) /\ Commit(t, OOpen(S0(t)))
 \* pipe_wait_readable() takes the mutex again before the counter is looked at.
 O_Relock(t) == At(t, "o_relock") /\ LockFree(t) /\ Commit(t, Unlock(S0(t), {}, "o_ret"))
 
+\* A watch queue posts notifications, see YPost().
+Y_Begin(t) ==
+    /\ At(t, "y_begin") /\ Env("begin")
+    /\ IF More(t) /\ ~L[t].kill
+       THEN L' = [L EXCEPT ![t].op = IF Role[t].loop THEN @ ELSE @ + 1, ![t].err = ""]
+            /\ Go(t, "y_post")
+       ELSE Go(t, "fin") /\ UNCHANGED L
+    /\ UNCHANGED <<p, q, ev, sg, h>>
+
+Y_Ret(t) ==
+    /\ At(t, "y_ret")
+    /\ Go(t, IF L[t].kill THEN "fin" ELSE NextOp(t))
+    /\ L' = [L EXCEPT ![t].got = <<>>, ![t].sig = FALSE, ![t].err = "", ![t].ret = 0]
+    /\ UNCHANGED <<p, q, ev, sg, h>>
+
+\* The spinlock of rd_wait, not the pipe lock: nobody waits for the mutex.
+Y_Post(t) == At(t, "y_post") /\ Commit(t, YPost(S0(t)))
+
 TaskStep(t) ==
     \/ Post(t) \/ Fin(t) \/ Die(t)
     \/ W_Lock(t) \/ W_Wait(t) \/ W_Wait2(t) \/ W_Relock(t) \/ W_Cont(t) \/ W_Ret(t)
@@ -731,11 +760,12 @@ TaskStep(t) ==
     \/ X_Lock(t) \/ X_Ret(t)
     \/ Q_Lock(t) \/ Q_Ret(t)
     \/ O_Lock(t) \/ O_Wait(t) \/ O_Relock(t) \/ OIntr(t) \/ O_Ret(t)
+    \/ Y_Post(t) \/ Y_Ret(t)
     \/ E_Wait(t) \/ E_Poll(t) \/ E_PSleep(t) \/ E_PDone(t) \/ E_Sig(t)
 
 EnvStep(t, kind) ==
     CASE kind = "begin" -> W_Begin(t) \/ R_Begin(t) \/ D_Begin(t) \/ F_Begin(t)
-                           \/ V_Begin(t) \/ T_Begin(t) \/ Z_Begin(t) \/ X_Begin(t) \/ Q_Begin(t) \/ O_Begin(t)
+                           \/ V_Begin(t) \/ T_Begin(t) \/ Z_Begin(t) \/ X_Begin(t) \/ Q_Begin(t) \/ O_Begin(t) \/ Y_Begin(t)
       [] kind = "fault" -> W_Fault(t) \/ R_Fault(t) \/ V_Get(t)
       [] kind = "io"    -> D_IO(t)
       [] kind = "src"   -> F_Read(t)
@@ -751,9 +781,9 @@ Finished == /\ \A t \in Tasks : pc[t] = "done"
 \* When a step of t is enabled (checked against ENABLED by *_enabled).
 AlwaysPcs == {"post", "w_cont", "w_wait2", "w_ret", "r_cont", "r_intr", "r_ret",
               "d_relock", "d_ret", "f_link", "f_wait2", "f_ret", "v_link", "v_wait2",
-              "v_ret", "t_prep", "t_wait2", "t_ret", "z_ret", "e_poll", "e_pdone", "x_ret", "q_ret", "o_ret", "o_intr"}
+              "v_ret", "t_prep", "t_wait2", "t_ret", "z_ret", "e_poll", "e_pdone", "x_ret", "q_ret", "o_ret", "o_intr", "y_post", "y_ret"}
 WaitPcs == {"w_wait", "f_wait", "v_wait", "t_wait", "r_wait", "d_wait", "o_wait"}
-BeginPcs == {"w_begin", "r_begin", "d_begin", "f_begin", "v_begin", "t_begin", "z_begin", "x_begin", "q_begin", "o_begin"}
+BeginPcs == {"w_begin", "r_begin", "d_begin", "f_begin", "v_begin", "t_begin", "z_begin", "x_begin", "q_begin", "o_begin", "y_begin"}
 
 CanStep0(t) ==
     \/ pc[t] \in AlwaysPcs
@@ -825,6 +855,8 @@ LiveSpecSF == Spec /\ SFairness
 
 \* Witnesses.
 NeverHeldFault == \A t \in Tasks : pc[t] # "w_fault" /\ pc[t] # "r_fault"
+\* Row 31: the copy of the loss record faults with the mutex held.
+NeverLossFault == \A t \in Tasks : ~(pc[t] = "r_fault" /\ L[t].lf)
 NeverWaitsForLock == \A t \in Tasks : ~MutexWait(t)
 NeverDoneB == ~\A t \in Tasks : pc[t] = "done"
 \* kernel/pipe/mainline's witnesses, as far as they don't need its places.

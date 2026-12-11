@@ -163,6 +163,12 @@ def main():
                                             ALONE=c.get("alone", "none")))
             used.add(c["layout"])
             n += 1
+        # row 31: watch queues
+        for name, c in w_configs(mod).items():
+            write_cfg(d, mod, name, c, dict(EXTRA, OBS=c.get("obs", False),
+                                            ALONE=c.get("alone", "none")))
+            used.add(c["layout"])
+            n += 1
         # row 29: failed confirms, -ENOMEM
         for name, c in c_configs().items():
             write_cfg(d, mod, name, c, dict(EXTRA, OBS=c.get("obs", False)))
@@ -415,6 +421,30 @@ CLAYOUTS = {
 }
 MLAYOUTS.update(CLAYOUTS)
 
+# Row 31: a watch queue (write() is -EXDEV and splice() doesn't take its
+# pipe, so a poster and readers).
+WLAYOUTS = {
+    "wq": dict(
+        desc="a watch queue: 3 notifications of 1 unit, posted without the pipe lock (with "
+             "it in the design); a read() of 2 units until EOF whose memory may need a page "
+             "fault or be missing; a read() of 1 unit until EOF; 2 slots",
+        slots=2, tasks=dict(y1=R("y", 1, ops=3), r1=R("r", 2, ops=0, flt="efault"),
+                            r2=R("r", 1, ops=0))),
+    "wqnb": dict(
+        desc="a watch queue: 2 notifications of 2 units; a read() of 1 unit until EOF, "
+             "which gives up on -ENOBUFS; a read() of 3 units until EOF that may fault; "
+             "1 slot",
+        slots=1, tasks=dict(y1=R("y", 2, ops=2), r1=R("r", 1, ops=0),
+                            r2=R("r", 3, ops=0, flt="slow"))),
+    "lwq": dict(
+        desc="liveness: a watch queue with 2 notifications of 1 unit; two read()s of 1 "
+             "unit until EOF that may fault; 1 slot",
+        slots=1, track=False, unfair=uio.ENV,
+        tasks=dict(y1=R("y", 1, ops=2), r1=R("r", 1, ops=0, flt="slow"),
+                   r2=R("r", 1, ops=0, flt="slow"))),
+}
+MLAYOUTS.update(WLAYOUTS)
+
 SLEEPER = {"starve": "w1", "starve3": "w1", "starver": "w1", "starvea": "w1",
            "starvev": "v1", "starvet": "t1", "starvef": "w1"}
 CALM = {"calmw": ["w1", "r1"], "calmv": ["v1", "r1"], "calmt": ["t1", "r1"],
@@ -577,6 +607,39 @@ def p_configs():
                            props=["NoLostWakeup"], spec="LiveSpec", deadlock=False,
                            expect="pass: comparison")
     out["lzb_alone_r1"] = dict(layout="lzb", sw=FIXED, fifo=None, invs=["TypeOK"],
+                               props=["Done_r1"], spec="LiveSpecSF", deadlock=False, alone="r1",
+                               expect="compare: whether a stall of the others keeps the task "
+                                      "from ending")
+    return out
+
+
+def w_configs(mod):
+    """Row 31."""
+    out = {}
+    wit = [("lossfault", "NeverLossFault", "the copy of the loss record faults")]
+    if mod != "PipeBase":
+        wit += [("losstaken", "NeverLossTaken", "someone else reports the loss while the "
+                                                "copy of the record faults"),
+                ("lossclaimed", "NeverLossClaimed", "a claimed notification gets the mark of "
+                                                    "a loss")]
+    for w, inv, what in wit:
+        out["wq_witness_" + w] = dict(layout="wq", sw=FIXED, fifo=None, invs=[inv], props=[],
+                                      spec=None, deadlock=False,
+                                      expect="violation: witness, %s" % what)
+    for lay in ["wq", "wqnb"]:
+        base = dict(layout=lay, sw=FIXED, fifo=None)
+        out[lay + "_safe"] = dict(base, invs=SHARED_INVS, props=[], spec=None, deadlock=True,
+                                  expect="pass: the invariants, no deadlock")
+        out[lay + "_obs"] = dict(base, invs=["TypeOK"], props=[], spec=None, deadlock=False,
+                                 obs=True, expect="pass: prints the outcomes")
+    out["wq_enabled"] = dict(layout="wq", sw=FIXED, fifo=None, invs=["CanStepOK", "CanEnvOK"],
+                             props=[], spec=None, deadlock=True,
+                             expect="pass: CanStep() and CanEnv() hold exactly when TLC finds "
+                                    "the steps enabled")
+    out["lwq_live"] = dict(layout="lwq", sw=FIXED, fifo=None, invs=["TypeOK"],
+                           props=["NoLostWakeup"], spec="LiveSpec", deadlock=False,
+                           expect="pass: comparison")
+    out["lwq_alone_r1"] = dict(layout="lwq", sw=FIXED, fifo=None, invs=["TypeOK"],
                                props=["Done_r1"], spec="LiveSpecSF", deadlock=False, alone="r1",
                                expect="compare: whether a stall of the others keeps the task "
                                       "from ending")

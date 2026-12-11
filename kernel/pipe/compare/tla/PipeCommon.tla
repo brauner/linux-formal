@@ -115,7 +115,7 @@ RoleOK == \A t \in Tasks : Role[t].k \in Kinds
 \* /dev/fuse takes from the read end; FIONREAD asks on a read end and
 \* F_GETPIPE_SZ on a write end (either works in the kernel).
 ReadEnd(t) == Role[t].k \in {"r", "d", "x", "n"}
-WriteEnd(t) == Role[t].k \in {"w", "f", "v", "t", "z", "g"}
+WriteEnd(t) == Role[t].k \in {"w", "f", "v", "t", "z", "g", "y"}
 
 \* A unit of data: who made it and its number, or just "x".
 Unit(t, i) == IF Track THEN <<t, i>> ELSE "x"
@@ -133,9 +133,17 @@ Units(t, from, n) == [i \in 1..n |-> Unit(t, from + i)]
 \* packet whole and ends, whatever of it didn't fit is gone.
 \* ce (row 29): a page cache buffer whose ->confirm() fails, -EIO for the
 \* reader that gets to it; it stays in the pipe.
-Buf(d, m) == [d |-> d, sp |-> PG - Len(d), m |-> m, k |-> FALSE, ce |-> FALSE]
-PBuf(d) == [d |-> d, sp |-> PG - Len(d), m |-> FALSE, k |-> TRUE, ce |-> FALSE]
-CBuf(d) == [d |-> d, sp |-> PG - Len(d), m |-> FALSE, k |-> FALSE, ce |-> TRUE]
+\* wh (row 31): a notification of a watch queue, which a read takes whole
+\* or not at all (PIPE_BUF_FLAG_WHOLE); ls: a notification was lost after
+\* this one (PIPE_BUF_FLAG_LOSS).
+Buf(d, m) == [d |-> d, sp |-> PG - Len(d), m |-> m, k |-> FALSE, ce |-> FALSE, wh |-> FALSE,
+              ls |-> FALSE]
+PBuf(d) == [d |-> d, sp |-> PG - Len(d), m |-> FALSE, k |-> TRUE, ce |-> FALSE, wh |-> FALSE,
+            ls |-> FALSE]
+CBuf(d) == [d |-> d, sp |-> PG - Len(d), m |-> FALSE, k |-> FALSE, ce |-> TRUE, wh |-> FALSE,
+            ls |-> FALSE]
+WBuf(d) == [d |-> d, sp |-> PG - Len(d), m |-> FALSE, k |-> FALSE, ce |-> FALSE, wh |-> TRUE,
+            ls |-> FALSE]
 Flat(r) == Cat([i \in DOMAIN r |-> r[i].d])
 
 Empty(pp) == pp.ring = <<>>
@@ -234,7 +242,7 @@ L0 == [op |-> 0, nx |-> 0, src |-> <<>>, opu |-> <<>>, len |-> 0,
        snap |-> <<>>, cpd |-> 0, rsv |-> 0, stg |-> <<>>, sav |-> 0,
        post |-> {}, after |-> "", nwk |-> FALSE, nsp |-> 0, io |-> 0,
        vp |-> <<>>, vmax |-> 0, retry |-> "",
-       tu |-> -1, tm |-> -1, kill |-> FALSE, sig |-> FALSE, cebuf |-> FALSE,
+       tu |-> -1, tm |-> -1, kill |-> FALSE, sig |-> FALSE, cebuf |-> FALSE, lf |-> FALSE,
        stk |-> <<>>, cpd0 |-> 0, got |-> <<>>]
 
 \* Where an operation starts.
@@ -248,13 +256,14 @@ BeginPc(t) == CASE Role[t].k = "w" -> "w_begin"
                 [] Role[t].k = "x" -> "x_begin"
                 [] Role[t].k \in {"g", "n"} -> "q_begin"
                 [] Role[t].k = "o" -> "o_begin"
+                [] Role[t].k = "y" -> "y_begin"
 
 Init ==
     /\ pc = [t \in Tasks |-> BeginPc(t)]
     /\ L = [t \in Tasks |-> L0]
     /\ p = [ring |-> <<>>, slots |-> Slots0, maxu |-> Slots0, rsv |-> 0,
             clm |-> 0, cown |-> NoTask, cw |-> FALSE, cflt |-> FALSE, nsp |-> FALSE,
-            nas |-> FALSE, rw |-> 0, rsvw |-> FALSE, rc |-> 0, wc |-> 0,
+            nas |-> FALSE, rw |-> 0, rsvw |-> FALSE, rc |-> 0, wc |-> 0, nl |-> FALSE,
             readers |-> Cardinality({t \in Tasks : ReadEnd(t)}),
             writers |-> Cardinality({t \in Tasks : WriteEnd(t)}),
             fasw |-> {t \in Tasks : WriteEnd(t) /\ Role[t].ew = "sigio"},
@@ -277,7 +286,7 @@ Init ==
 (* go into s.l.post and are done by Post.                                  *)
 (***************************************************************************)
 S0(t) == [t |-> t, p |-> p, l |-> L[t], now |-> {}, app |-> <<>>,
-          rem |-> <<>>, drop |-> <<>>, bad |-> {}, nxt |-> pc[t]]
+          rem |-> <<>>, drop |-> <<>>, lossu |-> <<>>, bad |-> {}, nxt |-> pc[t]]
 
 \* Go on to nxt with the pipe lock held (a mutex only).
 Hold(s, nxt) == [s EXCEPT !.nxt = nxt]
@@ -360,6 +369,35 @@ OIntr(t) ==
     /\ pc' = [pc EXCEPT ![t] = "o_ret"]
     /\ UNCHANGED <<q, ev, sg, h>>
 
+\* Row 31 of the coverage: a watch queue.  A task of kind "y" posts
+\* notifications into a pipe the way post_one_notification() does
+\* (kernel/watch_queue.c, PIPE_BUF_FLAG_WHOLE at 138 and PIPE_BUF_FLAG_LOSS
+\* at 156, the same at 55b53566aca7 and 0d883480335a), in mainline and the
+\* series with the spinlock of rd_wait and not the pipe mutex: a
+\* notification of Role.n units that a read takes whole, or, with the ring
+\* full, nothing and the mark ls on the last buffer.  Who takes that buffer
+\* out sets note_loss (p.nl, pipe_update_tail(), fs/pipe.c:284-285 at
+\* 55b53566aca7, 633-634 at 0d883480335a), and a read that finds note_loss
+\* at the top of its loop returns a loss record first (LossUnit, not data
+\* of the pipe; -ENOBUFS without room for it, which a read of whole units
+\* always has).  A notification that doesn't fit into the read is -ENOBUFS.
+\* The poster holds the write end: readers see EOF when it is done.
+LossUnit == <<"loss", 0>>
+WQ == \E u \in Tasks : Role[u].k = "y"
+YPost(s) ==
+    IF Len(s.p.ring) >= s.p.slots
+    THEN Unlock([s EXCEPT !.p.ring[Len(s.p.ring)].ls = TRUE, !.l.ret = 0, !.l.opu = <<>>],
+                {}, "y_ret")
+    ELSE LET d == [i \in 1..Role[s.t].n |-> Unit(s.t, s.l.nx + i)]
+         IN Unlock([s EXCEPT !.p.ring = Append(@, WBuf(d)), !.app = @ \o d,
+                             !.l.nx = @ + Role[s.t].n, !.l.ret = Role[s.t].n, !.l.opu = d],
+                   {"rd1", "sigr"}, "y_ret")
+\* The top of the loop of anon_pipe_read(): a loss to report first.
+RLoss(s) ==
+    IF s.l.len < 1 THEN [s EXCEPT !.l.err = IF s.l.ret = 0 THEN "ENOBUFS" ELSE @, !.l.len = 0]
+    ELSE [s EXCEPT !.p.nl = FALSE, !.lossu = @ \o <<LossUnit>>, !.l.ret = @ + 1,
+                   !.l.len = @ - 1]
+
 \* The signal: it wakes the task from a wait in the kernel.
 SigEnv(t) ==
     /\ Role[t].sig /\ ~L[t].sig /\ pc[t] \notin {"done", "fin"}
@@ -371,7 +409,7 @@ CanSig(t) == Role[t].sig /\ ~L[t].sig /\ pc[t] \notin {"done", "fin"}
 Commit(t, s) ==
     LET wk == Wakes(q, ev, sg, s.p, s.now)
     IN /\ p' = UnclMark(s.p, s.now)
-       /\ L' = [L EXCEPT ![t] = [s.l EXCEPT !.got = IF OBS THEN @ \o s.rem ELSE @]]
+       /\ L' = [L EXCEPT ![t] = [s.l EXCEPT !.got = IF OBS THEN @ \o s.lossu \o s.rem ELSE @]]
        \* a section that ends with the unlock may first sleep with the mutex
        \* held ("hs"), until the environment ends the sleep (MSleepEnd)
        /\ \E hs \in (IF SLEEPLOCK /\ Role[t].hs /\ s.nxt = "post" THEN BOOLEAN ELSE {FALSE}) :
@@ -404,10 +442,10 @@ RECURSIVE Batch(_, _, _)
 \* 0d883480335a).
 Batch(r, tot, i) ==
     IF i > Len(r) \/ tot = 0 \/ i > PIPE_DEF_BUFFERS
-       \/ (i > 1 /\ (r[i].k \/ r[i].d = <<>> \/ r[i].ce))
+       \/ (i > 1 /\ (r[i].k \/ r[i].wh \/ r[i].d = <<>> \/ r[i].ce))
     THEN <<>>
     ELSE LET k == Min(Len(r[i].d), tot)
-         IN <<SubSeq(r[i].d, 1, k)>> \o (IF r[i].k THEN <<>> ELSE Batch(r, tot - k, i + 1))
+         IN <<SubSeq(r[i].d, 1, k)>> \o (IF r[i].k \/ r[i].wh THEN <<>> ELSE Batch(r, tot - k, i + 1))
 
 \* Take the units of segs out of the tail after a batch: they must be the
 \* ones that were claimed.  Returns the pipe, the units, failed checks and
@@ -425,7 +463,8 @@ TakeSegs(pp, segs) ==
              rest == SubSeq(buf.d, c + 1, Len(buf.d))
              gone == buf.k \/ rest = <<>>
              pp1 == [pp EXCEPT !.ring = IF gone THEN Tail(@)
-                                        ELSE [@ EXCEPT ![1] = [@ EXCEPT !.d = rest]]]
+                                        ELSE [@ EXCEPT ![1] = [@ EXCEPT !.d = rest]],
+                               !.nl = @ \/ (gone /\ buf.ls)]
              mr == IF gone /\ Full(pp) THEN MadeRoom(pp1) ELSE [p |-> pp1, wake |-> FALSE]
              more == TakeSegs(mr.p, Tail(segs))
          IN [p |-> more.p, units |-> taken \o more.units,
@@ -668,7 +707,8 @@ FairEnv(t, K) ==
                           \/ (t = ALONE /\ k # "kill")
                           \/ (ALONE # "none" /\ k = "begin")}
 
-RetPcs == {"w_ret", "r_ret", "d_ret", "f_ret", "v_ret", "t_ret", "z_ret", "x_ret", "q_ret", "o_ret"}
+RetPcs == {"w_ret", "r_ret", "d_ret", "f_ret", "v_ret", "t_ret", "z_ret", "x_ret", "q_ret", "o_ret",
+           "y_ret"}
 \* What epoll_wait() (EPOLLET), poll() or SIGIO told a caller that doesn't
 \* block when it goes back to its call: for a read end EPOLLIN or EPOLLHUP,
 \* for a write end EPOLLOUT or EPOLLERR, as pipe_poll() sees the pipe then.

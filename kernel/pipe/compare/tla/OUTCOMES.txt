@@ -2,6 +2,13 @@
 == big: 2 outcomes
   r1: r=1{w1.1} r=1{w1.2} r=1{w1.3} r=1{w1.4} r=1{w2.1} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | w2: w=1{w2.1} done
   r1: r=1{w2.1} r=1{w1.1} r=1{w1.2} r=1{w1.3} r=1{w1.4} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | w2: w=1{w2.1} done
+== cerr: 6 outcomes
+  f1: f=2 done | r1: [r!EIO] done | w1: [w!EPIPE] done
+  f1: f=2 done | r1: [r!EIO] done | w1: w=1{w1.1} done
+  f1: f=2 done | r1: r=1{w1.1} [r!EIO] done | w1: w=1{w1.1} done
+  f1: f=2 done | r1: r=1{w1.1} r=2{f1.1 f1.2} r=0 done | w1: w=1{w1.1} done
+  f1: f=2 done | r1: r=2{f1.1 f1.2} r=1{w1.1} r=0 done | w1: w=1{w1.1} done
+  f1: f=2 done | r1: r=2{w1.1 f1.1} r=1{f1.2} r=0 done | w1: w=1{w1.1} done
 == drain: 8 outcomes
   d1: d=0 [d!EIO] done | r1: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
   d1: d=0 done | r1: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
@@ -333,6 +340,16 @@
   r1: r=2{w1.3 w1.4} r=0 done | r2: r=2{w1.1 w1.2} r=0 [epoll:hup r!EAGAIN] done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done
   r1: r=2{w1.3 w1.4} r=0 done | r2: r=2{w1.1 w1.2} r=0 [epoll:in r!EAGAIN] done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done
   r1: r=2{w1.3 w1.4} r=0 done | r2: r=2{w1.1 w1.2} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done
+== nomem: 3 outcomes
+  r1: r=1{w1.1} r=1{w1.2} r=1{w1.3} r=1{w2.1} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  r1: r=1{w2.1} r=0 done | w1: [w!ENOMEM] done | w2: w=1{w2.1} done
+  r1: r=1{w2.1} r=1{w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+== pkt: 2 outcomes
+  r1: r=1{w1.1} r=1{w1.3} r=1{w2.1} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  r1: r=1{w2.1} r=1{w1.1} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+== pktf: 2 outcomes
+  r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  r1: r=2{w1.1 w1.2} r=1{w1.3} r=1{w2.1} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
 == poll: 2 outcomes
   f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
   f1: f=1 f=0 done | r1: r=1{w1.1} r=1{w1.2} r=1{f1.1} r=0 done | w1: w=2{w1.1 w1.2} done
@@ -511,11 +528,79 @@
   r1: r=2{w1.1 w1.2} r=2{v1.1 v1.2} r=1{v1.3} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
   r1: r=2{w1.1 w1.2} r=2{v1.1 v1.2} r=1{v1.3} r=0 done | v1: v=3{v1.1 v1.2 v1.3} [v!EFAULT] done | w1: w=1{w1.1} w=1{w1.2} done
   r1: r=2{w1.1 w1.2} r=2{v1.1 v1.2} r=1{v1.3} r=0 done | v1: v=3{v1.1 v1.2 v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
+== wq: 44 outcomes
+  r1: r=0 [r!EFAULT] done | r2: r=1{y1.1} r=1{y1.2} r=1{loss.0} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=0 [r!EFAULT] done | r2: r=1{y1.1} r=1{y1.2} r=1{y1.3} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=0 done | r2: r=1{y1.1} r=1{y1.2} r=1{loss.0} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=0 done | r2: r=1{y1.1} r=1{y1.2} r=1{y1.3} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{loss.0} r=0 [r!EFAULT] done | r2: r=1{y1.1} r=1{y1.2} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{loss.0} r=0 done | r2: r=1{y1.1} r=1{y1.2} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.1} r=0 [r!EFAULT] done | r2: r=1{y1.2} r=1{loss.0} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.1} r=0 [r!EFAULT] done | r2: r=1{y1.2} r=1{y1.3} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.1} r=0 done | r2: r=1{y1.2} r=1{loss.0} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.1} r=0 done | r2: r=1{y1.2} r=1{y1.3} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.1} r=1{loss.0} r=0 [r!EFAULT] done | r2: r=1{y1.2} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.1} r=1{loss.0} r=0 done | r2: r=1{y1.2} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.1} r=1{y1.2} r=0 [r!EFAULT] done | r2: r=1{loss.0} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.1} r=1{y1.2} r=0 [r!EFAULT] done | r2: r=1{y1.3} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.1} r=1{y1.2} r=0 done | r2: r=1{loss.0} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.1} r=1{y1.2} r=0 done | r2: r=1{y1.3} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.1} r=1{y1.2} r=1{loss.0} r=0 [r!EFAULT] done | r2: r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.1} r=1{y1.2} r=1{loss.0} r=0 done | r2: r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.1} r=1{y1.2} r=1{y1.3} r=0 [r!EFAULT] done | r2: r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.1} r=1{y1.2} r=1{y1.3} r=0 done | r2: r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.1} r=1{y1.3} r=0 [r!EFAULT] done | r2: r=1{y1.2} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.1} r=1{y1.3} r=0 done | r2: r=1{y1.2} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.1} r=2{y1.2 y1.3} r=0 [r!EFAULT] done | r2: r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.1} r=2{y1.2 y1.3} r=0 done | r2: r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.2} r=0 [r!EFAULT] done | r2: r=1{y1.1} r=1{loss.0} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.2} r=0 [r!EFAULT] done | r2: r=1{y1.1} r=1{y1.3} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.2} r=0 done | r2: r=1{y1.1} r=1{loss.0} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.2} r=0 done | r2: r=1{y1.1} r=1{y1.3} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.2} r=1{loss.0} r=0 [r!EFAULT] done | r2: r=1{y1.1} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.2} r=1{loss.0} r=0 done | r2: r=1{y1.1} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.2} r=1{y1.3} r=0 [r!EFAULT] done | r2: r=1{y1.1} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.2} r=1{y1.3} r=0 done | r2: r=1{y1.1} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.3} r=0 [r!EFAULT] done | r2: r=1{y1.1} r=1{y1.2} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.3} r=0 done | r2: r=1{y1.1} r=1{y1.2} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=2{y1.1 y1.2} r=0 [r!EFAULT] done | r2: r=1{loss.0} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=2{y1.1 y1.2} r=0 [r!EFAULT] done | r2: r=1{y1.3} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=2{y1.1 y1.2} r=0 done | r2: r=1{loss.0} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=2{y1.1 y1.2} r=0 done | r2: r=1{y1.3} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=2{y1.1 y1.2} r=1{loss.0} r=0 [r!EFAULT] done | r2: r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=2{y1.1 y1.2} r=1{loss.0} r=0 done | r2: r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=2{y1.1 y1.2} r=1{y1.3} r=0 [r!EFAULT] done | r2: r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=2{y1.1 y1.2} r=1{y1.3} r=0 done | r2: r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=2{y1.2 y1.3} r=0 [r!EFAULT] done | r2: r=1{y1.1} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=2{y1.2 y1.3} r=0 done | r2: r=1{y1.1} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+== wqnb: 5 outcomes
+  r1: [r!ENOBUFS] done | r2: r=2{y1.1 y1.2} r=1{loss.0} r=0 done | y1: y=2{y1.1 y1.2} y=0 done
+  r1: [r!ENOBUFS] done | r2: r=2{y1.1 y1.2} r=2{y1.3 y1.4} r=0 done | y1: y=2{y1.1 y1.2} y=2{y1.3 y1.4} done
+  r1: r=0 done | r2: r=2{y1.1 y1.2} r=1{loss.0} r=0 done | y1: y=2{y1.1 y1.2} y=0 done
+  r1: r=0 done | r2: r=2{y1.1 y1.2} r=2{y1.3 y1.4} r=0 done | y1: y=2{y1.1 y1.2} y=2{y1.3 y1.4} done
+  r1: r=1{loss.0} r=0 done | r2: r=2{y1.1 y1.2} r=0 done | y1: y=2{y1.1 y1.2} y=0 done
+== zb: 9 outcomes
+  f1: f=1 f=1 done | r1: r=1{f1.1} r=1{f1.2} r=1{w1.1} r=0 done | w1: w=1{w1.1} done
+  f1: f=1 f=1 done | r1: r=1{f1.1} r=1{w1.1} r=1{f1.2} r=0 done | w1: w=1{w1.1} done
+  f1: f=1 f=1 done | r1: r=1{f1.1} r=2{f1.2 w1.1} r=0 done | w1: w=1{w1.1} done
+  f1: f=1 f=1 done | r1: r=1{f1.1} r=2{w1.1 f1.2} r=0 done | w1: w=1{w1.1} done
+  f1: f=1 f=1 done | r1: r=1{w1.1} r=1{f1.1} r=1{f1.2} r=0 done | w1: w=1{w1.1} done
+  f1: f=1 f=1 done | r1: r=1{w1.1} r=2{f1.1 f1.2} r=0 done | w1: w=1{w1.1} done
+  f1: f=1 f=1 done | r1: r=2{f1.1 f1.2} r=1{w1.1} r=0 done | w1: w=1{w1.1} done
+  f1: f=1 f=1 done | r1: r=2{f1.1 w1.1} r=1{f1.2} r=0 done | w1: w=1{w1.1} done
+  f1: f=1 f=1 done | r1: r=2{w1.1 f1.1} r=1{f1.2} r=0 done | w1: w=1{w1.1} done
 ######## series
 == big: 3 outcomes
   r1: r=1{w1.1} r=1{w1.2} r=1{w1.3} r=1{w1.4} r=1{w2.1} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | w2: w=1{w2.1} done
   r1: r=1{w1.1} r=1{w1.2} r=1{w2.1} r=1{w1.3} r=1{w1.4} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | w2: w=1{w2.1} done
   r1: r=1{w2.1} r=1{w1.1} r=1{w1.2} r=1{w1.3} r=1{w1.4} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | w2: w=1{w2.1} done
+== cerr: 6 outcomes
+  f1: f=2 done | r1: [r!EIO] done | w1: [w!EPIPE] done
+  f1: f=2 done | r1: [r!EIO] done | w1: w=1{w1.1} done
+  f1: f=2 done | r1: r=1{w1.1} [r!EIO] done | w1: w=1{w1.1} done
+  f1: f=2 done | r1: r=1{w1.1} r=2{f1.1 f1.2} r=0 done | w1: w=1{w1.1} done
+  f1: f=2 done | r1: r=2{f1.1 f1.2} r=1{w1.1} r=0 done | w1: w=1{w1.1} done
+  f1: f=2 done | r1: r=2{w1.1 f1.1} r=1{f1.2} r=0 done | w1: w=1{w1.1} done
 == drain: 8 outcomes
   d1: d=0 [d!EIO] done | r1: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
   d1: d=0 done | r1: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
@@ -927,6 +1012,16 @@
   r1: r=2{w1.3 w1.4} r=0 done | r2: r=2{w1.1 w1.2} r=0 [epoll:hup r!EAGAIN] done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done
   r1: r=2{w1.3 w1.4} r=0 done | r2: r=2{w1.1 w1.2} r=0 [epoll:in r!EAGAIN] done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done
   r1: r=2{w1.3 w1.4} r=0 done | r2: r=2{w1.1 w1.2} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done
+== nomem: 3 outcomes
+  r1: r=1{w1.1} r=1{w1.2} r=1{w1.3} r=1{w2.1} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  r1: r=1{w2.1} r=0 done | w1: [w!ENOMEM] done | w2: w=1{w2.1} done
+  r1: r=1{w2.1} r=1{w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+== pkt: 2 outcomes
+  r1: r=1{w1.1} r=1{w1.3} r=1{w2.1} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  r1: r=1{w2.1} r=1{w1.1} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+== pktf: 2 outcomes
+  r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  r1: r=2{w1.1 w1.2} r=1{w1.3} r=1{w2.1} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
 == poll: 3 outcomes
   f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [poll:out w!EAGAIN] done
   f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
@@ -1136,11 +1231,79 @@
   r1: r=2{w1.1 w1.2} r=2{v1.1 v1.2} r=1{v1.3} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
   r1: r=2{w1.1 w1.2} r=2{v1.1 v1.2} r=1{v1.3} r=0 done | v1: v=3{v1.1 v1.2 v1.3} [v!EFAULT] done | w1: w=1{w1.1} w=1{w1.2} done
   r1: r=2{w1.1 w1.2} r=2{v1.1 v1.2} r=1{v1.3} r=0 done | v1: v=3{v1.1 v1.2 v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
+== wq: 44 outcomes
+  r1: r=0 [r!EFAULT] done | r2: r=1{y1.1} r=1{y1.2} r=1{loss.0} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=0 [r!EFAULT] done | r2: r=1{y1.1} r=1{y1.2} r=1{y1.3} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=0 done | r2: r=1{y1.1} r=1{y1.2} r=1{loss.0} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=0 done | r2: r=1{y1.1} r=1{y1.2} r=1{y1.3} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{loss.0} r=0 [r!EFAULT] done | r2: r=1{y1.1} r=1{y1.2} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{loss.0} r=0 done | r2: r=1{y1.1} r=1{y1.2} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.1} r=0 [r!EFAULT] done | r2: r=1{y1.2} r=1{loss.0} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.1} r=0 [r!EFAULT] done | r2: r=1{y1.2} r=1{y1.3} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.1} r=0 done | r2: r=1{y1.2} r=1{loss.0} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.1} r=0 done | r2: r=1{y1.2} r=1{y1.3} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.1} r=1{loss.0} r=0 [r!EFAULT] done | r2: r=1{y1.2} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.1} r=1{loss.0} r=0 done | r2: r=1{y1.2} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.1} r=1{y1.2} r=0 [r!EFAULT] done | r2: r=1{loss.0} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.1} r=1{y1.2} r=0 [r!EFAULT] done | r2: r=1{y1.3} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.1} r=1{y1.2} r=0 done | r2: r=1{loss.0} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.1} r=1{y1.2} r=0 done | r2: r=1{y1.3} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.1} r=1{y1.2} r=1{loss.0} r=0 [r!EFAULT] done | r2: r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.1} r=1{y1.2} r=1{loss.0} r=0 done | r2: r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.1} r=1{y1.2} r=1{y1.3} r=0 [r!EFAULT] done | r2: r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.1} r=1{y1.2} r=1{y1.3} r=0 done | r2: r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.1} r=1{y1.3} r=0 [r!EFAULT] done | r2: r=1{y1.2} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.1} r=1{y1.3} r=0 done | r2: r=1{y1.2} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.1} r=2{y1.2 y1.3} r=0 [r!EFAULT] done | r2: r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.1} r=2{y1.2 y1.3} r=0 done | r2: r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.2} r=0 [r!EFAULT] done | r2: r=1{y1.1} r=1{loss.0} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.2} r=0 [r!EFAULT] done | r2: r=1{y1.1} r=1{y1.3} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.2} r=0 done | r2: r=1{y1.1} r=1{loss.0} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.2} r=0 done | r2: r=1{y1.1} r=1{y1.3} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.2} r=1{loss.0} r=0 [r!EFAULT] done | r2: r=1{y1.1} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.2} r=1{loss.0} r=0 done | r2: r=1{y1.1} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.2} r=1{y1.3} r=0 [r!EFAULT] done | r2: r=1{y1.1} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.2} r=1{y1.3} r=0 done | r2: r=1{y1.1} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.3} r=0 [r!EFAULT] done | r2: r=1{y1.1} r=1{y1.2} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.3} r=0 done | r2: r=1{y1.1} r=1{y1.2} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=2{y1.1 y1.2} r=0 [r!EFAULT] done | r2: r=1{loss.0} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=2{y1.1 y1.2} r=0 [r!EFAULT] done | r2: r=1{y1.3} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=2{y1.1 y1.2} r=0 done | r2: r=1{loss.0} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=2{y1.1 y1.2} r=0 done | r2: r=1{y1.3} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=2{y1.1 y1.2} r=1{loss.0} r=0 [r!EFAULT] done | r2: r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=2{y1.1 y1.2} r=1{loss.0} r=0 done | r2: r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=2{y1.1 y1.2} r=1{y1.3} r=0 [r!EFAULT] done | r2: r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=2{y1.1 y1.2} r=1{y1.3} r=0 done | r2: r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=2{y1.2 y1.3} r=0 [r!EFAULT] done | r2: r=1{y1.1} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=2{y1.2 y1.3} r=0 done | r2: r=1{y1.1} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+== wqnb: 5 outcomes
+  r1: [r!ENOBUFS] done | r2: r=2{y1.1 y1.2} r=1{loss.0} r=0 done | y1: y=2{y1.1 y1.2} y=0 done
+  r1: [r!ENOBUFS] done | r2: r=2{y1.1 y1.2} r=2{y1.3 y1.4} r=0 done | y1: y=2{y1.1 y1.2} y=2{y1.3 y1.4} done
+  r1: r=0 done | r2: r=2{y1.1 y1.2} r=1{loss.0} r=0 done | y1: y=2{y1.1 y1.2} y=0 done
+  r1: r=0 done | r2: r=2{y1.1 y1.2} r=2{y1.3 y1.4} r=0 done | y1: y=2{y1.1 y1.2} y=2{y1.3 y1.4} done
+  r1: r=1{loss.0} r=0 done | r2: r=2{y1.1 y1.2} r=0 done | y1: y=2{y1.1 y1.2} y=0 done
+== zb: 9 outcomes
+  f1: f=1 f=1 done | r1: r=1{f1.1} r=1{f1.2} r=1{w1.1} r=0 done | w1: w=1{w1.1} done
+  f1: f=1 f=1 done | r1: r=1{f1.1} r=1{w1.1} r=1{f1.2} r=0 done | w1: w=1{w1.1} done
+  f1: f=1 f=1 done | r1: r=1{f1.1} r=2{f1.2 w1.1} r=0 done | w1: w=1{w1.1} done
+  f1: f=1 f=1 done | r1: r=1{f1.1} r=2{w1.1 f1.2} r=0 done | w1: w=1{w1.1} done
+  f1: f=1 f=1 done | r1: r=1{w1.1} r=1{f1.1} r=1{f1.2} r=0 done | w1: w=1{w1.1} done
+  f1: f=1 f=1 done | r1: r=1{w1.1} r=2{f1.1 f1.2} r=0 done | w1: w=1{w1.1} done
+  f1: f=1 f=1 done | r1: r=2{f1.1 f1.2} r=1{w1.1} r=0 done | w1: w=1{w1.1} done
+  f1: f=1 f=1 done | r1: r=2{f1.1 w1.1} r=1{f1.2} r=0 done | w1: w=1{w1.1} done
+  f1: f=1 f=1 done | r1: r=2{w1.1 f1.1} r=1{f1.2} r=0 done | w1: w=1{w1.1} done
 ######## design
 == big: 3 outcomes
   r1: r=1{w1.1} r=1{w1.2} r=1{w1.3} r=1{w1.4} r=1{w2.1} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | w2: w=1{w2.1} done
   r1: r=1{w1.1} r=1{w1.2} r=1{w2.1} r=1{w1.3} r=1{w1.4} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | w2: w=1{w2.1} done
   r1: r=1{w2.1} r=1{w1.1} r=1{w1.2} r=1{w1.3} r=1{w1.4} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | w2: w=1{w2.1} done
+== cerr: 6 outcomes
+  f1: f=2 done | r1: [r!EIO] done | w1: [w!EPIPE] done
+  f1: f=2 done | r1: [r!EIO] done | w1: w=1{w1.1} done
+  f1: f=2 done | r1: r=1{w1.1} [r!EIO] done | w1: w=1{w1.1} done
+  f1: f=2 done | r1: r=1{w1.1} r=2{f1.1 f1.2} r=0 done | w1: w=1{w1.1} done
+  f1: f=2 done | r1: r=2{f1.1 f1.2} r=1{w1.1} r=0 done | w1: w=1{w1.1} done
+  f1: f=2 done | r1: r=2{w1.1 f1.1} r=1{f1.2} r=0 done | w1: w=1{w1.1} done
 == drain: 8 outcomes
   d1: d=0 [d!EIO] done | r1: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
   d1: d=0 done | r1: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
@@ -1555,6 +1718,19 @@
   r1: r=2{w1.3 w1.4} r=0 done | r2: r=2{w1.1 w1.2} r=0 [epoll:hup r!EAGAIN] done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done
   r1: r=2{w1.3 w1.4} r=0 done | r2: r=2{w1.1 w1.2} r=0 [epoll:in r!EAGAIN] done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done
   r1: r=2{w1.3 w1.4} r=0 done | r2: r=2{w1.1 w1.2} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done
+== nomem: 4 outcomes
+  r1: r=1{w1.1} r=1{w1.2} r=1{w1.3} r=1{w2.1} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  r1: r=1{w1.1} r=1{w1.2} r=1{w2.1} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  r1: r=1{w2.1} r=0 done | w1: [w!ENOMEM] done | w2: w=1{w2.1} done
+  r1: r=1{w2.1} r=1{w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+== pkt: 3 outcomes
+  r1: r=1{w1.1} r=1{w1.3} r=1{w2.1} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  r1: r=1{w1.1} r=1{w2.1} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  r1: r=1{w2.1} r=1{w1.1} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+== pktf: 3 outcomes
+  r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  r1: r=2{w1.1 w1.2} r=1{w1.3} r=1{w2.1} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  r1: r=2{w1.1 w1.2} r=1{w2.1} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
 == poll: 3 outcomes
   f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [poll:out w!EAGAIN] done
   f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
@@ -1768,6 +1944,67 @@
   r1: r=2{w1.1 w1.2} r=2{v1.1 v1.2} r=1{v1.3} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
   r1: r=2{w1.1 w1.2} r=2{v1.1 v1.2} r=1{v1.3} r=0 done | v1: v=3{v1.1 v1.2 v1.3} [v!EFAULT] done | w1: w=1{w1.1} w=1{w1.2} done
   r1: r=2{w1.1 w1.2} r=2{v1.1 v1.2} r=1{v1.3} r=0 done | v1: v=3{v1.1 v1.2 v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
+== wq: 44 outcomes
+  r1: r=0 [r!EFAULT] done | r2: r=1{y1.1} r=1{y1.2} r=1{loss.0} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=0 [r!EFAULT] done | r2: r=1{y1.1} r=1{y1.2} r=1{y1.3} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=0 done | r2: r=1{y1.1} r=1{y1.2} r=1{loss.0} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=0 done | r2: r=1{y1.1} r=1{y1.2} r=1{y1.3} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{loss.0} r=0 [r!EFAULT] done | r2: r=1{y1.1} r=1{y1.2} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{loss.0} r=0 done | r2: r=1{y1.1} r=1{y1.2} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.1} r=0 [r!EFAULT] done | r2: r=1{y1.2} r=1{loss.0} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.1} r=0 [r!EFAULT] done | r2: r=1{y1.2} r=1{y1.3} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.1} r=0 done | r2: r=1{y1.2} r=1{loss.0} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.1} r=0 done | r2: r=1{y1.2} r=1{y1.3} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.1} r=1{loss.0} r=0 [r!EFAULT] done | r2: r=1{y1.2} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.1} r=1{loss.0} r=0 done | r2: r=1{y1.2} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.1} r=1{y1.2} r=0 [r!EFAULT] done | r2: r=1{loss.0} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.1} r=1{y1.2} r=0 [r!EFAULT] done | r2: r=1{y1.3} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.1} r=1{y1.2} r=0 done | r2: r=1{loss.0} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.1} r=1{y1.2} r=0 done | r2: r=1{y1.3} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.1} r=1{y1.2} r=1{loss.0} r=0 [r!EFAULT] done | r2: r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.1} r=1{y1.2} r=1{loss.0} r=0 done | r2: r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.1} r=1{y1.2} r=1{y1.3} r=0 [r!EFAULT] done | r2: r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.1} r=1{y1.2} r=1{y1.3} r=0 done | r2: r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.1} r=1{y1.3} r=0 [r!EFAULT] done | r2: r=1{y1.2} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.1} r=1{y1.3} r=0 done | r2: r=1{y1.2} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.1} r=2{y1.2 y1.3} r=0 [r!EFAULT] done | r2: r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.1} r=2{y1.2 y1.3} r=0 done | r2: r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.2} r=0 [r!EFAULT] done | r2: r=1{y1.1} r=1{loss.0} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.2} r=0 [r!EFAULT] done | r2: r=1{y1.1} r=1{y1.3} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.2} r=0 done | r2: r=1{y1.1} r=1{loss.0} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.2} r=0 done | r2: r=1{y1.1} r=1{y1.3} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.2} r=1{loss.0} r=0 [r!EFAULT] done | r2: r=1{y1.1} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.2} r=1{loss.0} r=0 done | r2: r=1{y1.1} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.2} r=1{y1.3} r=0 [r!EFAULT] done | r2: r=1{y1.1} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.2} r=1{y1.3} r=0 done | r2: r=1{y1.1} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.3} r=0 [r!EFAULT] done | r2: r=1{y1.1} r=1{y1.2} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.3} r=0 done | r2: r=1{y1.1} r=1{y1.2} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=2{y1.1 y1.2} r=0 [r!EFAULT] done | r2: r=1{loss.0} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=2{y1.1 y1.2} r=0 [r!EFAULT] done | r2: r=1{y1.3} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=2{y1.1 y1.2} r=0 done | r2: r=1{loss.0} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=2{y1.1 y1.2} r=0 done | r2: r=1{y1.3} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=2{y1.1 y1.2} r=1{loss.0} r=0 [r!EFAULT] done | r2: r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=2{y1.1 y1.2} r=1{loss.0} r=0 done | r2: r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=2{y1.1 y1.2} r=1{y1.3} r=0 [r!EFAULT] done | r2: r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=2{y1.1 y1.2} r=1{y1.3} r=0 done | r2: r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=2{y1.2 y1.3} r=0 [r!EFAULT] done | r2: r=1{y1.1} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=2{y1.2 y1.3} r=0 done | r2: r=1{y1.1} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+== wqnb: 5 outcomes
+  r1: [r!ENOBUFS] done | r2: r=2{y1.1 y1.2} r=1{loss.0} r=0 done | y1: y=2{y1.1 y1.2} y=0 done
+  r1: [r!ENOBUFS] done | r2: r=2{y1.1 y1.2} r=2{y1.3 y1.4} r=0 done | y1: y=2{y1.1 y1.2} y=2{y1.3 y1.4} done
+  r1: r=0 done | r2: r=2{y1.1 y1.2} r=1{loss.0} r=0 done | y1: y=2{y1.1 y1.2} y=0 done
+  r1: r=0 done | r2: r=2{y1.1 y1.2} r=2{y1.3 y1.4} r=0 done | y1: y=2{y1.1 y1.2} y=2{y1.3 y1.4} done
+  r1: r=1{loss.0} r=0 done | r2: r=2{y1.1 y1.2} r=0 done | y1: y=2{y1.1 y1.2} y=0 done
+== zb: 9 outcomes
+  f1: f=1 f=1 done | r1: r=1{f1.1} r=1{f1.2} r=1{w1.1} r=0 done | w1: w=1{w1.1} done
+  f1: f=1 f=1 done | r1: r=1{f1.1} r=1{w1.1} r=1{f1.2} r=0 done | w1: w=1{w1.1} done
+  f1: f=1 f=1 done | r1: r=1{f1.1} r=2{f1.2 w1.1} r=0 done | w1: w=1{w1.1} done
+  f1: f=1 f=1 done | r1: r=1{f1.1} r=2{w1.1 f1.2} r=0 done | w1: w=1{w1.1} done
+  f1: f=1 f=1 done | r1: r=1{w1.1} r=1{f1.1} r=1{f1.2} r=0 done | w1: w=1{w1.1} done
+  f1: f=1 f=1 done | r1: r=1{w1.1} r=2{f1.1 f1.2} r=0 done | w1: w=1{w1.1} done
+  f1: f=1 f=1 done | r1: r=2{f1.1 f1.2} r=1{w1.1} r=0 done | w1: w=1{w1.1} done
+  f1: f=1 f=1 done | r1: r=2{f1.1 w1.1} r=1{f1.2} r=0 done | w1: w=1{w1.1} done
+  f1: f=1 f=1 done | r1: r=2{w1.1 f1.1} r=1{f1.2} r=0 done | w1: w=1{w1.1} done
 ######## seriesb2
 == short: 2 outcomes
   f1: f=0 done | r1: r=1{v1.1} r=1{v1.2} r=1{v1.3} r=1{v1.4} r=0 done | v1: v=2{v1.1 v1.2} v=2{v1.3 v1.4} [epoll:out] done

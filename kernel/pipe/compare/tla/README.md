@@ -45,6 +45,28 @@ fairness, so that only a holder that never lets go keeps someone out, not
 an unlucky schedule of an unfair mutex. kernel/pipe/mainline's
 configurations run with all three.
 
+## Watch queues
+
+A task of kind `y` posts notifications into the pipe the way
+post_one_notification() does: in mainline and the series with the
+spinlock of rd_wait and not the pipe mutex, so also while a reader holds
+the mutex, in the design under the pipe lock, which is that spinlock. A
+notification is a buffer of Role.n units that a read takes whole (`wh`)
+or not at all: -ENOBUFS if it doesn't fit, and the read gives up then.
+With the ring full the notification is lost and the last buffer gets the
+mark `ls`; whoever takes that buffer out sets note_loss (`p.nl`), and a
+read that finds note_loss at the top of its loop returns a loss record
+(`LossUnit`) first. The copy of the loss record may fault like the copy
+of a buffer: in mainline with the mutex held, in the series without the
+lock once the copy with page faults disabled came up short
+(anon_pipe_read_loss_fault()), in the design always without the lock;
+then the record counts unless someone else reported the loss meanwhile.
+The batch of a read that faults is one notification, and the read isn't
+cut to what was in the pipe at its first fault (pipe_tail_bytes()). The
+poster holds the write end. write() (-EXDEV), splice() (which doesn't
+take the pipe of a watch queue) and the notes running out (another way
+to lose a notification) aren't modelled. `wq`, `wqnb`, `lwq`.
+
 ## Failed confirms and allocations
 
 A splice source whose role has `ce` may hand out a page cache buffer

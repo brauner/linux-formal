@@ -19,7 +19,8 @@ NoLostWakeup == \A t \in Tasks : SleepsOn(t, LockFree(t)) ~> ~SleepsOn(t, LockFr
 \* The steps that take the pipe lock: every action whose step is Commit().
 LockPcs == {"w_lock", "w_relock", "w_flock", "r_lock", "r_relock", "r_frelock",
             "d_lock", "d_wrelock", "d_relock", "f_lock", "f_wrelock", "f_link",
-            "v_lock", "v_wrelock", "v_link", "t_plock", "t_wrelock", "t_lock", "z_lock", "x_lock", "q_lock", "o_lock", "o_relock"}
+            "v_lock", "v_wrelock", "v_link", "t_plock", "t_wrelock", "t_lock", "z_lock", "x_lock", "q_lock", "o_lock", "o_relock",
+            "r_lrelock"}
 
 (***************************************************************************)
 (* write(): anon_pipe_write() and anon_pipe_write_fault().                 *)
@@ -201,18 +202,34 @@ REmpty(s) ==
        ELSE Unlock(s, {}, "r_wait")
 
 \* The for (;;) of anon_pipe_read().  fk as for WLoop().
+\* pipe_read_unlock() (fs/pipe.c:534-550) before the copy of the loss
+\* record: the writers owed a wakeup, and the next reader if this one was
+\* woken and there is something it can take.
+RLossUnlock(s, after) ==
+    LET pay == FIX_PAY /\ s.l.wwr
+        pass == FIX_PASS_ON /\ s.l.wn /\ s.p.clm = 0 /\ ~Empty(s.p)
+    IN Unlock([s EXCEPT !.l.wwr = IF pay THEN FALSE ELSE @, !.l.wn = IF pass THEN FALSE ELSE @],
+              (IF pay THEN {"wr1", "sigw"} ELSE {}) \cup (IF pass THEN {"rd1"} ELSE {}), after)
+
 RECURSIVE RLoop(_, _)
 RLoop(s, fk) ==
     LET pp == s.p
         l == s.l
-    IN IF ~Empty(pp) /\ pp.clm = 0 /\ pp.ring[1].ce THEN
+    IN IF pp.nl THEN
+          \* the copy of the loss record with page faults disabled came up
+          \* short (fs/pipe.c:779-815): anon_pipe_read_loss_fault()
+          IF fk = 0 THEN RLossUnlock(s, "r_lfault")
+          ELSE LET s1 == RLoss(s) IN IF s1.l.len = 0 THEN ROut(s1) ELSE RLoop(s1, fk - 1)
+       ELSE IF ~Empty(pp) /\ pp.clm = 0 /\ pp.ring[1].ce THEN
           ROut([s EXCEPT !.l.err = IF l.ret = 0 THEN "EIO" ELSE @])
+       ELSE IF ~Empty(pp) /\ pp.clm = 0 /\ pp.ring[1].wh /\ Len(pp.ring[1].d) > l.len THEN
+          ROut([s EXCEPT !.l.err = IF l.ret = 0 THEN "ENOBUFS" ELSE @])
        ELSE IF ~Empty(pp) /\ pp.clm = 0 THEN
         LET buf == pp.ring[1]
             chars == Min(Len(buf.d), l.len)
         IN IF (l.flt \/ fk = 0) /\ chars > 0 THEN
               \* The copy came up short: a batch without the lock.
-              LET tot == IF l.flt THEN l.len ELSE Min(Len(Flat(pp.ring)), l.len)
+              LET tot == IF l.flt \/ WQ THEN l.len ELSE Min(Len(Flat(pp.ring)), l.len)
                   segs == Batch(pp.ring, tot, 1)
                   pay == FIX_PAY /\ l.wwr
               IN Unlock([s EXCEPT !.p = IF FIX_CLAIM THEN [pp EXCEPT !.clm = Len(segs),
@@ -226,7 +243,8 @@ RLoop(s, fk) ==
                   rest == SubSeq(buf.d, chars + 1, Len(buf.d))
                   gone == buf.k \/ rest = <<>>
                   pp1 == [pp EXCEPT !.ring = IF gone THEN Tail(@)
-                                             ELSE [@ EXCEPT ![1] = [@ EXCEPT !.d = rest]]]
+                                             ELSE [@ EXCEPT ![1] = [@ EXCEPT !.d = rest]],
+                                    !.nl = @ \/ (gone /\ buf.ls)]
                   mr == IF gone /\ Full(pp) THEN MadeRoom(pp1)
                         ELSE [p |-> pp1, wake |-> FALSE]
                   s1 == [s EXCEPT !.p = mr.p, !.rem = @ \o taken, !.l.ret = @ + chars,
@@ -237,6 +255,11 @@ RLoop(s, fk) ==
                  ELSE IF ~Empty(s1.p) THEN RLoop(s1, fk - 1)
                  ELSE REmpty(s1)
        ELSE REmpty([s EXCEPT !.p = ClaimedMark(pp)])
+
+RLRelock(s, ok) ==
+    IF ~ok THEN ROut([s EXCEPT !.l.err = IF s.l.ret = 0 THEN "EFAULT" ELSE @])
+    ELSE IF s.p.nl THEN LET s1 == RLoss(s) IN IF s1.l.len = 0 THEN ROut(s1) ELSE RLoop(s1, -1)
+    ELSE RLoop(s, -1)
 
 \* After the copy of a batch: pipe_lock(), take out what was copied, the
 \* end of the claim with its wakeup (pipe_unclaim(), the pipe locked), go on.
@@ -501,7 +524,7 @@ Fin(t) ==
 \* A killed task that is between calls or waits in userspace exits.
 DiePcs == {"w_begin", "r_begin", "d_begin", "f_begin", "v_begin", "t_begin", "z_begin",
            "e_wait", "e_mark", "e_mark2", "e_poll", "e_pmark", "e_pmark2", "e_psleep",
-           "e_pdone", "e_sig", "x_begin", "q_begin", "o_begin"}
+           "e_pdone", "e_sig", "x_begin", "q_begin", "o_begin", "y_begin"}
 Die(t) ==
     /\ pc[t] \in DiePcs /\ L[t].kill
     /\ q' = [n \in {"rd", "wr"} |-> [q[n] EXCEPT !.pl = @ \ {t}]]
@@ -630,12 +653,27 @@ R_FCopy(t) ==
 
 R_FRelock(t) == At(t, "r_frelock") /\ Commit(t, RFRelock(S0(t)))
 
+\* anon_pipe_read_loss_fault() (fs/pipe.c:717-744): the loss record with
+\* page faults, without the lock; with "efault" the copy may fail.  Then
+\* the lock, and the record counts unless someone else reported the loss
+\* meanwhile.
+R_LFault(t) ==
+    /\ At(t, "r_lfault") /\ Env("fault")
+    /\ \E ok \in (IF Role[t].flt = "efault" THEN BOOLEAN ELSE {TRUE}) :
+          L' = [L EXCEPT ![t].werr = IF ok THEN "" ELSE "EFAULT"]
+    /\ Go(t, "r_lrelock")
+    /\ UNCHANGED <<p, q, ev, sg, h>>
+
+R_LRelock(t) ==
+    /\ At(t, "r_lrelock")
+    /\ Commit(t, RLRelock([S0(t) EXCEPT !.l.werr = ""], L[t].werr = ""))
+
 R_Ret(t) ==
     /\ At(t, "r_ret")
     /\ LET l == L[t]
            eof == l.ret = 0 /\ l.err = ""
            go == IF l.kill THEN "fin"
-                 ELSE IF l.err = "EIO" THEN "fin"
+                 ELSE IF l.err \in {"EIO", "ENOBUFS"} THEN "fin"
                  ELSE IF l.err = "EAGAIN" THEN EdgePc(t)
                  ELSE IF l.err \in {"ERESTARTSYS", "EINTR"} THEN "r_lock"
                  ELSE IF eof /\ Role[t].ops = 0 THEN "fin"
@@ -1053,6 +1091,24 @@ O_Ret(t) ==
 O_Lock(t) == At(t, "o_lock") /\ Commit(t, OOpen(S0(t)))
 O_Relock(t) == At(t, "o_relock") /\ Commit(t, Unlock(S0(t), {}, "o_ret"))
 
+\* A watch queue posts notifications, see YPost().
+Y_Begin(t) ==
+    /\ At(t, "y_begin") /\ Env("begin")
+    /\ IF More(t) /\ ~L[t].kill
+       THEN L' = [L EXCEPT ![t].op = IF Role[t].loop THEN @ ELSE @ + 1, ![t].err = ""]
+            /\ Go(t, "y_post")
+       ELSE Go(t, "fin") /\ UNCHANGED L
+    /\ UNCHANGED <<p, q, ev, sg, h>>
+
+Y_Ret(t) ==
+    /\ At(t, "y_ret")
+    /\ Go(t, IF L[t].kill THEN "fin" ELSE NextOp(t))
+    /\ L' = [L EXCEPT ![t].got = <<>>, ![t].sig = FALSE, ![t].err = "", ![t].ret = 0]
+    /\ UNCHANGED <<p, q, ev, sg, h>>
+
+\* The spinlock of rd_wait, not the pipe lock: nobody waits for the mutex.
+Y_Post(t) == At(t, "y_post") /\ Commit(t, YPost(S0(t)))
+
 TaskStep(t) ==
     \/ Post(t) \/ Fin(t) \/ Die(t)
     \/ W_Lock(t) \/ W_Wait(t) \/ W_Wait2(t) \/ W_Relock(t) \/ W_FLock(t) \/ W_Ret(t)
@@ -1066,6 +1122,7 @@ TaskStep(t) ==
     \/ X_Lock(t) \/ X_WCl(t) \/ X_Ret(t)
     \/ Q_Lock(t) \/ Q_Ret(t)
     \/ O_Lock(t) \/ O_Wait(t) \/ O_Relock(t) \/ OIntr(t) \/ O_Ret(t)
+    \/ Y_Post(t) \/ Y_Ret(t) \/ R_LRelock(t)
     \/ E_Wait(t) \/ E_Mark(t) \/ E_Mark2(t) \/ E_Poll(t) \/ E_PMark(t) \/ E_PMark2(t)
     \/ E_PSleep(t)
     \/ E_PDone(t) \/ E_Sig(t)
@@ -1073,8 +1130,8 @@ TaskStep(t) ==
 \* Steps decided by the environment, by kind.
 EnvStep(t, kind) ==
     CASE kind = "begin" -> W_Begin(t) \/ R_Begin(t) \/ D_Begin(t) \/ F_Begin(t)
-                           \/ V_Begin(t) \/ T_Begin(t) \/ Z_Begin(t) \/ X_Begin(t) \/ Q_Begin(t) \/ O_Begin(t)
-      [] kind = "fault" -> W_FCopy(t) \/ R_FCopy(t) \/ V_Get(t)
+                           \/ V_Begin(t) \/ T_Begin(t) \/ Z_Begin(t) \/ X_Begin(t) \/ Q_Begin(t) \/ O_Begin(t) \/ Y_Begin(t)
+      [] kind = "fault" -> W_FCopy(t) \/ R_FCopy(t) \/ V_Get(t) \/ R_LFault(t)
       [] kind = "io"    -> D_IO(t)
       [] kind = "src"   -> F_Read(t)
       [] kind = "kill"  -> Kill(t)
@@ -1109,9 +1166,10 @@ AlwaysPcs == {"post", "w_lock", "w_wait2", "w_relock", "w_flock", "w_ret",
               "v_lock", "v_wait2", "v_wrelock", "v_link", "v_ret",
               "t_prep", "t_plock", "t_wait2", "t_wrelock", "t_lock", "t_ret",
               "z_lock", "z_ret", "e_mark", "e_mark2", "e_poll", "e_pmark", "e_pmark2",
-              "e_pdone", "x_ret", "x_lock", "q_ret", "q_lock", "o_ret", "o_intr", "o_lock", "o_relock"}
+              "e_pdone", "x_ret", "x_lock", "q_ret", "q_lock", "o_ret", "o_intr", "o_lock", "o_relock", "y_post", "y_ret",
+              "r_lrelock"}
 WaitPcs == {"w_wait", "f_wait", "v_wait", "t_wait", "r_wait", "d_wait", "z_wcl", "z_wrs", "x_wcl", "o_wait"}
-BeginPcs == {"w_begin", "r_begin", "d_begin", "f_begin", "v_begin", "t_begin", "z_begin", "x_begin", "q_begin", "o_begin"}
+BeginPcs == {"w_begin", "r_begin", "d_begin", "f_begin", "v_begin", "t_begin", "z_begin", "x_begin", "q_begin", "o_begin", "y_begin"}
 
 CanStep0(t) ==
     \/ pc[t] \in AlwaysPcs
@@ -1126,7 +1184,7 @@ CanStep(t) == CanStep0(t) /\ FirstAt(t, LockPcs) /\ (pc[t] \in LockPcs => LockFr
 
 CanEnv(t, k) ==
     CASE k = "begin" -> pc[t] \in BeginPcs
-      [] k = "fault" -> pc[t] \in {"w_fcopy", "r_fcopy", "v_get"}
+      [] k = "fault" -> pc[t] \in {"w_fcopy", "r_fcopy", "v_get", "r_lfault"}
       [] k = "io"    -> pc[t] = "d_io"
       [] k = "src"   -> pc[t] = "f_read"
       [] k = "sig"   -> CanSig(t)
@@ -1166,6 +1224,11 @@ NeverWaitsBehindFault ==
     ~\E t1, t2 \in Tasks : /\ pc[t1] \in {"w_fcopy", "w_flock"} /\ L[t1].rsv > 0
                            /\ Asleep(t2) /\ pc[t2] = "w_wait"
 NeverBatch == \A t \in Tasks : pc[t] # "r_fcopy"
+\* Row 31: the copy of the loss record faults without the lock; someone
+\* else reported the loss meanwhile; a claimed notification gets the mark.
+NeverLossFault == \A t \in Tasks : pc[t] # "r_lfault"
+NeverLossTaken == \A t \in Tasks : ~(pc[t] = "r_lrelock" /\ ~p.nl /\ L[t].werr = "")
+NeverLossClaimed == ~(p.clm > 0 /\ p.ring # <<>> /\ p.ring[1].ls)
 NeverDrainIO == \A t \in Tasks : pc[t] # "d_io"
 NeverStaged == \A t \in Tasks : pc[t] # "f_read"
 NeverDone == ~\A t \in Tasks : pc[t] = "done"
