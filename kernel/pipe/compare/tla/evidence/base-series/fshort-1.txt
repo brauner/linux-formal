@@ -1,0 +1,104 @@
+outcome: f1: f=1 f=1 f=1 [epoll:out] done | f2: f=0 done | r1: r=1{f1.1} r=1{f1.2} r=1{f1.3} r=0 done
+only in: series (reached); base: unreachable
+
+** Invariant NotOutcome is violated
+  1 Initial     [] max=3 r/w=1/2 rd:- wr:-
+    f1:f_begin f2:f_begin r1:r_begin
+  2 Next        [] max=3 r/w=1/2 rd:- wr:-
+    r1 r_begin->r_lock
+  3 Next        [] max=3 r/w=1/2 rd:- wr:-
+    f1 f_begin->f_lock
+  4 Next        [] max=3 r/w=1/2 rd:- wr:-
+    f2 f_begin->f_lock
+  5 Next        [] max=1 rsv=2 r/w=1/2 rd:- wr:-
+    f2 f_lock->post
+  6 Next        [] max=0 rsv=3 r/w=1/2 rd:- wr:-
+    f1 f_lock->post
+  7 Next        [] max=0 rsv=3 r/w=1/2 rd:- wr:-
+    f1 post->f_read
+  8 Next        [] max=0 rsv=3 r/w=1/2 rd:- wr:-
+    f1 f_read->f_link
+  9 Next        [f1.1] max=1 rsv=2 nsp r/w=1/2 rd:- wr:-
+    f1 f_link->post; f1 owes rd1,sigr
+ 10 Next        [] max=1 rsv=2 r/w=1/2 rd:- wr:-
+    r1 r_lock->post; r1 owes sigw,wr1
+ 11 Next        [] max=1 rsv=2 r/w=1/2 rd:- wr:-
+    r1 post->r_ret; event:f1
+ 12 Next        [] max=1 rsv=2 r/w=1/2 rd:- wr:-
+    r1 r_ret->r_begin
+ 13 Next        [] max=1 rsv=2 r/w=1/2 rd:- wr:-
+    r1 r_begin->r_lock
+ 14 Next        [] max=1 rsv=2 r/w=1/2 rd:- wr:-
+    f1 post->f_ret
+ 15 Next        [] max=1 rsv=2 r/w=1/2 rd:- wr:-
+    f1 f_ret->e_wait
+ 16 Next        [] max=1 rsv=2 r/w=1/2 rd:- wr:-
+    f1 e_wait->f_lock
+ 17 Next        [] max=0 rsv=3 r/w=1/2 rd:- wr:-
+    f1 f_lock->post
+ 18 Next        [] max=0 rsv=3 r/w=1/2 rd:- wr:-
+    f2 post->f_read
+ 19 Next        [] max=0 rsv=3 r/w=1/2 rd:- wr:-
+    f1 post->f_read
+ 20 Next        [] max=0 rsv=3 r/w=1/2 rd:- wr:-
+    f1 f_read->f_link
+ 21 Next        [f1.2] max=1 rsv=2 nsp r/w=1/2 rd:- wr:-
+    f1 f_link->post; f1 owes rd1,sigr
+ 22 Next        [] max=1 rsv=2 r/w=1/2 rd:- wr:-
+    r1 r_lock->post; r1 owes sigw,wr1
+ 23 Next        [] max=1 rsv=2 r/w=1/2 rd:- wr:-
+    r1 post->r_ret; event:f1
+ 24 Next        [] max=1 rsv=2 r/w=1/2 rd:- wr:-
+    r1 r_ret->r_begin
+ 25 Next        [] max=1 rsv=2 r/w=1/2 rd:- wr:-
+    r1 r_begin->r_lock
+ 26 Next        [] max=1 rsv=2 r/w=1/2 rd:- wr:-
+    f1 post->f_ret
+ 27 Next        [] max=1 rsv=2 r/w=1/2 rd:- wr:-
+    f1 f_ret->e_wait
+ 28 Next        [] max=1 rsv=2 r/w=1/2 rd:- wr:-
+    f1 e_wait->f_lock
+ 29 Next        [] max=0 rsv=3 r/w=1/2 rd:- wr:-
+    f1 f_lock->post
+ 30 Next        [] max=0 rsv=3 r/w=1/2 rd:- wr:-
+    f1 post->f_read
+ 31 Next        [] max=0 rsv=3 r/w=1/2 rd:- wr:-
+    f1 f_read->f_link
+ 32 Next        [f1.3] max=1 rsv=2 nsp r/w=1/2 rd:- wr:-
+    f1 f_link->post; f1 owes rd1,sigr
+ 33 Next        [] max=1 rsv=2 r/w=1/2 rd:- wr:-
+    r1 r_lock->post; r1 owes sigw,wr1
+ 34 Next        [] max=1 rsv=2 r/w=1/2 rd:- wr:-
+    f1 post->f_ret
+ 35 Next        [] max=1 rsv=2 r/w=1/2 rd:- wr:-
+    f1 f_ret->f_begin
+ 36 Next        [] max=1 rsv=2 r/w=1/2 rd:- wr:-
+    f1 f_begin->fin
+ 37 Next        [] max=1 rsv=2 r/w=1/1 rd:- wr:-
+    f1 fin->done
+ 38 Next        [] max=1 rsv=2 r/w=1/1 rd:- wr:-
+    f2 f_read->f_link
+ 39 Next        [] max=3 r/w=1/1 rd:- wr:-
+    f2 f_link->post
+ 40 Next        [] max=3 r/w=1/1 rd:- wr:-
+    f2 post->f_ret
+ 41 Next        [] max=3 r/w=1/1 rd:- wr:-
+    f2 f_ret->f_begin
+ 42 Next        [] max=3 r/w=1/1 rd:- wr:-
+    f2 f_begin->fin
+ 43 Next        [] max=3 r/w=1/0 rd:- wr:-
+    f2 fin->done
+ 44 Next        [] max=3 r/w=1/0 rd:- wr:-
+    r1 post->r_ret
+ 45 Next        [] max=3 r/w=1/0 rd:- wr:-
+    r1 r_ret->r_begin
+ 46 Next        [] max=3 r/w=1/0 rd:- wr:-
+    r1 r_begin->r_lock
+ 47 Next        [] max=3 r/w=1/0 rd:- wr:-
+    r1 r_lock->post; r1 owes sigw
+ 48 Next        [] max=3 r/w=1/0 rd:- wr:-
+    r1 post->r_ret
+ 49 Next        [] max=3 r/w=1/0 rd:- wr:-
+    r1 r_ret->fin
+ 50 Next        [] max=3 r/w=0/0 rd:- wr:-
+    r1 fin->done

@@ -1,0 +1,62 @@
+outcome: f1: f=1 done | r1: r=1{f1.1} r=0 done | z1: z=0 [epoll:out z!EBUSY] done
+only in: series (reached); base: unreachable
+
+** Invariant NotOutcome is violated
+  1 Initial     [] max=2 r/w=1/2 rd:- wr:-
+    f1:f_begin r1:r_begin z1:z_begin
+  2 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 r_begin->r_lock
+  3 Next        [] max=2 r/w=1/2 rd:- wr:-
+    f1 f_begin->f_lock
+  4 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    f1 f_lock->post
+  5 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    f1 post->f_read
+  6 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    z1 z_begin->z_lock
+  7 Next        [] max=0 rsv=2 nsp r/w=1/2 rd:- wr:-
+    z1 z_lock->post; z1 err=EBUSY
+  8 Next        [] max=0 rsv=2 nsp r/w=1/2 rd:- wr:-
+    z1 post->z_ret
+  9 Next        [] max=0 rsv=2 nsp r/w=1/2 rd:- wr:-
+    f1 f_read->f_link
+ 10 Next        [] max=0 rsv=2 nsp r/w=1/2 rd:- wr:-
+    z1 z_ret->e_wait
+ 11 Next        [f1.1] max=2 r/w=1/2 rd:- wr:-
+    f1 f_link->post; f1 owes rd1,sigr; event:z1
+ 12 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 r_lock->post; r1 owes sigw
+ 13 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 post->r_ret
+ 14 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 r_ret->r_begin
+ 15 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 r_begin->r_lock
+ 16 Next        [] max=2 r/w=1/2 rd:- wr:-
+    f1 post->f_ret
+ 17 Next        [] max=2 r/w=1/2 rd:- wr:-
+    z1 e_wait->z_lock
+ 18 Next        [] max=1 r/w=1/2 rd:- wr:-
+    z1 z_lock->post; event:z1
+ 19 Next        [] max=1 r/w=1/2 rd:- wr:-
+    z1 post->z_ret
+ 20 Next        [] max=1 r/w=1/2 rd:- wr:-
+    f1 f_ret->f_begin
+ 21 Next        [] max=1 r/w=1/2 rd:- wr:-
+    z1 z_ret->z_begin
+ 22 Next        [] max=1 r/w=1/2 rd:- wr:-
+    z1 z_begin->fin
+ 23 Next        [] max=1 r/w=1/1 rd:- wr:-
+    z1 fin->done
+ 24 Next        [] max=1 r/w=1/1 rd:- wr:-
+    f1 f_begin->fin
+ 25 Next        [] max=1 r/w=1/0 rd:- wr:-
+    f1 fin->done
+ 26 Next        [] max=1 r/w=1/0 rd:- wr:-
+    r1 r_lock->post; r1 owes sigw
+ 27 Next        [] max=1 r/w=1/0 rd:- wr:-
+    r1 post->r_ret
+ 28 Next        [] max=1 r/w=1/0 rd:- wr:-
+    r1 r_ret->fin
+ 29 Next        [] max=1 r/w=0/0 rd:- wr:-
+    r1 fin->done

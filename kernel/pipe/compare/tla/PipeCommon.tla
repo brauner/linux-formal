@@ -518,8 +518,11 @@ ObsRec(t) ==
      d |-> IF Role[t].k \in {"r", "d"} THEN L[t].got
            ELSE SubSeq(L[t].opu, 1, Min(Max0(L[t].ret), Len(L[t].opu)))]
 \* The environment steps of t that are fair: those of every task but the
-\* ones in Unfair, and for ALONE all of them but a kill.
-FairEnv(t, K) == {k \in K : k \notin Unfair \/ (t = ALONE /\ k # "kill")}
+\* ones in Unfair; with ALONE all of ALONE's but a kill, and every task's
+\* start of a call, so that only someone else's page fault, I/O or source
+\* can stall for ever, not a task that stops making calls.
+FairEnv(t, K) ==
+    {k \in K : (k \notin Unfair) \/ (t = ALONE /\ k # "kill") \/ (ALONE # "none" /\ k = "begin")}
 
 RetPcs == {"w_ret", "r_ret", "d_ret", "f_ret", "v_ret", "t_ret", "z_ret"}
 \* What epoll_wait() (EPOLLET), poll() or SIGIO told a caller that doesn't

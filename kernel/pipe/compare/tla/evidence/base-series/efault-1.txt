@@ -1,0 +1,114 @@
+outcome: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=1{w1.1} w=2{w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+only in: series (reached); base: unreachable
+
+** Invariant NotOutcome is violated
+  1 Initial     [] max=2 r/w=1/2 rd:- wr:-
+    r1:r_begin w1:w_begin w2:w_begin
+  2 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 r_begin->r_lock
+  3 Next        [] max=2 r/w=1/2 rd:- wr:-
+    w2 w_begin->w_lock
+  4 Next        [] max=2 r/w=1/2 rd:- wr:-
+    w1 w_begin->w_lock
+  5 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    w1 w_lock->post
+  6 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    w1 post->w_fcopy
+  7 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    w1 w_fcopy->w_flock
+  8 Next        [] max=2 r/w=1/2 rd:- wr:-
+    w1 w_flock->post; w1 err=EFAULT; w1 owes rd1,sigr
+  9 Next        [] max=2 r/w=1/2 rd:- wr:-
+    w1 post->w_ret
+ 10 Next        [] max=1 rsv=1 r/w=1/2 rd:- wr:-
+    w2 w_lock->post
+ 11 Next        [] max=1 rsv=1 r/w=1/2 rd:- wr:-
+    w2 post->w_fcopy
+ 12 Next        [] max=1 rsv=1 r/w=1/2 rd:- wr:-
+    w2 w_fcopy->w_flock
+ 13 Next        [] max=2 r/w=1/2 rd:- wr:-
+    w2 w_flock->post; w2 err=EFAULT; w2 owes rd1,sigr
+ 14 Next        [] max=2 r/w=1/2 rd:- wr:-
+    w2 post->w_ret
+ 15 Next        [] max=2 r/w=1/2 rd:- wr:-
+    w2 w_ret->w_lock
+ 16 Next        [w2.1+] max=2 r/w=1/2 rd:- wr:-
+    w2 w_lock->post; w2 owes rd1,sigr
+ 17 Next        [w2.1+] max=2 clm=1:r1 r/w=1/2 rd:- wr:-
+    r1 r_lock->post
+ 18 Next        [w2.1+] max=2 clm=1:r1 r/w=1/2 rd:- wr:-
+    r1 post->r_fcopy
+ 19 Next        [w2.1+] max=2 clm=1:r1 r/w=1/2 rd:- wr:-
+    r1 r_fcopy->r_frelock
+ 20 Next        [w2.1+] max=2 r/w=1/2 rd:- wr:-
+    r1 r_frelock->post; r1 err=EFAULT; r1 owes sigw
+ 21 Next        [w2.1+] max=2 r/w=1/2 rd:- wr:-
+    r1 post->r_ret
+ 22 Next        [w2.1+] max=2 r/w=1/2 rd:- wr:-
+    r1 r_ret->r_begin
+ 23 Next        [w2.1+] max=2 r/w=1/2 rd:- wr:-
+    w1 w_ret->w_lock
+ 24 Next        [w2.1+] max=2 r/w=1/2 rd:- wr:-
+    r1 r_begin->r_lock
+ 25 Next        [w2.1+] max=1 rsv=1 r/w=1/2 rd:- wr:-
+    w1 w_lock->post
+ 26 Next        [] max=1 rsv=1 r/w=1/2 rd:- wr:-
+    r1 r_lock->post; r1 owes sigw
+ 27 Next        [] max=1 rsv=1 r/w=1/2 rd:- wr:-
+    r1 post->r_ret
+ 28 Next        [] max=1 rsv=1 r/w=1/2 rd:- wr:-
+    r1 r_ret->r_begin
+ 29 Next        [] max=1 rsv=1 r/w=1/2 rd:- wr:-
+    r1 r_begin->r_lock
+ 30 Next        [] max=1 rsv=1 r/w=1/2 rd:- wr:-
+    w2 post->w_ret
+ 31 Next        [] max=1 rsv=1 r/w=1/2 rd:- wr:-
+    w1 post->w_fcopy
+ 32 Next        [] max=1 rsv=1 r/w=1/2 rd:- wr:-
+    w1 w_fcopy->w_flock
+ 33 Next        [w1.1+] max=2 r/w=1/2 rd:- wr:-
+    w1 w_flock->post; w1 owes rd1,sigr
+ 34 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 r_lock->post; r1 owes sigw
+ 35 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 post->r_ret
+ 36 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 r_ret->r_begin
+ 37 Next        [] max=2 r/w=1/2 rd:- wr:-
+    w1 post->w_ret
+ 38 Next        [] max=2 r/w=1/2 rd:- wr:-
+    w1 w_ret->w_lock
+ 39 Next        [w1.2 w1.3] max=2 r/w=1/2 rd:- wr:-
+    w1 w_lock->post; w1 owes rd1,sigr
+ 40 Next        [w1.2 w1.3] max=2 r/w=1/2 rd:- wr:-
+    r1 r_begin->r_lock
+ 41 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 r_lock->post; r1 owes sigw
+ 42 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 post->r_ret
+ 43 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 r_ret->r_begin
+ 44 Next        [] max=2 r/w=1/2 rd:- wr:-
+    w1 post->w_ret
+ 45 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 r_begin->r_lock
+ 46 Next        [] max=2 r/w=1/2 rd:- wr:-
+    w1 w_ret->w_begin
+ 47 Next        [] max=2 r/w=1/2 rd:- wr:-
+    w1 w_begin->fin
+ 48 Next        [] max=2 r/w=1/1 rd:- wr:-
+    w1 fin->done
+ 49 Next        [] max=2 r/w=1/1 rd:- wr:-
+    w2 w_ret->w_begin
+ 50 Next        [] max=2 r/w=1/1 rd:- wr:-
+    w2 w_begin->fin
+ 51 Next        [] max=2 r/w=1/0 rd:- wr:-
+    w2 fin->done
+ 52 Next        [] max=2 r/w=1/0 rd:- wr:-
+    r1 r_lock->post; r1 owes sigw
+ 53 Next        [] max=2 r/w=1/0 rd:- wr:-
+    r1 post->r_ret
+ 54 Next        [] max=2 r/w=1/0 rd:- wr:-
+    r1 r_ret->fin
+ 55 Next        [] max=2 r/w=0/0 rd:- wr:-
+    r1 fin->done

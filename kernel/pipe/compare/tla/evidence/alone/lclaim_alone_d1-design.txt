@@ -1,0 +1,65 @@
+configuration: design/lclaim_alone_d1 (Done_d1, ALONE = d1, LiveSpecSF): violation; base: pass
+
+lclaim_alone_d1: loop from state 18: d1 {d_io,d_lock,d_relock,d_ret,post}; w1 done; r1 r_wait
+
+** Temporal properties were violated
+** Back to state 18
+  1 Initial     [] max=2 r/w=2/1 rd:- wr:-
+    d1:d_begin r1:r_begin w1:w_begin
+  2 Next        [] max=2 r/w=2/1 rd:- wr:-
+    w1 w_begin->w_lock
+  3 Next        [] max=1 rsv=1 r/w=2/1 rd:- wr:-
+    w1 w_lock->post
+  4 Next        [] max=1 rsv=1 r/w=2/1 rd:- wr:-
+    d1 d_begin->d_lock
+  5 Next        [] max=1 rsv=1 r/w=2/1 rd:- wr:-
+    w1 post->w_fcopy
+  6 Next        [] max=1 rsv=1 r/w=2/1 rd:- wr:-
+    r1 r_begin->r_lock
+  7 Next        [] max=1 rsv=1 r/w=2/1 rd:- wr:-
+    w1 w_fcopy->w_flock
+  8 Next        [] max=1 rsv=1 r/w=2/1 rd:- wr:-
+    r1 r_lock->post
+  9 Next        [] max=1 rsv=1 r/w=2/1 rd:- wr:-
+    r1 post->r_wait
+ 10 Next        [x x] max=2 r/w=2/1 rd:- wr:-
+    w1 w_flock->post; w1 owes rd1,sigr
+ 11 Next        [x x] max=2 r/w=2/1 rd:- wr:-
+    w1 post->w_ret
+ 12 Next        [x x] max=2 clm=1:d1 r/w=2/1 rd:- wr:-
+    d1 d_lock->post
+ 13 Next        [x x] max=2 clm=1:d1 r/w=2/1 rd:- wr:-
+    d1 post->d_io
+ 14 Next        [x x] max=2 clm=1:d1 r/w=2/1 rd:- wr:-
+    w1 w_ret->w_begin
+ 15 Next        [x x] max=2 clm=1:d1 r/w=2/1 rd:- wr:-
+    d1 d_io->d_relock
+ 16 Next        [x x] max=2 clm=1:d1 r/w=2/1 rd:- wr:-
+    w1 w_begin->fin
+ 17 Next        [x x] max=2 clm=1:d1 r/w=2/0 rd:- wr:-
+    w1 fin->done
+ 18 Next        [x x] max=2 clm=1:d1 cw r/w=2/0 rd:<r1> wr:-
+ 19 Next        [x x] max=2 r/w=2/0 rd:- wr:-
+    d1 d_relock->post; d1 err=EIO
+ 20 Next        [x x] max=2 r/w=2/0 rd:- wr:-
+    d1 post->d_ret
+ 21 Next        [x x] max=2 r/w=2/0 rd:- wr:-
+    d1 d_ret->d_lock
+ 22 Next        [x x] max=2 clm=1:d1 r/w=2/0 rd:- wr:-
+    d1 d_lock->post
+ 23 Next        [x x] max=2 clm=1:d1 r/w=2/0 rd:- wr:-
+    d1 post->d_io
+ 24 Next        [x x] max=2 clm=1:d1 cw r/w=2/0 rd:<r1> wr:-
+ 25 Next        [x x] max=2 clm=1:d1 cw r/w=2/0 rd:<r1> wr:-
+    d1 d_io->d_relock
+ 26 Next        [x x] max=2 r/w=2/0 rd:- wr:-
+    d1 d_relock->post; d1 err=EIO
+ 27 Next        [x x] max=2 r/w=2/0 rd:- wr:-
+    d1 post->d_ret
+ 28 Next        [x x] max=2 r/w=2/0 rd:- wr:-
+    d1 d_ret->d_lock
+ 29 Next        [x x] max=2 clm=1:d1 r/w=2/0 rd:- wr:-
+    d1 d_lock->post
+ 30 Next        [x x] max=2 clm=1:d1 cw r/w=2/0 rd:<r1> wr:-
+ 31 Next        [x x] max=2 clm=1:d1 cw r/w=2/0 rd:<r1> wr:-
+    d1 post->d_io

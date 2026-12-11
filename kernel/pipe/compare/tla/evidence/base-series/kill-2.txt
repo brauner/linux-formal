@@ -1,0 +1,68 @@
+outcome: f1: done | r1: r=1{f1.1} done | w1: w=2{w1.1 w1.2} done
+only in: series (reached); base: unreachable
+
+** Invariant NotOutcome is violated
+  1 Initial     [] max=2 r/w=1/2 rd:- wr:-
+    f1:f_begin r1:r_begin w1:w_begin
+  2 Next        [] max=2 r/w=1/2 rd:- wr:-
+    r1 r_begin->r_lock
+  3 Next        [] max=2 r/w=1/2 rd:- wr:-
+    f1 f_begin->f_lock
+  4 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    f1 f_lock->post
+  5 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    f1 post->f_read
+  6 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    w1 w_begin->w_lock
+  7 Next        [] max=0 rsv=2 r/w=1/2 rd:- wr:-
+    f1 f_read->f_link
+  8 Next        [f1.1] max=2 r/w=1/2 rd:- wr:-
+    f1 f_link->post; f1 owes rd1,sigr
+  9 Next        [f1.1] max=2 clm=1:r1 r/w=1/2 rd:- wr:-
+    r1 r_lock->post
+ 10 Next        [f1.1] max=2 clm=1:r1 r/w=1/2 rd:- wr:-
+    r1 post->r_fcopy
+ 11 Next        [f1.1] max=2 clm=1:r1 r/w=1/2 rd:- wr:-
+    r1 r_fcopy->r_frelock
+ 12 Next        [f1.1 | w1.1 w1.2] max=2 clm=1:r1 rw=1 r/w=1/2 rd:- wr:-
+    w1 w_lock->post; w1 owes sigr
+ 13 Next        [w1.1 w1.2] max=2 rw=1 r/w=1/2 rd:- wr:-
+    r1 r_frelock->post; r1 owes sigw,wr1
+ 14 Next        [w1.1 w1.2] max=2 rw=1 r/w=1/2 rd:- wr:-
+    r1 post->r_ret
+ 15 Next        [w1.1 w1.2] max=2 rw=1 r/w=1/2 rd:- wr:-
+    r1 r_ret->r_begin
+ 16 Next        [w1.1 w1.2] max=2 rw=1 r/w=1/2 rd:- wr:-
+    r1 KILLED
+ 17 Next        [w1.1 w1.2] max=2 rw=1 r/w=1/2 rd:- wr:-
+    r1 r_begin->fin
+ 18 Next        [w1.1 w1.2] max=2 rw=1 r/w=0/2 rd:- wr:-
+    r1 fin->done
+ 19 Next        [w1.1 w1.2] max=2 rw=1 r/w=0/2 rd:- wr:-
+    w1 post->w_wait
+ 20 Next        [w1.1 w1.2] max=2 rw=1 r/w=0/2 rd:- wr:<w1>
+    w1 w_wait->w_wait2
+ 21 Next        [w1.1 w1.2] max=2 rw=1 r/w=0/2 rd:- wr:-
+    w1 w_wait2->w_relock
+ 22 Next        [w1.1 w1.2] max=2 r/w=0/2 rd:- wr:-
+    w1 w_relock->post; w1 owes sigr,wr1
+ 23 Next        [w1.1 w1.2] max=2 r/w=0/2 rd:- wr:-
+    w1 post->w_ret
+ 24 Next        [w1.1 w1.2] max=2 r/w=0/2 rd:- wr:-
+    w1 w_ret->w_lock
+ 25 Next        [w1.1 w1.2] max=2 r/w=0/2 rd:- wr:-
+    f1 post->f_ret
+ 26 Next        [w1.1 w1.2] max=2 r/w=0/2 rd:- wr:-
+    w1 KILLED
+ 27 Next        [w1.1 w1.2] max=2 r/w=0/2 rd:- wr:-
+    w1 w_lock->w_ret; w1 err=ERESTARTSYS
+ 28 Next        [w1.1 w1.2] max=2 r/w=0/2 rd:- wr:-
+    w1 w_ret->fin
+ 29 Next        [w1.1 w1.2] max=2 r/w=0/1 rd:- wr:-
+    w1 fin->done
+ 30 Next        [w1.1 w1.2] max=2 r/w=0/1 rd:- wr:-
+    f1 KILLED
+ 31 Next        [w1.1 w1.2] max=2 r/w=0/1 rd:- wr:-
+    f1 f_ret->fin
+ 32 Next        [w1.1 w1.2] max=2 r/w=0/0 rd:- wr:-
+    f1 fin->done
