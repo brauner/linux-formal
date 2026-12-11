@@ -187,8 +187,8 @@ by a splice whose source never delivers.
 
 ## Performance changes
 
-`seriesb2/` is the series with `B2`, the vmsplice() of
-~/tmp/pipe-mutex/perf/proto/pf-B2.patch: after wait_for_space(), want =
+`seriesb2/` is the series with `B2`, a performance prototype for
+vmsplice() on 5b05601c80d9: after wait_for_space(), want =
 min(pages, pipe_room()); if get_user_pages_fast_only() gets all of them
 (a free choice of the model) they are linked in the same lock hold,
 without a reservation, and only a short call leaves the nospace mark and

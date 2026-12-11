@@ -169,7 +169,7 @@ it.
 - **/dev/fuse makes room and tells nobody (rows 11, 14).** `fusew_live`
   fails in mainline, the series and the design: a write() sleeps on room
   that fuse_dev_splice_write() made, and nothing wakes it. That is
-  draft 2 of ~/tmp/prebugs, found by the models.
+  draft 2 of the pre-existing bug reports, found by the models.
 
 ## Differences found by diff.py
 

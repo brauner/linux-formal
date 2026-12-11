@@ -410,7 +410,7 @@ LinkPages(s, pg) ==
                                                       !.l.ret = @ + Len(Head(pg))],
                    Tail(pg))
 
-\* pf-B2 (performance, ~/tmp/pipe-mutex/perf/proto/pf-B2.patch on
+\* pf-B2 (a performance prototype for vmsplice() on
 \* 5b05601c80d9): want = min(pages, pipe_room()); if get_user_pages_fast_only()
 \* gets all of them (fast, a free choice here) they are linked in the same
 \* lock hold, without a reservation, and only a short call leaves the

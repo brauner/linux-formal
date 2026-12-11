@@ -541,7 +541,7 @@ def fuse_configs():
                              props=["NoLostWakeup"], spec="LiveSpec", deadlock=False,
                              expect="violation: NoLostWakeup, /dev/fuse makes room and "
                                     "tells nobody, the writer sleeps on room that is there "
-                                    "(mainline too: ~/tmp/prebugs draft 2)")
+                                    "(mainline too: a pre-existing bug)")
     out["fusec_safe"] = dict(layout="fusec", sw=FIXED, fifo=None, invs=SHARED_INVS, props=[],
                              spec=None, deadlock=True, expect="compare: the invariants, deadlock")
     out["fusec_obs"] = dict(layout="fusec", sw=FIXED, fifo=None, invs=["TypeOK"], props=[],
