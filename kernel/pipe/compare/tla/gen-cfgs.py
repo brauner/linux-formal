@@ -65,9 +65,10 @@ def write_mc(d, mod, name, lay):
     first = True
     for t, r in tasks.items():
         lines.append("    %s t = \"%s\" -> %s" % ("CASE" if first else "  []", t,
-                                                    uio.role(r)[:-1] + ", sig |-> %s, hs |-> %s]"
+                                                    uio.role(r)[:-1] + ", sig |-> %s, hs |-> %s, oe |-> %s]"
                                                     % (tla_val(r.get("sig", False)),
-                                                       tla_val(r.get("hs", False)))))
+                                                       tla_val(r.get("hs", False)),
+                                                       tla_val(r.get("oe", "none")))))
         first = False
     lines[-1] += "]"
     lines.append("UnfairDef == {%s}" % ", ".join('"%s"' % u for u in lay.get("unfair", ["kill"])))
@@ -152,6 +153,12 @@ def main():
                 n += 1
         # the comparison: the same configurations for every model
         for name, c in cmp_configs().items():
+            write_cfg(d, mod, name, c, dict(EXTRA, OBS=c.get("obs", False),
+                                            ALONE=c.get("alone", "none")))
+            used.add(c["layout"])
+            n += 1
+        # row 3: FIFOs
+        for name, c in o_configs().items():
             write_cfg(d, mod, name, c, dict(EXTRA, OBS=c.get("obs", False),
                                             ALONE=c.get("alone", "none")))
             used.add(c["layout"])
@@ -323,6 +330,26 @@ HLAYOUTS = {
 }
 MLAYOUTS.update(HLAYOUTS)
 
+# Row 3: open() of a FIFO.
+def O(oe, nb=False):
+    return dict(R("o", 0, nb=nb), oe=oe)
+OLAYOUTS = {
+    "fifo": dict(
+        desc="a blocking O_RDONLY open and a blocking O_WRONLY open of a FIFO that "
+             "nobody holds yet: each waits for the other; 2 slots",
+        slots=2, tasks=dict(o1=O("rd"), o2=O("wr"))),
+    "fifonb": dict(
+        desc="an O_WRONLY|O_NONBLOCK open (-ENXIO without a reader) and an "
+             "O_RDONLY|O_NONBLOCK open of a FIFO that nobody holds yet; 2 slots",
+        slots=2, tasks=dict(o1=O("wr", nb=True), o2=O("rd", nb=True))),
+    "lfifo": dict(
+        desc="liveness: an O_RDWR open of a FIFO next to a write() of 2 units that may "
+             "fault and a read() of 1 unit until EOF; 2 slots",
+        slots=2, track=False, unfair=uio.ENV,
+        tasks=dict(o1=O("rdwr"), w1=R("w", 2, flt="slow"), r1=R("r", 1, ops=0))),
+}
+MLAYOUTS.update(OLAYOUTS)
+
 SLEEPER = {"starve": "w1", "starve3": "w1", "starver": "w1", "starvea": "w1",
            "starvev": "v1", "starvet": "t1", "starvef": "w1"}
 CALM = {"calmw": ["w1", "r1"], "calmv": ["v1", "r1"], "calmt": ["t1", "r1"],
@@ -449,6 +476,26 @@ def h_configs():
                 layout=lay, sw=FIXED, fifo=None, invs=["TypeOK"], props=["Done_%s" % t],
                 spec="LiveSpecSF", deadlock=False, alone=t,
                 expect="compare: whether a stall of the others keeps the task from ending")
+    return out
+
+
+def o_configs():
+    """Row 3: open() of a FIFO."""
+    out = {}
+    for lay in ["fifo", "fifonb"]:
+        base = dict(layout=lay, sw=FIXED, fifo=None)
+        out[lay + "_safe"] = dict(base, invs=SHARED_INVS, props=[], spec=None, deadlock=True,
+                                  expect="pass: the invariants, no deadlock")
+        out[lay + "_obs"] = dict(base, invs=["TypeOK"], props=[], spec=None, deadlock=False,
+                                 obs=True, expect="pass: prints the outcomes")
+    out["lfifo_live"] = dict(layout="lfifo", sw=FIXED, fifo=None, invs=["TypeOK"],
+                             props=["NoLostWakeup"], spec="LiveSpec", deadlock=False,
+                             expect="pass: comparison")
+    out["lfifo_alone_o1"] = dict(layout="lfifo", sw=FIXED, fifo=None, invs=["TypeOK"],
+                                 props=["Done_o1"], spec="LiveSpecSF", deadlock=False,
+                                 alone="o1",
+                                 expect="compare: whether a stall of the others keeps the "
+                                        "open from ending")
     return out
 
 

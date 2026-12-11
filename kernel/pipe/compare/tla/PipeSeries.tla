@@ -19,7 +19,7 @@ NoLostWakeup == \A t \in Tasks : SleepsOn(t, LockFree(t)) ~> ~SleepsOn(t, LockFr
 \* The steps that take the pipe lock: every action whose step is Commit().
 LockPcs == {"w_lock", "w_relock", "w_flock", "r_lock", "r_relock", "r_frelock",
             "d_lock", "d_wrelock", "d_relock", "f_lock", "f_wrelock", "f_link",
-            "v_lock", "v_wrelock", "v_link", "t_plock", "t_wrelock", "t_lock", "z_lock", "x_lock", "q_lock"}
+            "v_lock", "v_wrelock", "v_link", "t_plock", "t_wrelock", "t_lock", "z_lock", "x_lock", "q_lock", "o_lock", "o_relock"}
 
 (***************************************************************************)
 (* write(): anon_pipe_write() and anon_pipe_write_fault().                 *)
@@ -496,7 +496,7 @@ Fin(t) ==
 \* A killed task that is between calls or waits in userspace exits.
 DiePcs == {"w_begin", "r_begin", "d_begin", "f_begin", "v_begin", "t_begin", "z_begin",
            "e_wait", "e_mark", "e_mark2", "e_poll", "e_pmark", "e_pmark2", "e_psleep",
-           "e_pdone", "e_sig", "x_begin", "q_begin"}
+           "e_pdone", "e_sig", "x_begin", "q_begin", "o_begin"}
 Die(t) ==
     /\ pc[t] \in DiePcs /\ L[t].kill
     /\ q' = [n \in {"rd", "wr"} |-> [q[n] EXCEPT !.pl = @ \ {t}]]
@@ -1021,6 +1021,26 @@ Q_Ret(t) ==
 
 Q_Lock(t) == At(t, "q_lock") /\ Commit(t, QLook(S0(t), p.maxu + p.rsv))
 
+\* open() of a FIFO, see OOpen().
+O_Begin(t) ==
+    /\ At(t, "o_begin") /\ Env("begin")
+    /\ IF More(t) /\ ~L[t].kill
+       THEN L' = [L EXCEPT ![t].op = IF Role[t].loop THEN @ ELSE @ + 1, ![t].err = ""]
+            /\ Go(t, "o_lock")
+       ELSE Go(t, "fin") /\ UNCHANGED L
+    /\ UNCHANGED <<p, q, ev, sg, h>>
+
+O_Wait(t) == At(t, "o_wait") /\ Wait(t, "rd", FALSE, PartnerCnt(t) # L[t].nsp, p, "o_relock", "o_intr")
+
+O_Ret(t) ==
+    /\ At(t, "o_ret")
+    /\ Go(t, IF L[t].kill THEN "fin" ELSE NextOp(t))
+    /\ L' = [L EXCEPT ![t].got = <<>>, ![t].sig = FALSE, ![t].err = ""]
+    /\ UNCHANGED <<p, q, ev, sg, h>>
+
+O_Lock(t) == At(t, "o_lock") /\ Commit(t, OOpen(S0(t)))
+O_Relock(t) == At(t, "o_relock") /\ Commit(t, Unlock(S0(t), {}, "o_ret"))
+
 TaskStep(t) ==
     \/ Post(t) \/ Fin(t) \/ Die(t)
     \/ W_Lock(t) \/ W_Wait(t) \/ W_Wait2(t) \/ W_Relock(t) \/ W_FLock(t) \/ W_Ret(t)
@@ -1033,6 +1053,7 @@ TaskStep(t) ==
     \/ Z_Lock(t) \/ Z_WCl(t) \/ Z_WRs(t) \/ Z_Ret(t)
     \/ X_Lock(t) \/ X_WCl(t) \/ X_Ret(t)
     \/ Q_Lock(t) \/ Q_Ret(t)
+    \/ O_Lock(t) \/ O_Wait(t) \/ O_Relock(t) \/ OIntr(t) \/ O_Ret(t)
     \/ E_Wait(t) \/ E_Mark(t) \/ E_Mark2(t) \/ E_Poll(t) \/ E_PMark(t) \/ E_PMark2(t)
     \/ E_PSleep(t)
     \/ E_PDone(t) \/ E_Sig(t)
@@ -1040,7 +1061,7 @@ TaskStep(t) ==
 \* Steps decided by the environment, by kind.
 EnvStep(t, kind) ==
     CASE kind = "begin" -> W_Begin(t) \/ R_Begin(t) \/ D_Begin(t) \/ F_Begin(t)
-                           \/ V_Begin(t) \/ T_Begin(t) \/ Z_Begin(t) \/ X_Begin(t) \/ Q_Begin(t)
+                           \/ V_Begin(t) \/ T_Begin(t) \/ Z_Begin(t) \/ X_Begin(t) \/ Q_Begin(t) \/ O_Begin(t)
       [] kind = "fault" -> W_FCopy(t) \/ R_FCopy(t) \/ V_Get(t)
       [] kind = "io"    -> D_IO(t)
       [] kind = "src"   -> F_Read(t)
@@ -1076,9 +1097,9 @@ AlwaysPcs == {"post", "w_lock", "w_wait2", "w_relock", "w_flock", "w_ret",
               "v_lock", "v_wait2", "v_wrelock", "v_link", "v_ret",
               "t_prep", "t_plock", "t_wait2", "t_wrelock", "t_lock", "t_ret",
               "z_lock", "z_ret", "e_mark", "e_mark2", "e_poll", "e_pmark", "e_pmark2",
-              "e_pdone", "x_ret", "x_lock", "q_ret", "q_lock"}
-WaitPcs == {"w_wait", "f_wait", "v_wait", "t_wait", "r_wait", "d_wait", "z_wcl", "z_wrs", "x_wcl"}
-BeginPcs == {"w_begin", "r_begin", "d_begin", "f_begin", "v_begin", "t_begin", "z_begin", "x_begin", "q_begin"}
+              "e_pdone", "x_ret", "x_lock", "q_ret", "q_lock", "o_ret", "o_intr", "o_lock", "o_relock"}
+WaitPcs == {"w_wait", "f_wait", "v_wait", "t_wait", "r_wait", "d_wait", "z_wcl", "z_wrs", "x_wcl", "o_wait"}
+BeginPcs == {"w_begin", "r_begin", "d_begin", "f_begin", "v_begin", "t_begin", "z_begin", "x_begin", "q_begin", "o_begin"}
 
 CanStep0(t) ==
     \/ pc[t] \in AlwaysPcs

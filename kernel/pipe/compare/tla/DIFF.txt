@@ -89,6 +89,8 @@
 == lclaim
   lclaim_alone_d1: base pass, series violation
   lclaim_alone_w1: base violation, series pass
+== lfifo  NEW
+  lfifo_alone_o1: base violation, series pass
 == lfill
   lfill_alone_f1: base violation, series pass
 == lmix
@@ -158,10 +160,10 @@
   only design: f1: f=1 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
   only design: f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
   only design: f1: f=1 done | r1: r=2{f1.1 w1.1} r=1{w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
-== lhsr  NEW
+== lhsr
   lhsr_alone_r2: series violation, design pass
   lhsr_alone_w1: series violation, design pass
-== lhsw  NEW
+== lhsw
   lhsw_alone_r1: series violation, design pass
   lhsw_alone_w2: series violation, design pass
 == lrw
@@ -266,12 +268,14 @@
 == lclaim
   lclaim_alone_d1: base pass, design violation
   lclaim_alone_w1: base violation, design pass
+== lfifo  NEW
+  lfifo_alone_o1: base violation, design pass
 == lfill
   lfill_alone_f1: base violation, design pass
-== lhsr  NEW
+== lhsr
   lhsr_alone_r2: base violation, design pass
   lhsr_alone_w1: base violation, design pass
-== lhsw  NEW
+== lhsw
   lhsw_alone_r1: base violation, design pass
   lhsw_alone_w2: base violation, design pass
 == lmix

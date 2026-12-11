@@ -239,13 +239,14 @@ BeginPc(t) == CASE Role[t].k = "w" -> "w_begin"
                 [] Role[t].k = "z" -> "z_begin"
                 [] Role[t].k = "x" -> "x_begin"
                 [] Role[t].k \in {"g", "n"} -> "q_begin"
+                [] Role[t].k = "o" -> "o_begin"
 
 Init ==
     /\ pc = [t \in Tasks |-> BeginPc(t)]
     /\ L = [t \in Tasks |-> L0]
     /\ p = [ring |-> <<>>, slots |-> Slots0, maxu |-> Slots0, rsv |-> 0,
             clm |-> 0, cown |-> NoTask, cw |-> FALSE, cflt |-> FALSE, nsp |-> FALSE,
-            nas |-> FALSE, rw |-> 0, rsvw |-> FALSE,
+            nas |-> FALSE, rw |-> 0, rsvw |-> FALSE, rc |-> 0, wc |-> 0,
             readers |-> Cardinality({t \in Tasks : ReadEnd(t)}),
             writers |-> Cardinality({t \in Tasks : WriteEnd(t)}),
             fasw |-> {t \in Tasks : WriteEnd(t) /\ Role[t].ew = "sigio"},
@@ -312,6 +313,44 @@ MSleepEnd(t) ==
     /\ pc[t] = "hs"
     /\ pc' = [pc EXCEPT ![t] = "post"]
     /\ UNCHANGED <<L, p, q, ev, sg, h>>
+
+\* Row 3 of the coverage: open() of a FIFO, fifo_open() (fs/pipe.c:1979-2104
+\* at 0d883480335a; mainline's takes the mutex uninterruptibly, the series'
+\* lock is killable).  A task of kind "o" opens the end Role.oe ("rd", "wr"
+\* or "rdwr") of a FIFO that it doesn't hold yet: the counter of its end
+\* (r_counter, w_counter) and the users go up and wake_up_partner() wakes
+\* everybody on rd_wait.  A blocking O_RDONLY open with no writer and an
+\* O_WRONLY open with no reader wait in wait_for_partner() for the other
+\* counter to change; an O_WRONLY|O_NONBLOCK open with no reader fails with
+\* -ENXIO; O_RDWR never waits.  Opened (L.ret = 1), the task holds its
+\* end until it closes.
+OpenedRd(t) == Role[t].k = "o" /\ Role[t].oe \in {"rd", "rdwr"} /\ L[t].ret = 1
+OpenedWr(t) == Role[t].k = "o" /\ Role[t].oe \in {"wr", "rdwr"} /\ L[t].ret = 1
+PartnerCnt(t) == IF Role[t].oe = "rd" THEN p.wc ELSE p.rc
+OOpen(s) ==
+    LET e == Role[s.t].oe
+        rd == e \in {"rd", "rdwr"}
+        wr == e \in {"wr", "rdwr"}
+    IN IF e = "wr" /\ Role[s.t].nb /\ s.p.readers = 0
+       THEN Unlock([s EXCEPT !.l.err = "ENXIO"], {}, "o_ret")
+       ELSE LET pp == [s.p EXCEPT !.rc = @ + (IF rd THEN 1 ELSE 0),
+                                  !.wc = @ + (IF wr THEN 1 ELSE 0),
+                                  !.readers = @ + (IF rd THEN 1 ELSE 0),
+                                  !.writers = @ + (IF wr THEN 1 ELSE 0)]
+                wait == \/ e = "rd" /\ pp.writers = 0 /\ ~Role[s.t].nb
+                        \/ e = "wr" /\ pp.readers = 0
+            IN Unlock([s EXCEPT !.p = pp, !.l.ret = 1,
+                                !.l.nsp = IF e = "rd" THEN pp.wc ELSE pp.rc],
+                      {"rdA"}, IF wait THEN "o_wait" ELSE "o_ret")
+\* A fatal signal in wait_for_partner(): the users go down again.
+OIntr(t) ==
+    /\ pc[t] = "o_intr"
+    /\ LET pp == [p EXCEPT !.readers = @ - (IF OpenedRd(t) THEN 1 ELSE 0),
+                           !.writers = @ - (IF OpenedWr(t) THEN 1 ELSE 0)]
+       IN p' = pp
+    /\ L' = [L EXCEPT ![t].ret = 0, ![t].err = "ERESTARTSYS"]
+    /\ pc' = [pc EXCEPT ![t] = "o_ret"]
+    /\ UNCHANGED <<q, ev, sg, h>>
 
 \* The signal: it wakes the task from a wait in the kernel.
 SigEnv(t) ==
@@ -469,8 +508,8 @@ RoomWait2(t, waitpc, okpc) ==
 
 \* Close: pipe_fasync() off, eventpoll_release(), pipe_release().
 Release(t) ==
-    LET pp == [p EXCEPT !.readers = @ - (IF ReadEnd(t) THEN 1 ELSE 0),
-                        !.writers = @ - (IF WriteEnd(t) THEN 1 ELSE 0),
+    LET pp == [p EXCEPT !.readers = @ - (IF ReadEnd(t) \/ (OpenedRd(t)) THEN 1 ELSE 0),
+                        !.writers = @ - (IF WriteEnd(t) \/ (OpenedWr(t)) THEN 1 ELSE 0),
                         !.fasw = @ \ {t}, !.fasr = @ \ {t}]
         wake == (pp.readers = 0) # (pp.writers = 0)
         qq == [q EXCEPT !.rd.pl = @ \ {t}, !.wr.pl = @ \ {t}]
@@ -558,6 +597,7 @@ WaitFor(t) ==
     CASE pc[t] \in {"w_wait", "f_wait", "v_wait", "t_wait"} -> Writable(p)
       [] pc[t] \in {"r_wait", "d_wait"} -> Readable(p)
       [] pc[t] \in {"z_wcl", "r_wcl", "x_wcl"} -> p.clm = 0
+      [] pc[t] = "o_wait" -> PartnerCnt(t) # L[t].nsp
       [] pc[t] = "z_wrs" -> ~p.rsvw
       [] pc[t] \in {"e_wait", "e_psleep", "e_sig"} ->
             IF Role[t].k = "z" THEN ResizeOK(p, Role[t].n) ELSE PollOK(t, p)
@@ -607,7 +647,7 @@ FairEnv(t, K) ==
                           \/ (t = ALONE /\ k # "kill")
                           \/ (ALONE # "none" /\ k = "begin")}
 
-RetPcs == {"w_ret", "r_ret", "d_ret", "f_ret", "v_ret", "t_ret", "z_ret", "x_ret", "q_ret"}
+RetPcs == {"w_ret", "r_ret", "d_ret", "f_ret", "v_ret", "t_ret", "z_ret", "x_ret", "q_ret", "o_ret"}
 \* What epoll_wait() (EPOLLET), poll() or SIGIO told a caller that doesn't
 \* block when it goes back to its call: for a read end EPOLLIN or EPOLLHUP,
 \* for a write end EPOLLOUT or EPOLLERR, as pipe_poll() sees the pipe then.

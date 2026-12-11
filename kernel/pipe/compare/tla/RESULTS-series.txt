@@ -46,6 +46,10 @@ efault_safe                pass       pass       456547     44s      ok
 eof_fixed                  pass       pass       2661       01s      ok
 eof_obs                    pass       pass       2961       02s      ok
 eof_safe                   pass       pass       2661       01s      ok
+fifo_obs                   pass       pass       98         01s      ok
+fifo_safe                  pass       pass       98         01s      ok
+fifonb_obs                 pass       pass       74         01s      ok
+fifonb_safe                pass       pass       74         01s      ok
 fill_fixed                 pass       pass       8715       02s      ok
 fill_obs                   pass       pass       8715       02s      ok
 fill_safe                  pass       pass       8715       03s      ok
@@ -91,6 +95,8 @@ ledge_done_r1              compare    violation  6288       03s      -
 ledge_done_w1              compare    violation  6288       02s      -
 ledge_fixed                pass       pass       6288       02s      ok
 ledge_live                 pass       pass       6288       02s      ok
+lfifo_alone_o1             compare    pass       2699       03s      -
+lfifo_live                 pass       pass       2699       03s      ok
 lfill_alone_f1             compare    pass       21068      11s      -
 lfill_alone_r1             compare    violation  3965       05s      -
 lfill_alone_w1             compare    violation  6247       05s      -
@@ -179,7 +185,7 @@ lrw_done_r1                compare    violation  11646      03s      -
 lrw_done_w1                compare    violation  16716      04s      -
 lrw_done_w2                compare    violation  13889      04s      -
 lrw_fixed                  pass       pass       23732      06s      ok
-lrw_live                   pass       pass       23732      11s      ok
+lrw_live                   pass       pass       23732      07s      ok
 lshort_alone_f1            compare    pass       7043       02s      -
 lshort_alone_r1            compare    violation  7043       03s      -
 lshort_alone_v1            compare    pass       7043       02s      -

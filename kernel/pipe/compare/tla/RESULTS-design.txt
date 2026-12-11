@@ -48,6 +48,10 @@ efault_small_fixed         pass       pass       61809      10s      ok
 eof_fixed                  pass       pass       3668       02s      ok
 eof_obs                    pass       pass       3890       02s      ok
 eof_safe                   pass       pass       3668       01s      ok
+fifo_obs                   pass       pass       98         01s      ok
+fifo_safe                  pass       pass       98         01s      ok
+fifonb_obs                 pass       pass       74         01s      ok
+fifonb_safe                pass       pass       74         01s      ok
 fill_fixed                 pass       pass       29740      06s      ok
 fill_obs                   pass       pass       35430      05s      ok
 fill_safe                  pass       pass       29740      02s      ok
@@ -94,6 +98,8 @@ ledge_done_r1              compare    violation  13223      02s      -
 ledge_done_w1              compare    violation  13223      02s      -
 ledge_fixed                pass       pass       13223      07s      ok
 ledge_live                 pass       pass       13223      03s      ok
+lfifo_alone_o1             compare    pass       1973       02s      -
+lfifo_live                 pass       pass       1973       02s      ok
 lfill_alone_f1             compare    pass       19399      11s      -
 lfill_alone_r1             compare    violation  2084       05s      -
 lfill_alone_w1             compare    violation  3199       05s      -
@@ -189,7 +195,7 @@ lrw_done_r1                compare    violation  9297       04s      -
 lrw_done_w1                compare    violation  11445      04s      -
 lrw_done_w2                compare    violation  13459      04s      -
 lrw_fixed                  pass       pass       41047      16s      ok
-lrw_live                   pass       pass       41047      11s      ok
+lrw_live                   pass       pass       41047      10s      ok
 lrw_small_fixed            pass       pass       14079      07s      ok
 lshort_alone_f1            compare    pass       10274      04s      -
 lshort_alone_r1            compare    violation  10274      04s      -

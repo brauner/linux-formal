@@ -99,6 +99,11 @@
   r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
   r1: r=1{w1.1} done | r2: r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
   r1: r=1{w1.3} done | r2: r=2{w1.1 w1.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+== fifo: 1 outcomes
+  o1: o=1 done | o2: o=1 done
+== fifonb: 2 outcomes
+  o1: [o!ENXIO] done | o2: o=1 done
+  o1: o=1 done | o2: o=1 done
 == fill: 8 outcomes
   f1: f=1 done | r1: r=1{w1.1} r=2{w1.2 f1.1} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
   f1: f=1 done | r1: r=2{w1.1 f1.1} r=1{w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
@@ -673,6 +678,11 @@
   r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
   r1: r=1{w1.1} done | r2: r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
   r1: r=1{w1.3} done | r2: r=2{w1.1 w1.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+== fifo: 1 outcomes
+  o1: o=1 done | o2: o=1 done
+== fifonb: 2 outcomes
+  o1: [o!ENXIO] done | o2: o=1 done
+  o1: o=1 done | o2: o=1 done
 == fill: 11 outcomes
   f1: f=1 done | r1: r=1{w1.1} r=1{f1.1} r=1{w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
   f1: f=1 done | r1: r=1{w1.1} r=1{w1.2} r=1{f1.1} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
@@ -1293,6 +1303,11 @@
   r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
   r1: r=1{w1.1} done | r2: r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
   r1: r=1{w1.3} done | r2: r=2{w1.1 w1.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+== fifo: 1 outcomes
+  o1: o=1 done | o2: o=1 done
+== fifonb: 2 outcomes
+  o1: [o!ENXIO] done | o2: o=1 done
+  o1: o=1 done | o2: o=1 done
 == fill: 14 outcomes
   f1: f=1 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
   f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done

@@ -45,6 +45,18 @@ fairness, so that only a holder that never lets go keeps someone out, not
 an unlucky schedule of an unfair mutex. kernel/pipe/mainline's
 configurations run with all three.
 
+## open() of a FIFO
+
+A task of kind `o` opens the end `oe` (rd, wr, rdwr) of a FIFO it
+doesn't hold yet (fifo_open(), fs/pipe.c:1979-2104 at 0d883480335a,
+mainline's takes the mutex uninterruptibly, the series' lock is
+killable): its counter and the users go up, wake_up_partner() wakes
+rd_wait, a blocking O_RDONLY open with no writer or O_WRONLY open with no
+reader waits for the other counter to change and takes the lock again,
+O_WRONLY|O_NONBLOCK with no reader gets -ENXIO, O_RDWR never waits. The
+task holds its end until it closes. `fifo` (two opens that meet),
+`fifonb` (-ENXIO) and `lfifo` (an open next to a write that faults).
+
 ## Sleeps with the pipe mutex held
 
 The series takes page faults and I/O out from under the pipe mutex, but
