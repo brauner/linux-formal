@@ -21,7 +21,7 @@ CommitA(t, s) ==
 \* The steps that take the pipe lock: every action whose step is CommitA().
 LockPcs == {"w_lock", "w_relock", "w_flock", "r_lock", "r_relock", "r_2a", "r_frelock",
             "d_lock", "d_wrelock", "d_relock", "f_lock", "f_wrelock", "f_link",
-            "v_lock", "v_wrelock", "v_link", "t_plock", "t_wrelock", "t_lock", "z_lock", "x_lock"}
+            "v_lock", "v_wrelock", "v_link", "t_plock", "t_wrelock", "t_lock", "z_lock", "x_lock", "q_lock"}
 
 (***************************************************************************)
 (* write(): W1 reserves, W2 copies without the lock, W3 links; the code of *)
@@ -472,7 +472,7 @@ Fin(t) ==
 \* A killed task that is between calls or waits in userspace exits.
 DiePcs == {"w_begin", "r_begin", "d_begin", "f_begin", "v_begin", "t_begin", "z_begin",
            "e_wait", "e_mark", "e_mark2", "e_poll", "e_pmark", "e_pmark2", "e_psleep",
-           "e_pdone", "e_sig", "x_begin"}
+           "e_pdone", "e_sig", "x_begin", "q_begin"}
 Die(t) ==
     /\ pc[t] \in DiePcs /\ L[t].kill
     /\ q' = [n \in {"rd", "wr"} |-> [q[n] EXCEPT !.pl = @ \ {t}]]
@@ -993,6 +993,24 @@ X_WCl(t) ==
     /\ At(t, "x_wcl")
     /\ Wait(t, "rd", FALSE, p.clm = 0, ClaimedMark(p), "x_lock", "x_ret")
 
+\* F_GETPIPE_SZ and FIONREAD, see QLook().
+Q_Begin(t) ==
+    /\ At(t, "q_begin") /\ Env("begin")
+    /\ IF More(t) /\ ~L[t].kill
+       THEN L' = [L EXCEPT ![t].op = IF Role[t].loop THEN @ ELSE @ + 1, ![t].err = "",
+                           ![t].retry = "q_lock"]
+            /\ Go(t, "q_lock")
+       ELSE Go(t, "fin") /\ UNCHANGED L
+    /\ UNCHANGED <<p, q, ev, sg, h>>
+
+Q_Ret(t) ==
+    /\ At(t, "q_ret")
+    /\ Go(t, NextOp(t))
+    /\ L' = [L EXCEPT ![t].got = <<>>, ![t].sig = FALSE, ![t].err = "", ![t].ret = 0]
+    /\ UNCHANGED <<p, q, ev, sg, h>>
+
+Q_Lock(t) == At(t, "q_lock") /\ CommitA(t, QLook(S0(t), p.maxu + p.rsv))
+
 TaskStep(t) ==
     \/ Post(t) \/ Fin(t) \/ Die(t)
     \/ W_Lock(t) \/ W_Wait(t) \/ W_Wait2(t) \/ W_Relock(t) \/ W_FLock(t) \/ W_Ret(t)
@@ -1006,6 +1024,7 @@ TaskStep(t) ==
     \/ T_Ret(t)
     \/ Z_Lock(t) \/ Z_WCl(t) \/ Z_WRs(t) \/ Z_Ret(t)
     \/ X_Lock(t) \/ X_WCl(t) \/ X_Ret(t)
+    \/ Q_Lock(t) \/ Q_Ret(t)
     \/ E_Wait(t) \/ E_Mark(t) \/ E_Mark2(t) \/ E_Poll(t) \/ E_PMark(t) \/ E_PMark2(t)
     \/ E_PSleep(t)
     \/ E_PDone(t) \/ E_Sig(t)
@@ -1013,7 +1032,7 @@ TaskStep(t) ==
 \* Steps decided by the environment, by kind.
 EnvStep(t, kind) ==
     CASE kind = "begin" -> W_Begin(t) \/ R_Begin(t) \/ D_Begin(t) \/ F_Begin(t)
-                           \/ V_Begin(t) \/ T_Begin(t) \/ Z_Begin(t) \/ X_Begin(t)
+                           \/ V_Begin(t) \/ T_Begin(t) \/ Z_Begin(t) \/ X_Begin(t) \/ Q_Begin(t)
       [] kind = "fault" -> (Role[t].flt # "none" /\ (W_FCopy(t) \/ W_Stk(t)))
                            \/ R_FCopy(t) \/ V_Get(t)
       [] kind = "io"    -> D_IO(t)
@@ -1049,10 +1068,10 @@ AlwaysPcs == {"post", "w_lock", "w_wait2", "w_relock", "w_flock", "w_ret",
               "v_lock", "v_wait2", "v_wrelock", "v_link", "v_ret",
               "t_prep", "t_plock", "t_wait2", "t_wrelock", "t_lock", "t_ret",
               "z_lock", "z_ret", "e_mark", "e_mark2", "e_poll", "e_pmark", "e_pmark2",
-              "e_pdone", "x_ret", "x_lock"}
+              "e_pdone", "x_ret", "x_lock", "q_ret", "q_lock"}
 WaitPcs == {"w_wait", "f_wait", "v_wait", "t_wait", "r_wait", "r_wcl", "d_wait", "z_wcl",
             "z_wrs", "x_wcl"}
-BeginPcs == {"w_begin", "r_begin", "d_begin", "f_begin", "v_begin", "t_begin", "z_begin", "x_begin"}
+BeginPcs == {"w_begin", "r_begin", "d_begin", "f_begin", "v_begin", "t_begin", "z_begin", "x_begin", "q_begin"}
 
 CanStep0(t) ==
     \/ pc[t] \in AlwaysPcs

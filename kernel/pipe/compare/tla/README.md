@@ -81,6 +81,33 @@ the writer is told about the room it made; that is draft 2 of the
 pre-existing bugs, which says it isn't. `fusec` puts it next to a read
 that faults.
 
+## F_GETPIPE_SZ and FIONREAD
+
+Tasks of kind `g` and `n` only look at the pipe, with it locked:
+F_GETPIPE_SZ returns the size in slots, in mainline ->max_usage and in the
+series pipe_slots(), ->max_usage plus what is reserved; FIONREAD returns
+what is in the buffers from the tail to the head, claimed buffers
+included. `getsz` asks for the size while a splice() from a socket holds
+all the room, `fionrd` asks how much there is while a read that faults
+has claimed it, and `lquery_alone_*` whether either can be kept waiting
+by a splice whose source never delivers.
+
+## Covered by other roles
+
+- IOCB_NOWAIT (io_uring and friends): anon_pipe_read() and
+  anon_pipe_write() treat it like O_NONBLOCK, `(filp->f_flags &
+  O_NONBLOCK) || (iocb->ki_flags & IOCB_NOWAIT)`, in mainline and in the
+  series, and neither the mutex nor the series' lock looks at it: the
+  O_NONBLOCK roles (`nb`) are it.
+- splice() from a pipe to a pipe: on the pipe it fills, it is tee(),
+  opipe_prep() and the double lock, with the buffers moved instead of
+  shared; the `t` role is it for that pipe. What happens to the pipe it
+  empties isn't modelled.
+- vmsplice() from a pipe to memory: splice_from_pipe_next() for the data
+  and a copy that may fault, with the mutex held in mainline and a claim
+  in the series (pipe_feed_user()); the `d` role, whose I/O may take some
+  or nothing, is it.
+
 ## The projection
 
 `obs[t].s`: every call of t that returns a count to userspace, with the

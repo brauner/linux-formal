@@ -149,6 +149,12 @@ def main():
                                             ALONE=c.get("alone", "none")))
             used.add(c["layout"])
             n += 1
+        # rows 21 and 23: F_GETPIPE_SZ, FIONREAD
+        for name, c in q_configs().items():
+            write_cfg(d, mod, name, c, dict(EXTRA, OBS=c.get("obs", False),
+                                            ALONE=c.get("alone", "none")))
+            used.add(c["layout"])
+            n += 1
         # rows 11 and 14: /dev/fuse
         for name, c in fuse_configs().items():
             write_cfg(d, mod, name, c, dict(EXTRA, OBS=c.get("obs", False)))
@@ -248,6 +254,25 @@ FUSELAYOUTS = {
 }
 MLAYOUTS.update(FUSELAYOUTS)
 
+# Rows 21 and 23: F_GETPIPE_SZ and FIONREAD.
+QLAYOUTS = {
+    "getsz": dict(
+        desc="two splice()s of 1 unit into the pipe from a socket with 1 unit, which "
+             "reserve all the room; F_GETPIPE_SZ once; a read() of 1 unit until EOF; 2 slots",
+        slots=2, tasks=dict(f1=R("f", 1, ops=2, src=1, sock=True), g1=R("g", 0),
+                            r1=R("r", 1, ops=0))),
+    "fionrd": dict(
+        desc="a write() of 2 units; a read() of 2 units that may fault, once; FIONREAD "
+             "once; 2 slots",
+        slots=2, tasks=dict(w1=R("w", 2), r1=R("r", 2, ops=1, flt="slow"), n1=R("n", 0))),
+    "lquery": dict(
+        desc="liveness: a splice() of 1 unit into the pipe from a socket with 1 unit; "
+             "F_GETPIPE_SZ once; FIONREAD once; 2 slots",
+        slots=2, track=False, unfair=uio.ENV,
+        tasks=dict(f1=R("f", 1, src=1, sock=True), g1=R("g", 0), n1=R("n", 0))),
+}
+MLAYOUTS.update(QLAYOUTS)
+
 SLEEPER = {"starve": "w1", "starve3": "w1", "starver": "w1", "starvea": "w1",
            "starvev": "v1", "starvet": "t1", "starvef": "w1"}
 CALM = {"calmw": ["w1", "r1"], "calmv": ["v1", "r1"], "calmt": ["t1", "r1"],
@@ -340,6 +365,23 @@ def fuse_configs():
     out["fusec_obs"] = dict(layout="fusec", sw=FIXED, fifo=None, invs=["TypeOK"], props=[],
                             spec=None, deadlock=False, obs=True,
                             expect="pass: prints the outcomes")
+    return out
+
+
+def q_configs():
+    """Rows 21 and 23."""
+    out = {}
+    for lay in ["getsz", "fionrd"]:
+        base = dict(layout=lay, sw=FIXED, fifo=None)
+        out[lay + "_safe"] = dict(base, invs=SHARED_INVS, props=[], spec=None,
+                                  deadlock=True, expect="pass: the invariants, no deadlock")
+        out[lay + "_obs"] = dict(base, invs=["TypeOK"], props=[], spec=None,
+                                 deadlock=False, obs=True, expect="pass: prints the outcomes")
+    for t in ["g1", "n1"]:
+        out["lquery_alone_%s" % t] = dict(
+            layout="lquery", sw=FIXED, fifo=None, invs=["TypeOK"], props=["Done_%s" % t],
+            spec="LiveSpecSF", deadlock=False, alone=t,
+            expect="compare: whether a stall of the others keeps the task from ending")
     return out
 
 

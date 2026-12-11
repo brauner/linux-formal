@@ -231,6 +231,7 @@ BeginPc(t) == CASE Role[t].k = "w" -> "w_begin"
                 [] Role[t].k = "t" -> "t_begin"
                 [] Role[t].k = "z" -> "z_begin"
                 [] Role[t].k = "x" -> "x_begin"
+                [] Role[t].k \in {"g", "n"} -> "q_begin"
 
 Init ==
     /\ pc = [t \in Tasks |-> BeginPc(t)]
@@ -284,6 +285,17 @@ Unlock(s, W, after) ==
                    !.l.err = IF s.l.ret > 0 THEN "" ELSE "EINTR",
                    !.p.rw = IF s.l.cnt THEN @ - 1 ELSE @, !.l.cnt = FALSE]
     ELSE [s EXCEPT !.l.post = W, !.l.after = after, !.nxt = "post"]
+
+\* Rows 21 and 23 of the coverage: calls that only look at the pipe, with
+\* it locked.  F_GETPIPE_SZ (kind "g") returns the size in slots: mainline
+\* ->max_usage (pipe_fcntl(), fs/pipe.c:1467-1490 at 55b53566aca7), the
+\* series pipe_slots(), ->max_usage plus what is reserved (fs/pipe.c:
+\* 2143-2146 at 0d883480335a), passed in as slots.  FIONREAD (kind "n")
+\* returns the bytes in all buffers from the tail to the head, claimed ones
+\* included (pipe_ioctl(), fs/pipe.c:1377-1416 at 0d883480335a).
+QLook(s, slots) ==
+    Unlock([s EXCEPT !.l.ret = IF Role[s.t].k = "g" THEN slots
+                               ELSE Len(Flat(s.p.ring))], {}, "q_ret")
 
 \* The signal: it wakes the task from a wait in the kernel.
 SigEnv(t) ==
@@ -575,7 +587,7 @@ FairEnv(t, K) ==
     {k \in K \ {"sig"} : (k \notin Unfair) \/ (t = ALONE /\ k # "kill")
                           \/ (ALONE # "none" /\ k = "begin")}
 
-RetPcs == {"w_ret", "r_ret", "d_ret", "f_ret", "v_ret", "t_ret", "z_ret", "x_ret"}
+RetPcs == {"w_ret", "r_ret", "d_ret", "f_ret", "v_ret", "t_ret", "z_ret", "x_ret", "q_ret"}
 \* What epoll_wait() (EPOLLET), poll() or SIGIO told a caller that doesn't
 \* block when it goes back to its call: for a read end EPOLLIN or EPOLLHUP,
 \* for a write end EPOLLOUT or EPOLLERR, as pipe_poll() sees the pipe then.
