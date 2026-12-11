@@ -1,0 +1,30 @@
+configuration lockw_sched, model seriesr3 (see classify.md, S1)
+** Invariant WriteSched is violated
+  1 Initial     [] max=2 r/w=1/1 rd:- wr:-
+    r1:r_begin w1:w_begin
+  2 Next        [] max=2 r/w=1/1 rd:- wr:-
+    r1 r_begin->r_lock
+  3 Next        [] max=2 r/w=1/1 rd:- wr:-
+    w1 w_begin->w_lock
+  4 Next        [] max=0 rsv=2 r/w=1/1 rd:- wr:-
+    w1 w_lock->post
+  5 Next        [] max=0 rsv=2 r/w=1/1 rd:- wr:-
+    w1 post->w_fcopy
+  6 Next        [] max=0 rsv=2 r/w=1/1 rd:- wr:-
+    w1 w_fcopy->w_flock
+  7 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 rw=1 r/w=1/1 rd:- wr:-
+    w1 w_flock->post; w1 owes rd1,sigr
+  8 Next        [w1.3 w1.4] max=2 rw=1 r/w=1/1 rd:- wr:-
+    r1 r_lock->post; r1 owes sigw,wr1
+  9 Next        [w1.3 w1.4] max=2 rw=1 r/w=1/1 rd:- wr:-
+    w1 post->w_wait
+ 10 Next        [w1.3 w1.4] max=2 rw=1 r/w=1/1 rd:- wr:-
+    w1 w_wait->w_relock
+ 11 Next        [w1.3 w1.4] max=1 rsv=1 r/w=1/1 rd:- wr:-
+    w1 w_relock->post
+ 12 Next        [w1.3 w1.4] max=1 rsv=1 r/w=1/1 rd:- wr:-
+    w1 post->w_fcopy
+ 13 Next        [w1.3 w1.4] max=1 rsv=1 r/w=1/1 rd:- wr:-
+    w1 w_fcopy->w_flock
+ 14 Next        [w1.3 w1.4 | w1.5 w1.6] max=2 r/w=1/1 rd:- wr:-
+    w1 w_flock->post; w1 owes sigr

@@ -37,7 +37,7 @@ MODELS = {"base": "PipeBase", "series": "PipeSeries", "design": "PipeDesign",
           "seriesg1a": "PipeSeries", "seriesg2a": "PipeSeries",
           "seriesg1ax": "PipeSeries", "seriesg2ax": "PipeSeries", "seriesg2ac": "PipeSeries",
           "seriesg1ai": "PipeSeries", "seriesg2ai": "PipeSeries", "seriespre": "PipeSeries",
-          "seriesr4": "PipeSeries"}
+          "seriesr4": "PipeSeries", "seriesr3": "PipeSeries"}
 # seriesg1, seriesg2: the series with the fixes of E1 (a read's wait for
 # claimed data restarts on a signal) and C1 (the turn at a claimed tail),
 # the turn kept for its owner when a claim ends (g1) or when the claimer's
@@ -58,7 +58,9 @@ TURNS = {"seriesg1": ("g1", False, "empty", None), "seriesg2": ("g2", False, "em
          # as implemented; seriespre keeps the series before the fixes
          "series": ("g2", True, "i", None), "seriespre": ("none", False, "none", None),
          # the series before r5 (->confirm() with the pipe lock held)
-         "seriesr4": ("g2", True, "i", None)}
+         "seriesr4": ("g2", True, "i", None),
+         # the series before r4: no cond_resched() in a write's fault round
+         "seriesr3": ("g2", True, "i", {"lockw", "lockr", "lockd"})}
 R5ON = {"series"}
 # seriesb2: the series with pf-B2 (B2 = TRUE), only the layouts with a
 # vmsplice(), so that diff.py series seriesb2 shows what B2 changes.
@@ -70,7 +72,8 @@ for _n, _l in spin.LAYOUTS.items():
     LAYOUTS.setdefault(_n, _l)
 EXTRA = dict(FIX_NOFAULT_FIRST=True, NB_CLAIMED="eagain", SMALL_ONE_HOLD=False,
              LOCK_FIFO=False, OBS=False, ALONE="none", B2=False, SLEEPLOCK=True,
-             CLAIM_TURN="none", E1_MODE="none", ASK_IN_WAIT=False, R5=False)
+             CLAIM_TURN="none", E1_MODE="none", ASK_IN_WAIT=False, R5=False,
+             SCHED=False, COND_RESCHED=True)
 assert "FIX_NOFAULT_FIRST" not in uio.SWITCHES
 
 
@@ -168,7 +171,7 @@ def main():
         focused = {"series": uio, "seriesb2": uio, "seriesg1": uio, "seriesg2": uio,
                    "seriesg1a": uio, "seriesg2a": uio, "seriesg1ax": uio, "seriesg2ax": uio,
                    "seriesg2ac": uio, "seriesg1ai": uio, "seriesg2ai": uio, "seriespre": uio,
-                   "seriesr4": uio,
+                   "seriesr4": uio, "seriesr3": uio,
                    "design": spin}.get(model)
         if focused:
             for name, c in focused.CONFIGS.items():
@@ -249,6 +252,12 @@ def main():
             write_cfg(d, mod, name, c, dict(EXTRA, LOCK_FIFO=c["lock_fifo"]))
             used.add(c["layout"])
             n += 1
+        # scheduling points
+        if mod != "PipeDesign":
+            for name, c in sched_configs().items():
+                write_cfg(d, mod, name, c, dict(EXTRA, SCHED=True))
+                used.add(c["layout"])
+                n += 1
         # r5
         if mod != "PipeDesign":
             for name, c in r5_configs().items():
@@ -282,6 +291,8 @@ def main():
                 text = text.replace('  E1_MODE = "none"', '  E1_MODE = "%s"' % TURNS[model][2])
                 if model in R5ON:
                     text = text.replace("  R5 = FALSE", "  R5 = TRUE")
+                if model == "seriesr3":
+                    text = text.replace("  COND_RESCHED = TRUE", "  COND_RESCHED = FALSE")
                 if TURNS[model][1]:
                     text = text.replace("  ASK_IN_WAIT = FALSE", "  ASK_IN_WAIT = TRUE")
                 text = "\n".join(l + " TurnHeld HandoffSane"
@@ -681,6 +692,18 @@ ELAYOUTS = {
         desc="sigcs with an aio read in place of the read that takes signals",
         slots=3, tasks=dict(f1=dict(R("f", 2, src=2), cs=True), r1=R("r", 1, ops=1),
                             r2=dict(S(R("r", 2, ops=0)), rx=True))),
+    # scheduling points: a faulting write, read or splice next to a fast partner
+    "lockw": dict(
+        desc="a write() of 6 units whose memory may need page faults; a read() of 2 units "
+             "until EOF; 2 slots",
+        slots=2, tasks=dict(w1=R("w", 6, flt="slow"), r1=R("r", 2, ops=0))),
+    "lockr": dict(
+        desc="a read() of 6 units whose memory may need page faults, once; a write() of 6 "
+             "units; 2 slots",
+        slots=2, tasks=dict(r1=R("r", 6, ops=1, flt="slow"), w1=R("w", 6))),
+    "lockd": dict(
+        desc="a splice() of 6 units out of the pipe, once; a write() of 6 units; 2 slots",
+        slots=2, tasks=dict(d1=R("d", 6, ops=1), w1=R("w", 6))),
     "eturnz": dict(
         desc="a write() of 2 units; a splice() of 1 unit out of the pipe, twice; "
              "F_SETPIPE_SZ to 1 slot that takes signals and may be killed; 2 slots",
@@ -691,6 +714,16 @@ MLAYOUTS.update(ELAYOUTS)
 
 
 R5LAY = {"csrd", "lcsw", "csdir", "sigcs", "aiocs"}
+
+
+def sched_configs():
+    """Scheduling points (SCHED)."""
+    out = {}
+    for lay, inv in [("lockw", "WriteSched"), ("lockr", "ReadSched"), ("lockd", "SpliceSched")]:
+        out[lay + "_sched"] = dict(layout=lay, sw=FIXED, fifo=None, invs=["TypeOK", inv],
+                                   props=[], spec=None, deadlock=False, sched=True,
+                                   expect="compare: %s" % inv)
+    return out
 
 
 def r5_configs():

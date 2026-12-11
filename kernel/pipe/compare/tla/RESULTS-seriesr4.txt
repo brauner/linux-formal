@@ -14,6 +14,7 @@ lcsw_alone_f1              compare    pass       4512       05s      -
 lcsw_alone_r1              compare    violation  3522       05s      -
 lcsw_alone_w1              compare    violation  4047       05s      -
 lcsw_live                  pass       pass       4512       06s      ok
+lockw_sched                compare    pass       901        02s      -
 sigcs_e1                   compare    pass       4537       05s      -
 sigcs_obs                  pass       pass       7882       07s      ok
 sigcs_safe                 pass       pass       4537       05s      ok

@@ -136,6 +136,9 @@ lnbrd_done_r1              compare    violation  4411       02s      -
 lnbrd_done_r2              compare    violation  4411       02s      -
 lnbrd_done_w1              compare    violation  4411       02s      -
 lnbrd_live                 pass       pass       4411       03s      ok
+lockd_sched                compare    pass       381        02s      -
+lockr_sched                compare    pass       102        02s      -
+lockw_sched                compare    pass       299        01s      -
 lpass2_alone_r1            compare    violation  5417       05s      -
 lpass2_alone_w0            compare    violation  5479       04s      -
 lpass2_alone_w1            compare    violation  4059       04s      -

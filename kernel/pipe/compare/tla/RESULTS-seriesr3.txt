@@ -1,0 +1,5 @@
+# TLC 2.19, jens, 2 workers and an 8g heap per configuration, 2026-12-11
+config                     expected   result     states     time     check
+lockd_sched                compare    violation  828        02s      -
+lockr_sched                compare    pass       248        02s      -
+lockw_sched                compare    violation  296        02s      -

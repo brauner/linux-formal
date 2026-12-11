@@ -158,6 +158,9 @@ lnbrd_done_r2              compare    violation  7927       04s      -
 lnbrd_done_w1              compare    violation  7927       04s      -
 lnbrd_fixed                pass       pass       7927       06s      ok
 lnbrd_live                 pass       pass       7927       06s      ok
+lockd_sched                compare    violation  827        02s      -
+lockr_sched                compare    pass       248        02s      -
+lockw_sched                compare    pass       901        02s      -
 lpass2_alone_r1            compare    violation  367642     01min04s -
 lpass2_alone_w0            compare    violation  368069     01min04s -
 lpass2_alone_w1            compare    pass       2543461    15min10s -
@@ -315,7 +318,7 @@ room_obs                   pass       pass       6011       04s      ok
 room_safe                  pass       pass       5832       03s      ok
 rw_copylocked              violation  violation  10         01s      ok
 rw_fixed                   pass       pass       410565     54s      ok
-rw_obs                     pass       pass       605845     48s      ok
+rw_obs                     pass       pass       605845     46s      ok
 rw_safe                    pass       pass       410565     55s      ok
 rw_witness_batch           violation  violation  95         01s      ok
 rw_witness_done            violation  violation  269612     32s      ok
@@ -443,7 +446,7 @@ teesig_safe                pass       pass       36434      07s      ok
 two_enabled                pass       pass       2583       01h10min ok
 two_fixed                  pass       pass       2583       02s      ok
 two_obs                    pass       pass       2883       02s      ok
-two_safe                   pass       pass       2583       03s      ok
+two_safe                   pass       pass       2583       02s      ok
 two_witness_claimturnsaway violation  violation  145        01s      ok
 vms_fixed                  pass       pass       8445       04s      ok
 vms_obs                    pass       pass       8445       04s      ok

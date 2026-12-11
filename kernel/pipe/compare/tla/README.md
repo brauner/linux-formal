@@ -304,6 +304,26 @@ with it (M4-type); `csdir_first` fails in mainline and before r5 and
 holds with it; E1 holds with a confirm claim (`sigcs_e1`), E2 comes
 with it as documented (`aiocs_e1`); no outcome changes.
 
+## Scheduling points
+
+With `SCHED` every task counts its rounds since the last scheduling
+point (`rnd`): a round is work done without the pipe lock and the lock
+taken again (`RndUp`: a fault round of a write or a read, a batch of a
+splice() out of the pipe). A call starts after a return to userspace, a
+sleep resets the count (`Wait()`), and so does the series' cond_resched()
+right after the unlock of a write's fault round (`COND_RESCHED`, r4,
+ad60165a48a3). A free lock is no sleep, and ->write_iter() is taken as
+no scheduling point. Mainline holds the mutex across page faults and
+I/O, so it has no rounds. `WriteSched`: a write never does two rounds
+without scheduling; `ReadSched`, `SpliceSched`: a read or a splice()
+takes at most a ring per scheduling point. `seriesr3/` is the series
+without the cond_resched() of r4.
+
+Results: `lockw_sched` fails before r4 and holds in mainline and the
+series (S1, fixed by r4); `lockr_sched` holds everywhere
+(pipe_tail_bytes() caps a read); `lockd_sched` fails in the series
+before and after r4 and holds in mainline (S2, open).
+
 ## tee() and splice() between pipes, aio, io_uring
 
 - Role `k`: tee() (link_pipe()) or, with `mv`, splice() from the pipe to

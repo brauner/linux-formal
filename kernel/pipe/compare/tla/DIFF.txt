@@ -107,6 +107,8 @@
   lmix_alone_f1: base violation, series pass
 == lnbrd
   lnbrd_alone_w1: base violation, series pass
+== lockd  NEW
+  lockd_sched: base pass, series violation
 == lpass2
   lpass2_alone_w1: base violation, series pass
   lpass2_alone_w2: base violation, series pass
@@ -635,6 +637,14 @@
   csdir_first: series pass, seriesr4 violation
 == lcsw
   lcsw_alone_w1: series pass, seriesr4 violation
+######## base vs seriesr3
+== lockd  NEW
+  lockd_sched: base pass, seriesr3 violation
+== lockw  NEW
+  lockw_sched: base pass, seriesr3 violation
+######## series vs seriesr3
+== lockw  NEW
+  lockw_sched: series pass, seriesr3 violation
 ######## seriespre vs seriesb2
 ######## base vs seriesg1
 == aiord

@@ -75,6 +75,10 @@ CONSTANTS
                         \* (as implemented): a pending signal and data end
                         \* the wait, the read looks again under the lock and
                         \* restarts if the tail is claimed there
+    SCHED,              \* count the pipe lock taken by a call between two
+                        \* scheduling points (rnd), see WriteSched
+    COND_RESCHED,       \* the series only: cond_resched() right after the
+                        \* unlock of a write's fault round (r4)
     R5,                 \* the series only: ->confirm() without the pipe lock,
                         \* pipe_buf_try_confirm() under it
     ASK_IN_WAIT,        \* with CLAIM_TURN: a sleeper that finds the tail
@@ -303,6 +307,7 @@ L0 == [op |-> 0, nx |-> 0, src |-> <<>>, opu |-> <<>>, len |-> 0,
        vp |-> <<>>, vmax |-> 0, retry |-> "",
        tu |-> -1, tm |-> -1, kill |-> FALSE, sig |-> FALSE, cebuf |-> FALSE, lf |-> FALSE,
        hr |-> FALSE, hrc |-> FALSE, wcl |-> FALSE, dnext |-> "", csbuf |-> FALSE, cff |-> FALSE,
+       rnd |-> 0,
        stk |-> <<>>, cpd0 |-> 0, got |-> <<>>]
 
 \* Where an operation starts.
@@ -468,10 +473,16 @@ SigEnv(t) ==
     /\ UNCHANGED <<pc, p, ev, sg, h>>
 CanSig(t) == Role[t].sig /\ ~L[t].sig /\ pc[t] \notin {"done", "fin"}
 
+\* SCHED: rnd after a lock step, see WriteSched.
+FirstLockPcs == {"w_lock", "r_lock", "d_lock"}
+RndNext(t, l) == IF SCHED /\ pc[t] \in FirstLockPcs THEN [l EXCEPT !.rnd = 0] ELSE l
+\* A round: the pipe lock taken again after work without it (a fault
+\* round of a write or read, a batch of a splice() out of the pipe).
+RndUp(s) == IF SCHED THEN [s EXCEPT !.l.rnd = @ + 1] ELSE s
 Commit(t, s) ==
     LET wk == Wakes(q, ev, sg, s.p, s.now)
     IN /\ p' = UnclMark(s.p, s.now)
-       /\ L' = [L EXCEPT ![t] = [s.l EXCEPT !.got = IF OBS THEN @ \o s.lossu \o s.rem ELSE @]]
+       /\ L' = [L EXCEPT ![t] = RndNext(t, [s.l EXCEPT !.got = IF OBS THEN @ \o s.lossu \o s.rem ELSE @])]
        \* a section that ends with the unlock may first sleep with the mutex
        \* held ("hs"), until the environment ends the sleep (MSleepEnd)
        /\ \E hs \in (IF SLEEPLOCK /\ Role[t].hs /\ s.nxt = "post" THEN BOOLEAN ELSE {FALSE}) :
@@ -631,6 +642,9 @@ Wait(t, qn, ex, ok, pp, okpc, intrpc) ==
              \* E1_MODE "x", "claimed": what the last look of a read's wait found
              ELSE IF E1_MODE \in {"x", "claimed"} /\ ~ok /\ L[t].sig /\ pc[t] = "r_wait"
              THEN [L EXCEPT ![t].wcl = ~Empty(p)]
+             \* SCHED: a sleep is a scheduling point
+             ELSE IF SCHED /\ ~ok /\ ~L[t].kill /\ ~L[t].sig
+             THEN [L EXCEPT ![t].rnd = 0]
              ELSE L
     /\ UNCHANGED <<ev, sg, h>>
 
@@ -902,6 +916,24 @@ KTask(t, Cm(_, _), free, killable) ==
 \* before r5 and mainline drop the whole batch instead ("last").
 ConfFailAtTail ==
     [][\A t \in Tasks : (Role[t].k = "d" /\ ~L[t].cff /\ L'[t].cff) => (p.ring # <<>> /\ p.ring[1].ce)]_vars
+
+\* Scheduling points (SCHED): rnd counts the rounds of a call since the
+\* last scheduling point, a round being work done without the pipe lock
+\* and the lock taken again (RndUp: a fault round of a write or a read, a
+\* batch of a splice() out of the pipe).  A call starts after a return to
+\* userspace (its first lock step), a sleep resets it (Wait()), and so
+\* does the series' cond_resched() right after the unlock of a write's
+\* fault round (COND_RESCHED, anon_pipe_write_fault() at ad60165a48a3).  A
+\* lock that is free is no sleep, ->write_iter() is taken as none either.
+\* Mainline holds the mutex across page faults and I/O: it has no rounds.
+\* A write never does two rounds without scheduling in between.
+WriteSched == \A t \in Tasks : Role[t].k = "w" => L[t].rnd <= 1
+\* A read does at most one round per buffer of a ring (pipe_tail_bytes()
+\* caps its batches), a splice() out of the pipe one per unit of a ring
+\* (a short write takes out what it wrote, else the call ends): no call
+\* takes more than a ring without scheduling.
+ReadSched == \A t \in Tasks : Role[t].k = "r" => L[t].rnd <= Slots0
+SpliceSched == \A t \in Tasks : Role[t].k = "d" => L[t].rnd <= Slots0 * PG
 
 \* A signal is served: the task gets to where its handler runs, or where
 \* it stops or freezes (Role.rs: one whose -ERESTARTSYS restarts the call).

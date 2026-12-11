@@ -4,7 +4,7 @@
 # variants of the series against mainline and the series.
 cd "$(dirname "$0")"
 for pair in "base series" "series design" "base design" "base seriespre" "series seriespre" \
-            "base seriesr4" "series seriesr4" \
+            "base seriesr4" "series seriesr4" "base seriesr3" "series seriesr3" \
             "seriespre seriesb2" \
             "base seriesg1" "series seriesg1" "base seriesg2" "series seriesg2" \
             "base seriesg1a" "series seriesg1a" "base seriesg2a" "series seriesg2a" \

@@ -621,18 +621,21 @@ W_FCopy(t) ==
              IN L' = [L EXCEPT ![t].wmg = IF mok THEN SubSeq(l.src, 1, l.wm) ELSE <<>>,
                                ![t].wpg = newpg,
                                ![t].src = SubSeq(src1, k * PG + 1, Len(src1)),
-                               ![t].werr = IF ok < copies THEN "EFAULT" ELSE ""]
+                               ![t].werr = IF ok < copies THEN "EFAULT" ELSE "",
+                               \* r4: cond_resched() right after the unlock
+                               ![t].rnd = IF SCHED /\ COND_RESCHED THEN 0 ELSE @]
           \* Row 29: no page for the merge units (alloc_page(), anon_pipe_write_fault()
           \* fs/pipe.c:1025-1145 at 0d883480335a): nothing is copied, -ENOMEM.
           \/ /\ Role[t].nm /\ needm
-             /\ L' = [L EXCEPT ![t].wmg = <<>>, ![t].wpg = <<>>, ![t].werr = "ENOMEM"]
+             /\ L' = [L EXCEPT ![t].wmg = <<>>, ![t].wpg = <<>>, ![t].werr = "ENOMEM",
+                               ![t].rnd = IF SCHED /\ COND_RESCHED THEN 0 ELSE @]
     /\ Go(t, "w_flock")
     /\ UNCHANGED <<p, q, ev, sg, h>>
 
 \* The relock of anon_pipe_write_fault(), pipe_lock(): not given up on.
 W_FLock(t) ==
     /\ At(t, "w_flock")
-    /\ \E fk \in FaultChoices(t) : Commit(t, WFRelock(S0(t), fk))
+    /\ \E fk \in FaultChoices(t) : Commit(t, WFRelock(RndUp(S0(t)), fk))
 
 W_Ret(t) ==
     /\ At(t, "w_ret")
@@ -724,7 +727,7 @@ R_FCopy(t) ==
     /\ Go(t, "r_frelock")
     /\ UNCHANGED <<p, q, ev, sg, h>>
 
-R_FRelock(t) == At(t, "r_frelock") /\ Commit(t, RFRelock(S0(t)))
+R_FRelock(t) == At(t, "r_frelock") /\ Commit(t, RFRelock(RndUp(S0(t))))
 
 \* Before r5: the confirm of the buffer at the tail waits with the lock held.
 RCCont(s) ==
@@ -808,7 +811,7 @@ D_IO(t) ==
     /\ Go(t, "d_relock")
     /\ UNCHANGED <<p, q, ev, sg, h>>
 
-D_Relock(t) == At(t, "d_relock") /\ Commit(t, DRelock(S0(t)))
+D_Relock(t) == At(t, "d_relock") /\ Commit(t, DRelock(RndUp(S0(t))))
 
 D_Ret(t) ==
     /\ At(t, "d_ret")

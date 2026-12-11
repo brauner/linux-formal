@@ -231,6 +231,25 @@ are now `seriespre/` (`base-seriespre`, `series-seriespre`).
   lock when reading" and "splice: confirm buffers without the pipe
   lock" (quoted in the rows).
 
+- **S1, a write that faults schedules once per round (r4).** With its
+  memory faulting next to a fast reader, the series before r4 does fault
+  round after fault round, dropping the pipe lock each time, and never
+  waits for room, so it never schedules: a soft lockup on a kernel
+  without preemption. Mainline holds the mutex across the fault and
+  sleeps once per ring; the series has a cond_resched() right after the
+  unlock of each round since ad60165a48a3. `lockw_sched` (`WriteSched`)
+  fails before r4 (`seriesr3/`) and holds in mainline and the series.
+  Fixed by r4.
+- **S2, a splice() out of the pipe can take more than a ring per call
+  without scheduling.** iter_file_splice_write() drops the pipe lock for
+  ->write_iter() every batch and takes what a writer added meanwhile in
+  the same call; there is no cond_resched() in its loop, and the model
+  counts ->write_iter() as no scheduling point. `lockd_sched`
+  (`SpliceSched`) fails in the series before and after r4, holds in
+  mainline, where the call holds the mutex and ends once the pipe is
+  empty. Open: real only if ->write_iter() can return without
+  scheduling; splice_to_socket() has the same loop (not modelled).
+
 ## Pre-existing, in all three models
 
 - **/dev/fuse makes room and tells nobody (rows 11, 14).** `fusew_live`
@@ -594,6 +613,10 @@ are now `seriespre/` (`base-seriespre`, `series-seriespre`).
 | `lcsw:base-series` | by design (R5, M4) | `lcsw_alone_w1`: a write() no longer waits behind a read() whose confirm waits for a folio; per "pipe: confirm buffers without the pipe lock when reading": "Everyone else who wants the pipe waits for that too." `lcsw_alone_f1`: the close() of the splice takes the mutex in mainline (M4) |
 | `lcsw:base-seriesr4` | by design (M4) | `lcsw_alone_f1`: the close() of the splice takes the mutex in mainline |
 | `lcsw:series-seriesr4` | by design (R5) | `lcsw_alone_w1`, as `lcsw:base-series` |
+| `lockd:base-series` | open (S2) | `lockd_sched`: a splice() out of the pipe takes more than a ring in one call without a scheduling point when a writer refills the pipe during its ->write_iter() (evidence/sched/lockd_sched-series.txt) |
+| `lockd:base-seriesr3` | open (S2) | as `lockd:base-series` |
+| `lockw:base-seriesr3` | by design (S1) | `lockw_sched`: the series before r4 lets a write whose memory keeps faulting do round after round without scheduling (evidence/sched/lockw_sched-seriesr3.txt) |
+| `lockw:series-seriesr3` | by design (S1) | as `lockw:base-seriesr3`; the series has the cond_resched() of r4 |
 | `lclaim:series-design` | - | (no difference: C1 is in both) |
 | `lrw:series-design` | open (D2) | `lrw_alone_w1`: the series passes, the design fails. Two writes that start on an empty pipe both reserve in the design (W1); the write of 3 units can't merge its first unit into the buffer of the write of 1 unit, which wasn't there when it reserved, so it needs one slot more than in the series, and a read() that claimed the other slot and sits in its page fault keeps it waiting (trace: the design's lasso, w1 at `w_wait`, r1 at `r_fcopy`). In the series the 3-unit write merges and is done without the reader |
 | `fill:series-design` | by design (D1) | the order of a splice's and a write's data relative to the reads (fill-1, fill-2 of evidence/series-design) |
