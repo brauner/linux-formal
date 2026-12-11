@@ -1,4 +1,9 @@
 ######## base
+== aiocs: 4 outcomes
+  f1: f=2 done | r1: r=0 done | r2: r=2{f1.1 f1.2} r=0 [r!EINTR] done
+  f1: f=2 done | r1: r=0 done | r2: r=2{f1.1 f1.2} r=0 done
+  f1: f=2 done | r1: r=1{f1.1} done | r2: r=1{f1.2} r=0 [r!EINTR] done
+  f1: f=2 done | r1: r=1{f1.1} done | r2: r=1{f1.2} r=0 done
 == aiord: 6 outcomes
   r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
   r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
@@ -16,6 +21,20 @@
   f1: f=2 done | r1: r=1{w1.1} r=2{f1.1 f1.2} r=0 done | w1: w=1{w1.1} done
   f1: f=2 done | r1: r=2{f1.1 f1.2} r=1{w1.1} r=0 done | w1: w=1{w1.1} done
   f1: f=2 done | r1: r=2{w1.1 f1.1} r=1{f1.2} r=0 done | w1: w=1{w1.1} done
+== csdir: 8 outcomes
+  d1: d=0{f1.1 w1.1} d=0 [d!EIO] done | f1: f=1 done | w1: w=1{w1.1} done
+  d1: d=0{f1.1 w1.1} d=0 done | f1: f=1 done | w1: w=1{w1.1} done
+  d1: d=0{f1.1} d=0{w1.1} [d!EIO] done | f1: f=1 done | w1: w=1{w1.1} done
+  d1: d=0{f1.1} d=0{w1.1} done | f1: f=1 done | w1: w=1{w1.1} done
+  d1: d=0{w1.1 f1.1} d=0 [d!EIO] done | f1: f=1 done | w1: w=1{w1.1} done
+  d1: d=0{w1.1 f1.1} d=0 done | f1: f=1 done | w1: w=1{w1.1} done
+  d1: d=0{w1.1} d=0{f1.1} [d!EIO] done | f1: f=1 done | w1: w=1{w1.1} done
+  d1: d=0{w1.1} d=0{f1.1} done | f1: f=1 done | w1: w=1{w1.1} done
+== csrd: 4 outcomes
+  f1: f=1 done | r1: r=1{f1.1} r=1{w1.1} r=0 done | w1: w=1{w1.1} done
+  f1: f=1 done | r1: r=1{w1.1} r=1{f1.1} r=0 done | w1: w=1{w1.1} done
+  f1: f=1 done | r1: r=2{f1.1 w1.1} r=0 done | w1: w=1{w1.1} done
+  f1: f=1 done | r1: r=2{w1.1 f1.1} r=0 done | w1: w=1{w1.1} done
 == drain: 8 outcomes
   d1: d=0 [d!EIO] done | r1: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
   d1: d=0 done | r1: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
@@ -467,6 +486,11 @@
   r1: r=2{w2.1 w2.2} r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
 == short: 1 outcomes
   f1: f=0 done | r1: r=1{v1.1} r=1{v1.2} r=1{v1.3} r=1{v1.4} r=0 done | v1: v=4{v1.1 v1.2 v1.3 v1.4} done
+== sigcs: 4 outcomes
+  f1: f=2 done | r1: r=0 done | r2: r=2{f1.1 f1.2} r=0 [r!EINTR] done
+  f1: f=2 done | r1: r=0 done | r2: r=2{f1.1 f1.2} r=0 done
+  f1: f=2 done | r1: r=1{f1.1} done | r2: r=1{f1.2} r=0 [r!EINTR] done
+  f1: f=2 done | r1: r=1{f1.1} done | r2: r=1{f1.2} r=0 done
 == sigfl: 3 outcomes
   f1: f=1 done | r1: r=1{w1.1} r=1{w1.2} r=1{f1.1} r=0 done | w1: w=2{w1.1 w1.2} done
   f1: f=2 done | r1: r=1{f1.1} r=1{f1.2} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
@@ -682,6 +706,11 @@
   f1: f=1 f=1 done | r1: r=2{f1.1 w1.1} r=1{f1.2} r=0 done | w1: w=1{w1.1} done
   f1: f=1 f=1 done | r1: r=2{w1.1 f1.1} r=1{f1.2} r=0 done | w1: w=1{w1.1} done
 ######## series
+== aiocs: 4 outcomes
+  f1: f=2 done | r1: r=0 done | r2: r=2{f1.1 f1.2} r=0 [r!EINTR] done
+  f1: f=2 done | r1: r=0 done | r2: r=2{f1.1 f1.2} r=0 done
+  f1: f=2 done | r1: r=1{f1.1} done | r2: r=1{f1.2} r=0 [r!EINTR] done
+  f1: f=2 done | r1: r=1{f1.1} done | r2: r=1{f1.2} r=0 done
 == aiord: 6 outcomes
   r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
   r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
@@ -700,6 +729,20 @@
   f1: f=2 done | r1: r=1{w1.1} r=2{f1.1 f1.2} r=0 done | w1: w=1{w1.1} done
   f1: f=2 done | r1: r=2{f1.1 f1.2} r=1{w1.1} r=0 done | w1: w=1{w1.1} done
   f1: f=2 done | r1: r=2{w1.1 f1.1} r=1{f1.2} r=0 done | w1: w=1{w1.1} done
+== csdir: 8 outcomes
+  d1: d=0{f1.1 w1.1} d=0 [d!EIO] done | f1: f=1 done | w1: w=1{w1.1} done
+  d1: d=0{f1.1 w1.1} d=0 done | f1: f=1 done | w1: w=1{w1.1} done
+  d1: d=0{f1.1} d=0{w1.1} [d!EIO] done | f1: f=1 done | w1: w=1{w1.1} done
+  d1: d=0{f1.1} d=0{w1.1} done | f1: f=1 done | w1: w=1{w1.1} done
+  d1: d=0{w1.1 f1.1} d=0 [d!EIO] done | f1: f=1 done | w1: w=1{w1.1} done
+  d1: d=0{w1.1 f1.1} d=0 done | f1: f=1 done | w1: w=1{w1.1} done
+  d1: d=0{w1.1} d=0{f1.1} [d!EIO] done | f1: f=1 done | w1: w=1{w1.1} done
+  d1: d=0{w1.1} d=0{f1.1} done | f1: f=1 done | w1: w=1{w1.1} done
+== csrd: 4 outcomes
+  f1: f=1 done | r1: r=1{f1.1} r=1{w1.1} r=0 done | w1: w=1{w1.1} done
+  f1: f=1 done | r1: r=1{w1.1} r=1{f1.1} r=0 done | w1: w=1{w1.1} done
+  f1: f=1 done | r1: r=2{f1.1 w1.1} r=0 done | w1: w=1{w1.1} done
+  f1: f=1 done | r1: r=2{w1.1 f1.1} r=0 done | w1: w=1{w1.1} done
 == drain: 8 outcomes
   d1: d=0 [d!EIO] done | r1: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
   d1: d=0 done | r1: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
@@ -1259,6 +1302,11 @@
 == short: 2 outcomes
   f1: f=0 done | r1: r=1{v1.1} r=1{v1.2} r=1{v1.3} r=1{v1.4} r=0 done | v1: v=2{v1.1 v1.2} v=2{v1.3 v1.4} [epoll:out] done
   f1: f=0 done | r1: r=1{v1.1} r=1{v1.2} r=1{v1.3} r=1{v1.4} r=0 done | v1: v=4{v1.1 v1.2 v1.3 v1.4} done
+== sigcs: 4 outcomes
+  f1: f=2 done | r1: r=0 done | r2: r=2{f1.1 f1.2} r=0 [r!EINTR] done
+  f1: f=2 done | r1: r=0 done | r2: r=2{f1.1 f1.2} r=0 done
+  f1: f=2 done | r1: r=1{f1.1} done | r2: r=1{f1.2} r=0 [r!EINTR] done
+  f1: f=2 done | r1: r=1{f1.1} done | r2: r=1{f1.2} r=0 done
 == sigfl: 4 outcomes
   f1: f=1 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
   f1: f=1 done | r1: r=1{w1.1} r=1{w1.2} r=1{f1.1} r=0 done | w1: w=2{w1.1 w1.2} done
@@ -3082,6 +3130,38 @@
   f1: f=1 f=1 done | r1: r=2{f1.1 f1.2} r=1{w1.1} r=0 done | w1: w=1{w1.1} done
   f1: f=1 f=1 done | r1: r=2{f1.1 w1.1} r=1{f1.2} r=0 done | w1: w=1{w1.1} done
   f1: f=1 f=1 done | r1: r=2{w1.1 f1.1} r=1{f1.2} r=0 done | w1: w=1{w1.1} done
+######## seriesr4
+== aiocs: 4 outcomes
+  f1: f=2 done | r1: r=0 done | r2: r=2{f1.1 f1.2} r=0 [r!EINTR] done
+  f1: f=2 done | r1: r=0 done | r2: r=2{f1.1 f1.2} r=0 done
+  f1: f=2 done | r1: r=1{f1.1} done | r2: r=1{f1.2} r=0 [r!EINTR] done
+  f1: f=2 done | r1: r=1{f1.1} done | r2: r=1{f1.2} r=0 done
+== cerr: 6 outcomes
+  f1: f=2 done | r1: [r!EIO] done | w1: [w!EPIPE] done
+  f1: f=2 done | r1: [r!EIO] done | w1: w=1{w1.1} done
+  f1: f=2 done | r1: r=1{w1.1} [r!EIO] done | w1: w=1{w1.1} done
+  f1: f=2 done | r1: r=1{w1.1} r=2{f1.1 f1.2} r=0 done | w1: w=1{w1.1} done
+  f1: f=2 done | r1: r=2{f1.1 f1.2} r=1{w1.1} r=0 done | w1: w=1{w1.1} done
+  f1: f=2 done | r1: r=2{w1.1 f1.1} r=1{f1.2} r=0 done | w1: w=1{w1.1} done
+== csdir: 8 outcomes
+  d1: d=0{f1.1 w1.1} d=0 [d!EIO] done | f1: f=1 done | w1: w=1{w1.1} done
+  d1: d=0{f1.1 w1.1} d=0 done | f1: f=1 done | w1: w=1{w1.1} done
+  d1: d=0{f1.1} d=0{w1.1} [d!EIO] done | f1: f=1 done | w1: w=1{w1.1} done
+  d1: d=0{f1.1} d=0{w1.1} done | f1: f=1 done | w1: w=1{w1.1} done
+  d1: d=0{w1.1 f1.1} d=0 [d!EIO] done | f1: f=1 done | w1: w=1{w1.1} done
+  d1: d=0{w1.1 f1.1} d=0 done | f1: f=1 done | w1: w=1{w1.1} done
+  d1: d=0{w1.1} d=0{f1.1} [d!EIO] done | f1: f=1 done | w1: w=1{w1.1} done
+  d1: d=0{w1.1} d=0{f1.1} done | f1: f=1 done | w1: w=1{w1.1} done
+== csrd: 4 outcomes
+  f1: f=1 done | r1: r=1{f1.1} r=1{w1.1} r=0 done | w1: w=1{w1.1} done
+  f1: f=1 done | r1: r=1{w1.1} r=1{f1.1} r=0 done | w1: w=1{w1.1} done
+  f1: f=1 done | r1: r=2{f1.1 w1.1} r=0 done | w1: w=1{w1.1} done
+  f1: f=1 done | r1: r=2{w1.1 f1.1} r=0 done | w1: w=1{w1.1} done
+== sigcs: 4 outcomes
+  f1: f=2 done | r1: r=0 done | r2: r=2{f1.1 f1.2} r=0 [r!EINTR] done
+  f1: f=2 done | r1: r=0 done | r2: r=2{f1.1 f1.2} r=0 done
+  f1: f=2 done | r1: r=1{f1.1} done | r2: r=1{f1.2} r=0 [r!EINTR] done
+  f1: f=2 done | r1: r=1{f1.1} done | r2: r=1{f1.2} r=0 done
 ######## seriesb2
 == short: 2 outcomes
   f1: f=0 done | r1: r=1{v1.1} r=1{v1.2} r=1{v1.3} r=1{v1.4} r=0 done | v1: v=2{v1.1 v1.2} v=2{v1.3 v1.4} [epoll:out] done

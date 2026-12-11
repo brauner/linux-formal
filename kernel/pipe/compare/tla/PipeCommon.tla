@@ -75,6 +75,8 @@ CONSTANTS
                         \* (as implemented): a pending signal and data end
                         \* the wait, the read looks again under the lock and
                         \* restarts if the tail is claimed there
+    R5,                 \* the series only: ->confirm() without the pipe lock,
+                        \* pipe_buf_try_confirm() under it
     ASK_IN_WAIT,        \* with CLAIM_TURN: a sleeper that finds the tail
                         \* claimed and nobody's turn leaves its wait to ask
     ALONE               \* a task whose own environment steps all happen
@@ -152,14 +154,20 @@ Units(t, from, n) == [i \in 1..n |-> Unit(t, from + i)]
 \* wh (row 31): a notification of a watch queue, which a read takes whole
 \* or not at all (PIPE_BUF_FLAG_WHOLE); ls: a notification was lost after
 \* this one (PIPE_BUF_FLAG_LOSS).
+\* cs: a page cache buffer whose folio isn't uptodate: ->confirm() waits for
+\* the folio lock (page_cache_pipe_buf_confirm()), and a ce one then fails.
 Buf(d, m) == [d |-> d, sp |-> PG - Len(d), m |-> m, k |-> FALSE, ce |-> FALSE, wh |-> FALSE,
-              ls |-> FALSE]
+              ls |-> FALSE, cs |-> FALSE]
 PBuf(d) == [d |-> d, sp |-> PG - Len(d), m |-> FALSE, k |-> TRUE, ce |-> FALSE, wh |-> FALSE,
-            ls |-> FALSE]
+            ls |-> FALSE, cs |-> FALSE]
 CBuf(d) == [d |-> d, sp |-> PG - Len(d), m |-> FALSE, k |-> FALSE, ce |-> TRUE, wh |-> FALSE,
-            ls |-> FALSE]
+            ls |-> FALSE, cs |-> TRUE]
+SBuf(d) == [d |-> d, sp |-> PG - Len(d), m |-> FALSE, k |-> FALSE, ce |-> FALSE, wh |-> FALSE,
+            ls |-> FALSE, cs |-> TRUE]
 WBuf(d) == [d |-> d, sp |-> PG - Len(d), m |-> FALSE, k |-> FALSE, ce |-> FALSE, wh |-> TRUE,
-            ls |-> FALSE]
+            ls |-> FALSE, cs |-> FALSE]
+ClearCs(r, n) == [i \in DOMAIN r |-> IF i <= n THEN [r[i] EXCEPT !.cs = FALSE] ELSE r[i]]
+SetMin(S) == CHOOSE x \in S : \A y \in S : x <= y
 Flat(r) == Cat([i \in DOMAIN r |-> r[i].d])
 
 Empty(pp) == pp.ring = <<>>
@@ -294,7 +302,7 @@ L0 == [op |-> 0, nx |-> 0, src |-> <<>>, opu |-> <<>>, len |-> 0,
        post |-> {}, after |-> "", nwk |-> FALSE, nsp |-> 0, io |-> 0,
        vp |-> <<>>, vmax |-> 0, retry |-> "",
        tu |-> -1, tm |-> -1, kill |-> FALSE, sig |-> FALSE, cebuf |-> FALSE, lf |-> FALSE,
-       hr |-> FALSE, hrc |-> FALSE, wcl |-> FALSE, dnext |-> "",
+       hr |-> FALSE, hrc |-> FALSE, wcl |-> FALSE, dnext |-> "", csbuf |-> FALSE, cff |-> FALSE,
        stk |-> <<>>, cpd0 |-> 0, got |-> <<>>]
 
 \* Where an operation starts.
@@ -476,8 +484,9 @@ Commit(t, s) ==
                          !.bad = @ \cup s.bad]
 
 AddBuf(s, d, m) == [s EXCEPT !.p.ring = Append(@, IF s.l.cebuf THEN CBuf(d)
+                                                 ELSE IF s.l.csbuf THEN SBuf(d)
                                                  ELSE IF Role[s.t].pkt THEN PBuf(d) ELSE Buf(d, m)),
-                             !.app = @ \o d, !.l.cebuf = FALSE]
+                             !.app = @ \o d, !.l.cebuf = FALSE, !.l.csbuf = FALSE]
 MergeLast(s, d) ==
     LET n == Len(s.p.ring)
     IN [s EXCEPT !.p.ring[n] = [@ EXCEPT !.d = @ \o d, !.sp = @ - Len(d)],
@@ -507,6 +516,16 @@ NmState(s) ==
 (* read(): anon_pipe_read() and anon_pipe_read_fault().                    *)
 (***************************************************************************)
 \* The batch of pipe_copy_tail_fault(): from buffer i on, tot units.
+\* BatchC: the batch of the base model and the series; stopc: it stops at
+\* a buffer whose confirm would wait behind the first (r5's splice batches,
+\* and the series before r5, which confirmed 2..n with the lock held).
+RECURSIVE BatchC(_, _, _, _)
+BatchC(r, tot, i, stopc) ==
+    IF i > Len(r) \/ tot = 0 \/ i > PIPE_DEF_BUFFERS
+       \/ (i > 1 /\ (r[i].k \/ r[i].wh \/ r[i].d = <<>> \/ (stopc /\ r[i].cs)))
+    THEN <<>>
+    ELSE LET k == Min(Len(r[i].d), tot)
+         IN <<SubSeq(r[i].d, 1, k)>> \o (IF r[i].k \/ r[i].wh THEN <<>> ELSE BatchC(r, tot - k, i + 1, stopc))
 RECURSIVE Batch(_, _, _)
 \* A packet at the tail goes alone, a packet or an empty buffer behind the
 \* first one ends the batch (pipe_copy_tail_fault(), fs/pipe.c:579-617 at
@@ -877,6 +896,12 @@ KTask(t, Cm(_, _), free, killable) ==
        /\ Wait(t, "rd", FALSE, ~ClaimedFor(p, t) \/ TurnFree(p), MarkFor(p, t), "k_lock", "k_intr")
     \/ K_Intr(t)
     \/ K_Ret(t)
+
+\* A splice() out of the pipe fails a confirm only for the buffer at the
+\* tail: what is in front of it is written first ("first").  The series
+\* before r5 and mainline drop the whole batch instead ("last").
+ConfFailAtTail ==
+    [][\A t \in Tasks : (Role[t].k = "d" /\ ~L[t].cff /\ L'[t].cff) => (p.ring # <<>> /\ p.ring[1].ce)]_vars
 
 \* A signal is served: the task gets to where its handler runs, or where
 \* it stops or freezes (Role.rs: one whose -ERESTARTSYS restarts the call).

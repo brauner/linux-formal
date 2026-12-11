@@ -787,10 +787,11 @@ F_Read(t) ==
            most == Min(Min(L[t].len, cap), left)
        IN \E k \in (IF most = 0 THEN {0} ELSE IF Role[t].sock THEN 1..most ELSE {most}) :
           \E z \in (IF Role[t].zb /\ k + 1 <= cap THEN BOOLEAN ELSE {FALSE}),
-             ce \in (IF Role[t].ce /\ k > 0 THEN BOOLEAN ELSE {FALSE}) :
+             ce \in (IF Role[t].ce /\ k > 0 THEN BOOLEAN ELSE {FALSE}),
+             cs \in (IF Role[t].cs /\ k > 0 THEN BOOLEAN ELSE {FALSE}) :
           L' = [L EXCEPT ![t].stg = (IF z THEN <<<<>>>> ELSE <<>>)
                                     \o [i \in 1..k |-> <<Unit(t, L[t].sav + i)>>],
-                         ![t].cebuf = ce,
+                         ![t].cebuf = ce, ![t].csbuf = cs /\ ~ce,
                          ![t].sav = IF Role[t].loop THEN @ ELSE @ + k,
                          ![t].ret = k]
     /\ Go(t, "f_link")

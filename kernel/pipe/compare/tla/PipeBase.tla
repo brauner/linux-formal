@@ -19,7 +19,7 @@ LockPcs == {"w_lock", "w_relock", "r_lock", "r_relock", "d_lock", "d_wrelock",
             "f_lock", "f_wrelock", "v_lock", "v_wrelock", "t_plock", "t_wrelock",
             "t_lock", "z_lock", "fin", "x_lock", "q_lock", "o_lock", "o_relock", "k_ilock", "k_lock"}
 HeldPcs == {"hs", "w_fault", "w_cont", "r_fault", "r_cont", "d_io", "d_relock",
-            "f_read", "f_link", "v_get", "v_link"}
+            "f_read", "f_link", "v_get", "v_link", "r_conf", "r_ccont", "d_conf", "d_ccont"}
 \* The steps of a holder that may sleep for long.
 SleepPcs == {"w_fault", "r_fault", "d_io", "f_read", "v_get"}
 LockFree(t) == ~\E u \in Tasks : u # t /\ pc[u] \in HeldPcs
@@ -149,7 +149,8 @@ RLoop(s, fk) ==
         IF fk = 0 THEN Hold([s EXCEPT !.l.lf = TRUE], "r_fault")
         ELSE LET s1 == RLoss(s) IN IF s1.l.len = 0 THEN ROut(s1) ELSE RLoop(s1, fk - 1)
     ELSE IF ~Empty(s.p) THEN
-        IF s.p.ring[1].ce THEN ROut([s EXCEPT !.l.err = IF s.l.ret = 0 THEN "EIO" ELSE @])
+        \* pipe_buf_confirm() 369-374 waits for the folio with the mutex held
+        IF s.p.ring[1].cs THEN Hold(s, "r_conf")
         ELSE IF s.p.ring[1].wh /\ Len(s.p.ring[1].d) > s.l.len
         THEN ROut([s EXCEPT !.l.err = IF s.l.ret = 0 THEN "ENOBUFS" ELSE @])
         ELSE IF fk = 0 THEN Hold(s, "r_fault")
@@ -186,8 +187,10 @@ DDone(s) ==
 \* ->write_iter() with the mutex held ("d_io").
 DHas(s) ==
     IF ~Empty(s.p) THEN
-        LET segs == Batch(s.p.ring, Min(s.l.len, Len(Flat(s.p.ring))), 1)
-        IN Hold([s EXCEPT !.l.snap = segs], "d_io")
+        LET segs == BatchC(s.p.ring, Min(s.l.len, Len(Flat(s.p.ring))), 1, FALSE)
+        \* the vector confirms each buffer with the mutex held, and may wait
+        IN IF \E i \in 1..Len(segs) : s.p.ring[i].cs THEN Hold(s, "d_conf")
+           ELSE Hold([s EXCEPT !.l.snap = segs], "d_io")
     ELSE IF s.p.writers = 0 THEN DDone(s)
     ELSE IF s.l.nsp > 0 THEN DDone(s)
     ELSE IF Role[s.t].nb THEN DDone([s EXCEPT !.l.err = "EAGAIN"])
@@ -198,6 +201,21 @@ DHas(s) ==
                         !.l.err = IF s.l.sig THEN "EINTR" ELSE @, !.nxt = "post"]
 
 DNext(s) == IF s.l.kill THEN DDone([s EXCEPT !.l.err = "ERESTARTSYS"]) ELSE DHas(s)
+
+\* After the confirms waited, the mutex still held: one that failed drops
+\* the whole batch and ends the call ("last"), else go on.
+DCCont(s) ==
+    LET segs == BatchC(s.p.ring, Min(s.l.len, Len(Flat(s.p.ring))), 1, FALSE)
+    IN IF \E i \in 1..Len(segs) : s.p.ring[i].ce
+       THEN DDone([s EXCEPT !.l.err = IF s.l.nsp = 0 THEN "EIO" ELSE @, !.l.cff = TRUE])
+       ELSE DHas([s EXCEPT !.p.ring = ClearCs(@, Len(segs))])
+RCCont(s) ==
+    IF s.p.ring[1].ce THEN ROut([s EXCEPT !.l.err = IF s.l.ret = 0 THEN "EIO" ELSE @])
+    ELSE RLoop([s EXCEPT !.p.ring[1].cs = FALSE], -1)
+R_Conf(t) == At(t, "r_conf") /\ Env("fault") /\ Go(t, "r_ccont") /\ UNCHANGED <<L, p, q, ev, sg, h>>
+R_CCont(t) == At(t, "r_ccont") /\ Commit(t, RCCont(S0(t)))
+D_Conf(t) == At(t, "d_conf") /\ Env("fault") /\ Go(t, "d_ccont") /\ UNCHANGED <<L, p, q, ev, sg, h>>
+D_CCont(t) == At(t, "d_ccont") /\ Commit(t, DCCont(S0(t)))
 
 \* After ->write_iter(), the mutex still held: take out what was written.
 DCont(s) ==
@@ -229,8 +247,10 @@ FLink(s) ==
         s1 == [s EXCEPT !.l.io = 0]
         s2 == [s1 EXCEPT !.p.ring = @ \o [i \in 1..k |-> IF i = 1 /\ s.l.cebuf
                                                        THEN CBuf(s.l.stg[i])
+                                                       ELSE IF i = 1 /\ s.l.csbuf
+                                                       THEN SBuf(s.l.stg[i])
                                                        ELSE Buf(s.l.stg[i], FALSE)],
-                         !.app = @ \o Cat(s.l.stg), !.l.cebuf = FALSE]
+                         !.app = @ \o Cat(s.l.stg), !.l.cebuf = FALSE, !.l.csbuf = FALSE]
     IN Unlock([s2 EXCEPT !.l.stg = <<>>], IF k > 0 THEN {"rd1", "sigr"} ELSE {}, "f_ret")
 
 (***************************************************************************)
@@ -442,7 +462,7 @@ D_Begin(t) ==
     /\ IF (Role[t].ops = 0 \/ More(t)) /\ ~L[t].kill
        THEN L' = [L EXCEPT ![t].len = Role[t].n, ![t].nsp = 0,
                            ![t].op = IF Role[t].loop \/ Role[t].ops = 0 THEN @ ELSE @ + 1,
-                           ![t].nwk = FALSE, ![t].err = "", ![t].retry = "d_lock"]
+                           ![t].nwk = FALSE, ![t].err = "", ![t].retry = "d_lock", ![t].cff = FALSE]
             /\ Go(t, "d_lock")
        ELSE Go(t, "fin") /\ UNCHANGED L
     /\ UNCHANGED <<p, q, ev, sg, h>>
@@ -505,10 +525,11 @@ F_Read(t) ==
            most == Min(Min(L[t].len, L[t].vmax), left)
        IN \E k \in (IF most = 0 THEN {0} ELSE IF Role[t].sock THEN 1..most ELSE {most}) :
           \E z \in (IF Role[t].zb /\ k + 1 <= L[t].vmax THEN BOOLEAN ELSE {FALSE}),
-             ce \in (IF Role[t].ce /\ k > 0 THEN BOOLEAN ELSE {FALSE}) :
+             ce \in (IF Role[t].ce /\ k > 0 THEN BOOLEAN ELSE {FALSE}),
+             cs \in (IF Role[t].cs /\ k > 0 THEN BOOLEAN ELSE {FALSE}) :
           L' = [L EXCEPT ![t].stg = (IF z THEN <<<<>>>> ELSE <<>>)
                                     \o [i \in 1..k |-> <<Unit(t, L[t].sav + i)>>],
-                         ![t].cebuf = ce,
+                         ![t].cebuf = ce, ![t].csbuf = cs /\ ~ce,
                          ![t].sav = IF Role[t].loop THEN @ ELSE @ + k,
                          ![t].ret = k]
     /\ Go(t, "f_link")
@@ -772,11 +793,12 @@ TaskStep(t) ==
     \/ Y_Post(t) \/ Y_Ret(t)
     \/ E_Wait(t) \/ E_Poll(t) \/ E_PSleep(t) \/ E_PDone(t) \/ E_Sig(t)
     \/ KTask(t, Commit, LockFree(t), FALSE)
+    \/ R_CCont(t) \/ D_CCont(t)
 
 EnvStep(t, kind) ==
     CASE kind = "begin" -> W_Begin(t) \/ R_Begin(t) \/ D_Begin(t) \/ F_Begin(t)
                            \/ V_Begin(t) \/ T_Begin(t) \/ Z_Begin(t) \/ X_Begin(t) \/ Q_Begin(t) \/ O_Begin(t) \/ Y_Begin(t) \/ K_Begin(t)
-      [] kind = "fault" -> W_Fault(t) \/ R_Fault(t) \/ V_Get(t)
+      [] kind = "fault" -> W_Fault(t) \/ R_Fault(t) \/ V_Get(t) \/ R_Conf(t) \/ D_Conf(t)
       [] kind = "io"    -> D_IO(t)
       [] kind = "src"   -> F_Read(t)
       [] kind = "kill"  -> Kill(t)
@@ -791,7 +813,7 @@ Finished == /\ \A t \in Tasks : pc[t] = "done"
 \* When a step of t is enabled (checked against ENABLED by *_enabled).
 AlwaysPcs == {"post", "w_cont", "w_wait2", "w_ret", "r_cont", "r_intr", "r_ret",
               "d_relock", "d_ret", "f_link", "f_wait2", "f_ret", "v_link", "v_wait2",
-              "v_ret", "t_prep", "t_wait2", "t_ret", "z_ret", "e_poll", "e_pdone", "x_ret", "q_ret", "o_ret", "o_intr", "y_post", "y_ret", "k_prep", "k_intr", "k_ret"}
+              "v_ret", "t_prep", "t_wait2", "t_ret", "z_ret", "e_poll", "e_pdone", "x_ret", "q_ret", "o_ret", "o_intr", "y_post", "y_ret", "k_prep", "k_intr", "k_ret", "r_ccont", "d_ccont"}
 WaitPcs == {"w_wait", "f_wait", "v_wait", "t_wait", "r_wait", "d_wait", "o_wait", "k_iwait", "k_cwait"}
 BeginPcs == {"w_begin", "r_begin", "d_begin", "f_begin", "v_begin", "t_begin", "z_begin", "x_begin", "q_begin", "o_begin", "y_begin", "k_begin"}
 
@@ -809,7 +831,7 @@ CanStep(t) == CanStep0(t) /\ FirstAt(t, LockPcs)
 
 CanEnv(t, k) ==
     CASE k = "begin" -> pc[t] \in BeginPcs
-      [] k = "fault" -> pc[t] \in {"w_fault", "r_fault", "v_get"}
+      [] k = "fault" -> pc[t] \in {"w_fault", "r_fault", "v_get", "r_conf", "d_conf"}
       [] k = "io"    -> pc[t] = "d_io"
       [] k = "src"   -> pc[t] = "f_read"
       [] k = "sig"   -> CanSig(t)

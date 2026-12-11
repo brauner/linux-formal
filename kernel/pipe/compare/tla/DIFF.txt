@@ -1,8 +1,12 @@
 ######## base vs series
+== aiocs
+  aiocs_e1: base pass, series violation
 == aiord
   aiord_e1: base pass, series violation
 == big
   only series: r1: r=1{w1.1} r=1{w1.2} r=1{w2.1} r=1{w1.3} r=1{w1.4} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | w2: w=1{w2.1} done
+== csdir
+  csdir_first: base violation, series pass
 == edge
   only series: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [epoll:out w!EAGAIN] done
 == efault
@@ -92,6 +96,9 @@
   only series: f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} r=0 done | w1: done
 == lclaim
   lclaim_alone_w1: base violation, series pass
+== lcsw
+  lcsw_alone_f1: base violation, series pass
+  lcsw_alone_w1: base violation, series pass
 == lfifo
   lfifo_alone_o1: base violation, series pass
 == lfill
@@ -618,6 +625,16 @@
   teefrz_e1: series pass, seriespre violation
 == teesig
   teesig_e1: series pass, seriespre violation
+######## base vs seriesr4
+== lcsw
+  lcsw_alone_f1: base violation, seriesr4 pass
+######## series vs seriesr4
+== aiocs
+  aiocs_e1: series violation, seriesr4 pass
+== csdir
+  csdir_first: series pass, seriesr4 violation
+== lcsw
+  lcsw_alone_w1: series pass, seriesr4 violation
 ######## seriespre vs seriesb2
 ######## base vs seriesg1
 == aiord

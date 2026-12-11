@@ -1,0 +1,24 @@
+configuration csdir_first, model base (see classify.md, R5)
+csdir_first: no lasso
+  1 Initial     [] max=3 r/w=1/2 rd:- wr:-
+    d1:d_begin f1:f_begin w1:w_begin
+  2 Next        [] max=3 r/w=1/2 rd:- wr:-
+    w1 w_begin->w_lock
+  3 Next        [] max=3 r/w=1/2 rd:- wr:-
+    f1 f_begin->f_lock
+  4 Next        [w1.1+] max=3 r/w=1/2 rd:- wr:-
+    w1 w_lock->post; w1 owes rd1,sigr
+  5 Next        [w1.1+] max=3 r/w=1/2 rd:- wr:-
+    f1 f_lock->f_read
+  6 Next        [w1.1+] max=3 r/w=1/2 rd:- wr:-
+    f1 f_read->f_link
+  7 Next        [w1.1+] max=3 r/w=1/2 rd:- wr:-
+    d1 d_begin->d_lock
+  8 Next        [w1.1+ | f1.1] max=3 r/w=1/2 rd:- wr:-
+    f1 f_link->post; f1 owes rd1,sigr
+  9 Next        [w1.1+ | f1.1] max=3 r/w=1/2 rd:- wr:-
+    d1 d_lock->d_conf
+ 10 Next        [w1.1+ | f1.1] max=3 r/w=1/2 rd:- wr:-
+    d1 d_conf->d_ccont
+ 11 Next        [w1.1+ | f1.1] max=3 r/w=1/2 rd:- wr:-
+    d1 d_ccont->post; d1 err=EIO

@@ -281,6 +281,29 @@ classify.md):
   freeze of a reader is served (`lsigfrz_served`), as in the series and
   the design, where mainline can wait for a stalled holder of the mutex.
 
+## ->confirm() without the pipe lock (r5)
+
+The series is work.pipe.mutex.legible eb98cefcc584 now: with `R5` only
+pipe_buf_try_confirm() runs with the pipe lock held. Buffers carry `cs`
+(a page cache buffer whose folio isn't uptodate: its confirm waits for
+the folio lock; a `ce` one then fails), from a splice source whose role
+has `cs` or `ce`. Mainline and the series before r5 (`seriesr4/`)
+confirm with the lock held: a read waits at `r_conf`, a splice() out of
+the pipe at `d_conf` with the mutex held, and a failed confirm drops the
+whole splice batch. With `R5` a read takes the fault path for such a
+buffer (claimed, confirmed and copied without the lock, -EIO where it
+fails), and a splice() batch ends in front of it or takes it first and
+confirms it after the unlock (`d_conf2`, "first"). Not modelled:
+splice_from_pipe_feed() (/dev/null, virtio_console), whose actor runs
+with the lock as before.
+
+Results: invariants, `TurnHeld`, `HandoffSane` and no deadlock hold in
+`csrd`, `csdir`, `sigcs`, `aiocs`; `lcsw_alone_w1` (a writer next to a
+read whose confirm stalls) fails in mainline and before r5 and passes
+with it (M4-type); `csdir_first` fails in mainline and before r5 and
+holds with it; E1 holds with a confirm claim (`sigcs_e1`), E2 comes
+with it as documented (`aiocs_e1`); no outcome changes.
+
 ## tee() and splice() between pipes, aio, io_uring
 
 - Role `k`: tee() (link_pipe()) or, with `mv`, splice() from the pipe to

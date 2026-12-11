@@ -1,0 +1,29 @@
+configuration lcsw_alone_w1, model seriesr4 (see classify.md, R5)
+lcsw_alone_w1: stutters in the last state: w1 w_lock; r1 r_conf; f1 done
+** Temporal properties were violated
+  1 Initial     [] max=3 r/w=1/2 rd:- wr:-
+    f1:f_begin r1:r_begin w1:w_begin
+  2 Next        [] max=3 r/w=1/2 rd:- wr:-
+    f1 f_begin->f_lock
+  3 Next        [] max=3 r/w=1/2 rd:- wr:-
+    w1 w_begin->w_lock
+  4 Next        [] max=3 r/w=1/2 rd:- wr:-
+    r1 r_begin->r_lock
+  5 Next        [] max=1 rsv=2 r/w=1/2 rd:- wr:-
+    f1 f_lock->post
+  6 Next        [] max=1 rsv=2 r/w=1/2 rd:- wr:-
+    f1 post->f_read
+  7 Next        [] max=1 rsv=2 r/w=1/2 rd:- wr:-
+    f1 f_read->f_link
+  8 Next        [x] max=3 r/w=1/2 rd:- wr:-
+    f1 f_link->post; f1 owes rd1,sigr
+  9 Next        [x] max=3 r/w=1/2 rd:- wr:-
+    f1 post->f_ret
+ 10 Next        [x] max=3 r/w=1/2 rd:- wr:-
+    r1 r_lock->r_conf
+ 11 Next        [x] max=3 r/w=1/2 rd:- wr:-
+    f1 f_ret->f_begin
+ 12 Next        [x] max=3 r/w=1/2 rd:- wr:-
+    f1 f_begin->fin
+ 13 Next        [x] max=3 r/w=1/1 rd:- wr:-
+    f1 fin->done

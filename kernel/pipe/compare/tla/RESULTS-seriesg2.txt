@@ -31,8 +31,8 @@ calmwv_safe                pass       pass       2756       03s      ok
 calmwv_safefifo            pass       pass       2854       03s      ok
 calmwv_sf                  pass       pass       4776       05s      ok
 calmwv_wf                  pass       pass       4776       05s      ok
-cerr_obs                   pass       pass       8363       04s      ok
-cerr_safe                  pass       pass       8234       03s      ok
+cerr_obs                   pass       pass       8903       04s      ok
+cerr_safe                  pass       pass       8774       04s      ok
 drain_fixed                pass       pass       2639       04s      ok
 drain_obs                  pass       pass       5316       04s      ok
 drain_safe                 pass       pass       2639       04s      ok

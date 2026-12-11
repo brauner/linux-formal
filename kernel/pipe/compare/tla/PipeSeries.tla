@@ -13,7 +13,9 @@ EXTENDS PipeCommon
 \* The pipe lock is never held across a step here.
 \* The pipe mutex is held across a step only by a task that sleeps at the
 \* end of a section ("hs", SLEEPLOCK).
-LockFree(t) == ~\E u \in Tasks : u # t /\ pc[u] = "hs"
+\* Held across steps: a sleep with the mutex held, and before r5 a confirm
+\* that waits for the folio with it held.
+LockFree(t) == ~\E u \in Tasks : u # t /\ pc[u] \in {"hs", "r_conf", "r_ccont", "d_conf", "d_ccont"}
 NoLostWakeup == \A t \in Tasks : SleepsOn(t, LockFree(t)) ~> ~SleepsOn(t, LockFree(t))
 
 \* The steps that take the pipe lock: every action whose step is Commit().
@@ -235,17 +237,18 @@ RLoop(s, fk) ==
           \* short (fs/pipe.c:779-815): anon_pipe_read_loss_fault()
           IF fk = 0 THEN RLossUnlock(s, "r_lfault")
           ELSE LET s1 == RLoss(s) IN IF s1.l.len = 0 THEN ROut(s1) ELSE RLoop(s1, fk - 1)
-       ELSE IF ~Empty(pp) /\ ~ClaimedFor(pp, s.t) /\ pp.ring[1].ce THEN
-          ROut([s EXCEPT !.l.err = IF l.ret = 0 THEN "EIO" ELSE @])
+       \* before r5 the confirm waits for the folio with the lock held
+       ELSE IF ~R5 /\ ~Empty(pp) /\ ~ClaimedFor(pp, s.t) /\ pp.ring[1].cs THEN Hold(s, "r_conf")
        ELSE IF ~Empty(pp) /\ ~ClaimedFor(pp, s.t) /\ pp.ring[1].wh /\ Len(pp.ring[1].d) > l.len THEN
           ROut([s EXCEPT !.l.err = IF l.ret = 0 THEN "ENOBUFS" ELSE @])
        ELSE IF ~Empty(pp) /\ ~ClaimedFor(pp, s.t) THEN
         LET buf == pp.ring[1]
             chars == Min(Len(buf.d), l.len)
-        IN IF (l.flt \/ fk = 0) /\ chars > 0 THEN
+        \* r5: a buffer that pipe_buf_try_confirm() doesn't pass takes the fault path
+        IN IF (l.flt \/ fk = 0 \/ (R5 /\ buf.cs)) /\ chars > 0 THEN
               \* The copy came up short: a batch without the lock.
               LET tot == IF l.flt \/ WQ THEN l.len ELSE Min(Len(Flat(pp.ring)), l.len)
-                  segs == Batch(pp.ring, tot, 1)
+                  segs == BatchC(pp.ring, tot, 1, ~R5)
                   pay == FIX_PAY /\ l.wwr
               IN Unlock([s EXCEPT !.p = IF FIX_CLAIM THEN [pp EXCEPT !.clm = Len(segs),
                                                                      !.cown = s.t]
@@ -292,7 +295,10 @@ RFRelock(s) ==
                         !.now = @ \cup uc.W,
                         !.l.ret = @ + n, !.l.len = IF tk.pkt THEN 0 ELSE @ - n,
                         !.l.wwr = @ \/ tk.wake, !.l.snap = <<>>, !.l.cpd = 0]
-    IN IF stop THEN ROut([s1 EXCEPT !.l.err = IF s1.l.ret = 0 THEN "EFAULT" ELSE @])
+        \* r5: the copy stopped at a buffer whose confirm failed: -EIO
+        cebad == R5 /\ stop /\ s.p.ring[s.l.cpd + 1].ce
+    IN IF stop THEN ROut([s1 EXCEPT !.l.err = IF s1.l.ret = 0 THEN (IF cebad THEN "EIO" ELSE "EFAULT")
+                                                ELSE @])
        ELSE IF s1.l.len = 0 \/ Empty(s1.p) THEN ROut(s1)
        ELSE RLoop(s1, -1)
 
@@ -311,12 +317,17 @@ DDone(s) ==
 \* claim of the buffers for ->write_iter() and the unlock.
 DHas(s) ==
     IF ~Empty(s.p) /\ ~ClaimedFor(s.p, s.t) THEN
-        LET segs == Batch(s.p.ring, Min(s.l.len, Len(Flat(s.p.ring))), 1)
+        LET segs == BatchC(s.p.ring, Min(s.l.len, Len(Flat(s.p.ring))), 1, R5)
             segs1 == SubSeq(segs, 1, Min(Len(segs), s.p.maxu))
             s1 == [s EXCEPT !.p = IF FIX_CLAIM THEN [@ EXCEPT !.clm = Len(segs1), !.cown = s.t]
                                   ELSE @,
                             !.l.snap = segs1, !.l.nwk = FALSE]
-        IN Unlock(s1, IF s.l.nwk THEN {"wr1", "sigw"} ELSE {}, "d_io")
+        \* before r5 the vector confirms with the lock held and may wait; r5
+        \* ends the batch in front of such a buffer, or takes it first and
+        \* confirms it after the unlock ("first")
+        IN IF ~R5 /\ \E i \in 1..Len(segs1) : s.p.ring[i].cs THEN Hold(s, "d_conf")
+           ELSE Unlock(s1, IF s.l.nwk THEN {"wr1", "sigw"} ELSE {},
+                       IF R5 /\ s.p.ring[1].cs THEN "d_conf2" ELSE "d_io")
     ELSE LET s0 == [s EXCEPT !.p = MarkFor(@, s.t)] IN
         IF Empty(s0.p) /\ s0.p.writers = 0 THEN DDone(s0)
         ELSE IF s0.l.nsp > 0 THEN DDone(s0)
@@ -330,6 +341,14 @@ DHas(s) ==
 
 \* splice_from_pipe_next() from the top: a pending signal ends it first.
 DNext(s) == IF s.l.kill THEN DDone([s EXCEPT !.l.err = "ERESTARTSYS"]) ELSE DHas(s)
+
+\* Before r5: after the confirms waited with the lock held, one that failed
+\* drops the whole batch and ends the call ("last"), else go on.
+DCCont(s) ==
+    LET segs == BatchC(s.p.ring, Min(s.l.len, Len(Flat(s.p.ring))), 1, FALSE)
+    IN IF \E i \in 1..Len(segs) : s.p.ring[i].ce
+       THEN DDone([s EXCEPT !.l.err = IF s.l.nsp = 0 THEN "EIO" ELSE @, !.l.cff = TRUE])
+       ELSE DHas([s EXCEPT !.p.ring = ClearCs(@, Len(segs))])
 
 \* The relock after ->write_iter(): take out what was written, unclaim.
 DRelock(s) ==
@@ -693,14 +712,36 @@ R_Relock(t) ==
           \/ \E fk \in FaultChoices(t) : Commit(t, RLoop([s0 EXCEPT !.l = l], fk))
 
 \* The copy of a batch without the lock; with "efault" it may stop early.
+\* r5: each claimed buffer is confirmed before its copy (pipe_copy_claimed()),
+\* the copy stops at one whose confirm fails.
 R_FCopy(t) ==
     /\ At(t, "r_fcopy") /\ Env("fault")
-    /\ \E c \in (IF Role[t].flt = "efault" THEN 0..Len(L[t].snap) ELSE {Len(L[t].snap)}) :
+    /\ LET n == Len(L[t].snap)
+           fce == {i \in 1..n : R5 /\ p.ring[i].ce}
+           cmax == IF fce # {} THEN SetMin(fce) - 1 ELSE n
+       IN \E c \in (IF Role[t].flt = "efault" THEN 0..cmax ELSE {cmax}) :
           L' = [L EXCEPT ![t].cpd = c]
     /\ Go(t, "r_frelock")
     /\ UNCHANGED <<p, q, ev, sg, h>>
 
 R_FRelock(t) == At(t, "r_frelock") /\ Commit(t, RFRelock(S0(t)))
+
+\* Before r5: the confirm of the buffer at the tail waits with the lock held.
+RCCont(s) ==
+    IF s.p.ring[1].ce THEN ROut([s EXCEPT !.l.err = IF s.l.ret = 0 THEN "EIO" ELSE @])
+    ELSE RLoop([s EXCEPT !.p.ring[1].cs = FALSE], -1)
+R_Conf(t) == At(t, "r_conf") /\ Env("fault") /\ Go(t, "r_ccont") /\ UNCHANGED <<L, p, q, ev, sg, h>>
+R_CCont(t) == At(t, "r_ccont") /\ Commit(t, RCCont(S0(t)))
+D_Conf(t) == At(t, "d_conf") /\ Env("fault") /\ Go(t, "d_ccont") /\ UNCHANGED <<L, p, q, ev, sg, h>>
+D_CCont(t) == At(t, "d_ccont") /\ Commit(t, DCCont(S0(t)))
+\* r5: the first buffer of the batch confirmed after the unlock; a failure
+\* ends the call (the relock unclaims), else the I/O.
+D_Conf2(t) ==
+    /\ At(t, "d_conf2") /\ Env("fault")
+    /\ IF p.ring[1].ce
+       THEN L' = [L EXCEPT ![t].io = 0, ![t].cff = TRUE] /\ Go(t, "d_relock")
+       ELSE Go(t, "d_io") /\ UNCHANGED L
+    /\ UNCHANGED <<p, q, ev, sg, h>>
 
 \* anon_pipe_read_loss_fault() (fs/pipe.c:717-744): the loss record with
 \* page faults, without the lock; with "efault" the copy may fail.  Then
@@ -739,7 +780,7 @@ D_Begin(t) ==
     /\ IF (Role[t].ops = 0 \/ More(t)) /\ ~L[t].kill
        THEN L' = [L EXCEPT ![t].len = Role[t].n, ![t].nsp = 0,
                            ![t].op = IF Role[t].loop \/ Role[t].ops = 0 THEN @ ELSE @ + 1,
-                           ![t].nwk = FALSE, ![t].err = "", ![t].retry = "d_lock"]
+                           ![t].nwk = FALSE, ![t].err = "", ![t].retry = "d_lock", ![t].cff = FALSE]
             /\ Go(t, "d_lock")
        ELSE Go(t, "fin") /\ UNCHANGED L
     /\ UNCHANGED <<p, q, ev, sg, h>>
@@ -817,10 +858,11 @@ F_Read(t) ==
            most == Min(Min(L[t].len, cap), left)
        IN \E k \in (IF most = 0 THEN {0} ELSE IF Role[t].sock THEN 1..most ELSE {most}) :
           \E z \in (IF Role[t].zb /\ k + 1 <= cap THEN BOOLEAN ELSE {FALSE}),
-             ce \in (IF Role[t].ce /\ k > 0 THEN BOOLEAN ELSE {FALSE}) :
+             ce \in (IF Role[t].ce /\ k > 0 THEN BOOLEAN ELSE {FALSE}),
+             cs \in (IF Role[t].cs /\ k > 0 THEN BOOLEAN ELSE {FALSE}) :
           L' = [L EXCEPT ![t].stg = (IF z THEN <<<<>>>> ELSE <<>>)
                                     \o [i \in 1..k |-> <<Unit(t, L[t].sav + i)>>],
-                         ![t].cebuf = ce,
+                         ![t].cebuf = ce, ![t].csbuf = cs /\ ~ce,
                          ![t].sav = IF Role[t].loop THEN @ ELSE @ + k,
                          ![t].ret = k]
     /\ Go(t, "f_link")
@@ -1212,12 +1254,14 @@ TaskStep(t) ==
     \/ E_PSleep(t)
     \/ E_PDone(t) \/ E_Sig(t)
     \/ KTask(t, Commit, TRUE, TRUE)
+    \/ R_CCont(t) \/ D_CCont(t)
 
 \* Steps decided by the environment, by kind.
 EnvStep(t, kind) ==
     CASE kind = "begin" -> W_Begin(t) \/ R_Begin(t) \/ D_Begin(t) \/ F_Begin(t)
                            \/ V_Begin(t) \/ T_Begin(t) \/ Z_Begin(t) \/ X_Begin(t) \/ Q_Begin(t) \/ O_Begin(t) \/ Y_Begin(t) \/ K_Begin(t)
-      [] kind = "fault" -> W_FCopy(t) \/ R_FCopy(t) \/ V_Get(t) \/ R_LFault(t)
+      [] kind = "fault" -> W_FCopy(t) \/ R_FCopy(t) \/ V_Get(t) \/ R_LFault(t) \/ R_Conf(t)
+                           \/ D_Conf(t) \/ D_Conf2(t)
       [] kind = "io"    -> D_IO(t)
       [] kind = "src"   -> F_Read(t)
       [] kind = "kill"  -> Kill(t)
@@ -1253,7 +1297,7 @@ AlwaysPcs == {"post", "w_lock", "w_wait2", "w_relock", "w_flock", "w_ret",
               "t_prep", "t_plock", "t_wait2", "t_wrelock", "t_lock", "t_ret",
               "z_lock", "z_ret", "e_mark", "e_mark2", "e_poll", "e_pmark", "e_pmark2",
               "e_pdone", "x_ret", "x_lock", "q_ret", "q_lock", "o_ret", "o_intr", "o_lock", "o_relock", "y_post", "y_ret",
-              "r_lrelock", "tdrop", "z_intr", "x_intr", "k_prep", "k_intr", "k_ret", "k_ilock", "k_lock"}
+              "r_lrelock", "tdrop", "z_intr", "x_intr", "k_prep", "k_intr", "k_ret", "k_ilock", "k_lock", "r_ccont", "d_ccont"}
 WaitPcs == {"w_wait", "f_wait", "v_wait", "t_wait", "r_wait", "d_wait", "z_wcl", "z_wrs", "x_wcl", "o_wait", "k_iwait", "k_cwait"}
 BeginPcs == {"w_begin", "r_begin", "d_begin", "f_begin", "v_begin", "t_begin", "z_begin", "x_begin", "q_begin", "o_begin", "y_begin", "k_begin"}
 
@@ -1270,7 +1314,8 @@ CanStep(t) == CanStep0(t) /\ FirstAt(t, LockPcs) /\ (pc[t] \in LockPcs => LockFr
 
 CanEnv(t, k) ==
     CASE k = "begin" -> pc[t] \in BeginPcs
-      [] k = "fault" -> pc[t] \in {"w_fcopy", "r_fcopy", "v_get", "r_lfault"}
+      [] k = "fault" -> pc[t] \in {"w_fcopy", "r_fcopy", "v_get", "r_lfault", "r_conf", "d_conf",
+                                    "d_conf2"}
       [] k = "io"    -> pc[t] = "d_io"
       [] k = "src"   -> pc[t] = "f_read"
       [] k = "sig"   -> CanSig(t)

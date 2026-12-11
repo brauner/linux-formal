@@ -36,7 +36,8 @@ MODELS = {"base": "PipeBase", "series": "PipeSeries", "design": "PipeDesign",
           "seriesb2": "PipeSeries", "seriesg1": "PipeSeries", "seriesg2": "PipeSeries",
           "seriesg1a": "PipeSeries", "seriesg2a": "PipeSeries",
           "seriesg1ax": "PipeSeries", "seriesg2ax": "PipeSeries", "seriesg2ac": "PipeSeries",
-          "seriesg1ai": "PipeSeries", "seriesg2ai": "PipeSeries", "seriespre": "PipeSeries"}
+          "seriesg1ai": "PipeSeries", "seriesg2ai": "PipeSeries", "seriespre": "PipeSeries",
+          "seriesr4": "PipeSeries"}
 # seriesg1, seriesg2: the series with the fixes of E1 (a read's wait for
 # claimed data restarts on a signal) and C1 (the turn at a claimed tail),
 # the turn kept for its owner when a claim ends (g1) or when the claimer's
@@ -55,7 +56,10 @@ TURNS = {"seriesg1": ("g1", False, "empty", None), "seriesg2": ("g2", False, "em
          "seriesg1ai": ("g1", True, "i", SIGLAY), "seriesg2ai": ("g2", True, "i", SIGLAY),
          # the series is the folded series, with G2, asking in the wait and E1
          # as implemented; seriespre keeps the series before the fixes
-         "series": ("g2", True, "i", None), "seriespre": ("none", False, "none", None)}
+         "series": ("g2", True, "i", None), "seriespre": ("none", False, "none", None),
+         # the series before r5 (->confirm() with the pipe lock held)
+         "seriesr4": ("g2", True, "i", None)}
+R5ON = {"series"}
 # seriesb2: the series with pf-B2 (B2 = TRUE), only the layouts with a
 # vmsplice(), so that diff.py series seriesb2 shows what B2 changes.
 VLAYOUTS = None
@@ -66,7 +70,7 @@ for _n, _l in spin.LAYOUTS.items():
     LAYOUTS.setdefault(_n, _l)
 EXTRA = dict(FIX_NOFAULT_FIRST=True, NB_CLAIMED="eagain", SMALL_ONE_HOLD=False,
              LOCK_FIFO=False, OBS=False, ALONE="none", B2=False, SLEEPLOCK=True,
-             CLAIM_TURN="none", E1_MODE="none", ASK_IN_WAIT=False)
+             CLAIM_TURN="none", E1_MODE="none", ASK_IN_WAIT=False, R5=False)
 assert "FIX_NOFAULT_FIRST" not in uio.SWITCHES
 
 
@@ -91,7 +95,7 @@ def write_mc(d, mod, name, lay):
                                                     uio.role(r)[:-1]
                                                     + (", sig |-> %s, hs |-> %s, oe |-> %s, pkt |-> %s, "
                                                        "zb |-> %s, ce |-> %s, nm |-> %s, rs |-> %s, "
-                                                       "mv |-> %s, rx |-> %s]")
+                                                       "mv |-> %s, rx |-> %s, cs |-> %s]")
                                                     % (tla_val(r.get("sig", False)),
                                                        tla_val(r.get("hs", False)),
                                                        tla_val(r.get("oe", "none")),
@@ -101,7 +105,8 @@ def write_mc(d, mod, name, lay):
                                                        tla_val(r.get("nm", False)),
                                                        tla_val(r.get("rs", False)),
                                                        tla_val(r.get("mv", False)),
-                                                       tla_val(r.get("rx", False)))))
+                                                       tla_val(r.get("rx", False)),
+                                                       tla_val(r.get("cs", False)))))
         first = False
     lines[-1] += "]"
     lines.append("UnfairDef == {%s}" % ", ".join('"%s"' % u for u in lay.get("unfair", ["kill"])))
@@ -163,6 +168,7 @@ def main():
         focused = {"series": uio, "seriesb2": uio, "seriesg1": uio, "seriesg2": uio,
                    "seriesg1a": uio, "seriesg2a": uio, "seriesg1ax": uio, "seriesg2ax": uio,
                    "seriesg2ac": uio, "seriesg1ai": uio, "seriesg2ai": uio, "seriespre": uio,
+                   "seriesr4": uio,
                    "design": spin}.get(model)
         if focused:
             for name, c in focused.CONFIGS.items():
@@ -243,6 +249,13 @@ def main():
             write_cfg(d, mod, name, c, dict(EXTRA, LOCK_FIFO=c["lock_fifo"]))
             used.add(c["layout"])
             n += 1
+        # r5
+        if mod != "PipeDesign":
+            for name, c in r5_configs().items():
+                write_cfg(d, mod, name, c, dict(EXTRA, OBS=c.get("obs", False),
+                                                ALONE=c.get("alone", "none")))
+                used.add(c["layout"])
+                n += 1
         # E1 and C1: the signal layouts and the turn
         for name, c in e1c1_configs().items():
             write_cfg(d, mod, name, c, dict(EXTRA, OBS=c.get("obs", False),
@@ -267,6 +280,8 @@ def main():
                 assert '  CLAIM_TURN = "none"' in text and '  E1_MODE = "none"' in text, f
                 text = text.replace('  CLAIM_TURN = "none"', '  CLAIM_TURN = "%s"' % TURNS[model][0])
                 text = text.replace('  E1_MODE = "none"', '  E1_MODE = "%s"' % TURNS[model][2])
+                if model in R5ON:
+                    text = text.replace("  R5 = FALSE", "  R5 = TRUE")
                 if TURNS[model][1]:
                     text = text.replace("  ASK_IN_WAIT = FALSE", "  ASK_IN_WAIT = TRUE")
                 text = "\n".join(l + " TurnHeld HandoffSane"
@@ -641,6 +656,31 @@ ELAYOUTS = {
              "(IOCB_NOWAIT, then poll arming and a retry); 2 slots",
         slots=2, track=False, unfair=uio.ENV,
         tasks=dict(w1=R("w", 2), d1=R("d", 2, ops=0), r1=R("r", 1, ops=0, nb=True, ew="poll"))),
+    # r5: ->confirm() without the pipe lock
+    "csrd": dict(
+        desc="a splice() of 1 unit into the pipe from a file whose folio isn't uptodate "
+             "(the confirm waits); a write() of 1 unit; a read() of 2 units until EOF; 3 slots",
+        slots=3, tasks=dict(f1=dict(R("f", 1, src=1), cs=True), w1=R("w", 1),
+                            r1=R("r", 2, ops=0))),
+    "lcsw": dict(
+        desc="liveness: a splice() of 1 unit into the pipe from a file whose folio isn't "
+             "uptodate; a read() of 1 unit until EOF; a write() of 1 unit; 3 slots",
+        slots=3, track=False, unfair=uio.ENV,
+        tasks=dict(f1=dict(R("f", 1, src=1), cs=True), r1=R("r", 1, ops=0), w1=R("w", 1))),
+    "csdir": dict(
+        desc="a write() of 1 unit; a splice() of 1 unit into the pipe from a file whose "
+             "confirm fails; a splice() of 2 units out of the pipe, twice; 3 slots",
+        slots=3, tasks=dict(w1=R("w", 1), f1=dict(R("f", 1, src=1), ce=True),
+                            d1=R("d", 2, ops=2))),
+    "sigcs": dict(
+        desc="a splice() of 2 units into the pipe from a file whose folio isn't uptodate; a "
+             "read() of 1 unit, once; a read() of 2 units until EOF that takes signals; 3 slots",
+        slots=3, tasks=dict(f1=dict(R("f", 2, src=2), cs=True), r1=R("r", 1, ops=1),
+                            r2=S(R("r", 2, ops=0)))),
+    "aiocs": dict(
+        desc="sigcs with an aio read in place of the read that takes signals",
+        slots=3, tasks=dict(f1=dict(R("f", 2, src=2), cs=True), r1=R("r", 1, ops=1),
+                            r2=dict(S(R("r", 2, ops=0)), rx=True))),
     "eturnz": dict(
         desc="a write() of 2 units; a splice() of 1 unit out of the pipe, twice; "
              "F_SETPIPE_SZ to 1 slot that takes signals and may be killed; 2 slots",
@@ -648,6 +688,36 @@ ELAYOUTS = {
                             z1=dict(S(R("z", 1)), kill=True))),
 }
 MLAYOUTS.update(ELAYOUTS)
+
+
+R5LAY = {"csrd", "lcsw", "csdir", "sigcs", "aiocs"}
+
+
+def r5_configs():
+    """r5: ->confirm() without the pipe lock (not for the design)."""
+    out = {}
+    for lay in ["csrd", "csdir", "sigcs", "aiocs"]:
+        base = dict(layout=lay, sw=FIXED, fifo=None)
+        out[lay + "_safe"] = dict(base, invs=SHARED_INVS, props=[], spec=None,
+                                  deadlock=True, expect="pass: the invariants, no deadlock")
+        out[lay + "_obs"] = dict(base, invs=["TypeOK"], props=[], spec=None,
+                                 deadlock=False, obs=True, expect="pass: prints the outcomes")
+    for lay in ["sigcs", "aiocs"]:
+        out[lay + "_e1"] = dict(layout=lay, sw=FIXED, fifo=None, invs=["TypeOK"],
+                                props=["EintrOnlyEmpty"], spec=None, deadlock=False,
+                                expect="compare: -EINTR only from an empty pipe")
+    out["csdir_first"] = dict(layout="csdir", sw=FIXED, fifo=None, invs=["TypeOK"],
+                              props=["ConfFailAtTail"], spec=None, deadlock=False,
+                              expect="compare: a failed confirm ends a splice only at the tail")
+    out["lcsw_live"] = dict(layout="lcsw", sw=FIXED, fifo=None, invs=["TypeOK"],
+                            props=["NoLostWakeup"], spec="LiveSpec", deadlock=False,
+                            expect="pass: comparison")
+    for t in ["w1", "r1", "f1"]:
+        out["lcsw_alone_" + t] = dict(layout="lcsw", sw=FIXED, fifo=None, invs=["TypeOK"],
+                                      props=["Done_" + t], spec="LiveSpecSF", deadlock=False,
+                                      alone=t, expect="compare: whether a stall of the others "
+                                                      "keeps the task from ending")
+    return out
 
 
 def e1c1_configs():

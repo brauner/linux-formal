@@ -217,6 +217,20 @@ are now `seriespre/` (`base-seriespre`, `series-seriespre`).
   Documentation/filesystems/splice.rst "aio and io_uring can't restart a
   call and complete it with -EINTR."
 
+- **R5, ->confirm() without the pipe lock (work.pipe.mutex.legible
+  eb98cefcc584).** With the lock held only pipe_buf_try_confirm() runs;
+  a buffer it doesn't pass is claimed and confirmed without the lock,
+  as for a page fault (read(), vmsplice() to memory) or first in a
+  splice batch, which otherwise ends in front of it. Nobody waits behind
+  a confirm that waits for a folio anymore (`lcsw_alone_w1`), and a
+  splice() to a file writes the buffers in front of one whose confirm
+  fails (`csdir_first`, `ConfFailAtTail`); before r5 and in mainline the
+  whole batch is dropped and the splice, retried, fails the same way
+  forever. Outcomes don't change (`csrd`, `csdir`, `sigcs`, `aiocs`).
+  By design per the messages of "pipe: confirm buffers without the pipe
+  lock when reading" and "splice: confirm buffers without the pipe
+  lock" (quoted in the rows).
+
 ## Pre-existing, in all three models
 
 - **/dev/fuse makes room and tells nobody (rows 11, 14).** `fusew_live`
@@ -573,6 +587,13 @@ are now `seriespre/` (`base-seriespre`, `series-seriespre`).
 | `teesig:base-seriespre` | as `teesig:base-series` before the fixes were folded | the series before the fixes |
 | `teesig:series-design` | T1 | E1 (also for tee() and splice() between pipes) without the fix; the folded series has it |
 | `teesig:series-seriespre` | T1 | E1 (also for tee() and splice() between pipes) without the fix; the folded series has it |
+| `aiocs:base-series` | by design (E2, documented) | `aiocs_e1`: an aio read next to a buffer claimed for its confirm completes with -EINTR, as next to a claim for a fault (r5: a buffer that pipe_buf_try_confirm() doesn't pass "is claimed with the buffers behind it") |
+| `aiocs:series-seriesr4` | by design (E2, documented) | as `aiocs:base-series`: before r5 the confirm waits with the lock held and the aio read waits on it |
+| `csdir:base-series` | by design (R5) | `csdir_first`: a splice() to a file whose confirm fails writes the buffers in front first; per "splice: confirm buffers without the pipe lock": "When a buffer fails to be confirmed a splice to a file now writes the buffers in front of it first and ends at it, as read() and a splice to a socket already do. So far a splice to a file never wrote them." A property only: the splice retries at once and, with the whole batch dropped, never ends, so no outcome shows it |
+| `csdir:series-seriesr4` | by design (R5) | as `csdir:base-series` |
+| `lcsw:base-series` | by design (R5, M4) | `lcsw_alone_w1`: a write() no longer waits behind a read() whose confirm waits for a folio; per "pipe: confirm buffers without the pipe lock when reading": "Everyone else who wants the pipe waits for that too." `lcsw_alone_f1`: the close() of the splice takes the mutex in mainline (M4) |
+| `lcsw:base-seriesr4` | by design (M4) | `lcsw_alone_f1`: the close() of the splice takes the mutex in mainline |
+| `lcsw:series-seriesr4` | by design (R5) | `lcsw_alone_w1`, as `lcsw:base-series` |
 | `lclaim:series-design` | - | (no difference: C1 is in both) |
 | `lrw:series-design` | open (D2) | `lrw_alone_w1`: the series passes, the design fails. Two writes that start on an empty pipe both reserve in the design (W1); the write of 3 units can't merge its first unit into the buffer of the write of 1 unit, which wasn't there when it reserved, so it needs one slot more than in the series, and a read() that claimed the other slot and sits in its page fault keeps it waiting (trace: the design's lasso, w1 at `w_wait`, r1 at `r_fcopy`). In the series the 3-unit write merges and is done without the reader |
 | `fill:series-design` | by design (D1) | the order of a splice's and a write's data relative to the reads (fill-1, fill-2 of evidence/series-design) |

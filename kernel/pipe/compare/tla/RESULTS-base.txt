@@ -1,5 +1,8 @@
 # TLC 2.19, jens, 2 workers and an 8g heap per configuration, 2026-12-11
 config                     expected   result     states     time     check
+aiocs_e1                   compare    pass       4466       04s      -
+aiocs_obs                  pass       pass       7770       05s      ok
+aiocs_safe                 pass       pass       4466       05s      ok
 aiord_e1                   compare    pass       4450       03s      -
 aiord_obs                  pass       pass       9112       03s      ok
 aiord_safe                 pass       pass       4450       02s      ok
@@ -31,8 +34,13 @@ calmwv_safe                pass       pass       2999       02s      ok
 calmwv_safefifo            pass       pass       3521       02s      ok
 calmwv_sf                  pass       pass       5314       03s      ok
 calmwv_wf                  pass       pass       5314       04s      ok
-cerr_obs                   pass       pass       4537       02s      ok
-cerr_safe                  pass       pass       4537       03s      ok
+cerr_obs                   pass       pass       4927       04s      ok
+cerr_safe                  pass       pass       4927       05s      ok
+csdir_first                compare    violation  578        02s      -
+csdir_obs                  pass       pass       8651       05s      ok
+csdir_safe                 pass       pass       5660       05s      ok
+csrd_obs                   pass       pass       2637       04s      ok
+csrd_safe                  pass       pass       2637       04s      ok
 drain_enabled              pass       pass       2189       34s      ok
 drain_obs                  pass       pass       3755       02s      ok
 drain_safe                 pass       pass       2189       02s      ok
@@ -84,6 +92,10 @@ lclaim_done_d1             compare    violation  7183       03s      -
 lclaim_done_r1             compare    violation  7183       03s      -
 lclaim_done_w1             compare    violation  7183       03s      -
 lclaim_live                pass       pass       7183       03s      ok
+lcsw_alone_f1              compare    violation  3382       05s      -
+lcsw_alone_r1              compare    violation  3057       04s      -
+lcsw_alone_w1              compare    violation  3067       05s      -
+lcsw_live                  pass       pass       5056       06s      ok
 ledge_alone_f1             compare    pass       4670       05s      -
 ledge_alone_r1             compare    violation  4670       04s      -
 ledge_alone_w1             compare    violation  4670       04s      -
@@ -254,6 +266,9 @@ room_obs                   pass       pass       4558       02s      ok
 rw_obs                     pass       pass       11574      03s      ok
 rw_safe                    pass       pass       11031      03s      ok
 short_obs                  pass       pass       2521       02s      ok
+sigcs_e1                   compare    pass       4466       05s      -
+sigcs_obs                  pass       pass       7770       06s      ok
+sigcs_safe                 pass       pass       4466       05s      ok
 sigfl_obs                  pass       pass       7612       02s      ok
 sigfl_safe                 pass       pass       7612       02s      ok
 sigfrz_e1                  compare    pass       8775       04s      -
