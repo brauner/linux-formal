@@ -17,7 +17,7 @@ EXTENDS PipeCommon
 \* it across a step: a task at one of HeldPcs holds the mutex.
 LockPcs == {"w_lock", "w_relock", "r_lock", "r_relock", "d_lock", "d_wrelock",
             "f_lock", "f_wrelock", "v_lock", "v_wrelock", "t_plock", "t_wrelock",
-            "t_lock", "z_lock", "fin"}
+            "t_lock", "z_lock", "fin", "x_lock"}
 HeldPcs == {"w_fault", "w_cont", "r_fault", "r_cont", "d_io", "d_relock",
             "f_read", "f_link", "v_get", "v_link"}
 \* The steps of a holder that may sleep for long.
@@ -293,7 +293,7 @@ Fin(t) ==
     /\ UNCHANGED <<L, h>>
 
 DiePcs == {"w_begin", "r_begin", "d_begin", "f_begin", "v_begin", "t_begin", "z_begin",
-           "e_wait", "e_poll", "e_psleep", "e_pdone", "e_sig"}
+           "e_wait", "e_poll", "e_psleep", "e_pdone", "e_sig", "x_begin"}
 Die(t) ==
     /\ pc[t] \in DiePcs /\ L[t].kill
     /\ q' = [n \in {"rd", "wr"} |-> [q[n] EXCEPT !.pl = @ \ {t}]]
@@ -646,6 +646,28 @@ E_Sig(t) ==
 (***************************************************************************)
 (* The specification.                                                      *)
 (***************************************************************************)
+\* /dev/fuse takes buffers out of the pipe, see XTake().
+X_Begin(t) ==
+    /\ At(t, "x_begin") /\ Env("begin")
+    /\ IF More(t) /\ ~L[t].kill
+       THEN L' = [L EXCEPT ![t].op = IF Role[t].loop THEN @ ELSE @ + 1, ![t].err = "",
+                           ![t].retry = "x_lock"]
+            /\ Go(t, "x_lock")
+       ELSE Go(t, "fin") /\ UNCHANGED L
+    /\ UNCHANGED <<p, q, ev, sg, h>>
+
+X_Ret(t) ==
+    /\ At(t, "x_ret")
+    /\ LET go == IF L[t].kill THEN "fin"
+                 ELSE IF L[t].err = "EAGAIN" THEN EdgePc(t)
+                 ELSE NextOp(t)
+       IN /\ Go(t, go)
+          /\ L' = [L EXCEPT ![t].got = <<>>, ![t].sig = FALSE, ![t].err = "", ![t].ret = 0,
+                            ![t].retry = "x_lock"]
+    /\ UNCHANGED <<p, q, ev, sg, h>>
+
+X_Lock(t) == At(t, "x_lock") /\ LockFree(t) /\ Commit(t, XTake(S0(t)))
+
 TaskStep(t) ==
     \/ Post(t) \/ Fin(t) \/ Die(t)
     \/ W_Lock(t) \/ W_Wait(t) \/ W_Wait2(t) \/ W_Relock(t) \/ W_Cont(t) \/ W_Ret(t)
@@ -656,11 +678,12 @@ TaskStep(t) ==
     \/ T_Prep(t) \/ T_PLock(t) \/ T_Wait(t) \/ T_Wait2(t) \/ T_WRelock(t) \/ T_Lock(t)
     \/ T_Ret(t)
     \/ Z_Lock(t) \/ Z_Ret(t)
+    \/ X_Lock(t) \/ X_Ret(t)
     \/ E_Wait(t) \/ E_Poll(t) \/ E_PSleep(t) \/ E_PDone(t) \/ E_Sig(t)
 
 EnvStep(t, kind) ==
     CASE kind = "begin" -> W_Begin(t) \/ R_Begin(t) \/ D_Begin(t) \/ F_Begin(t)
-                           \/ V_Begin(t) \/ T_Begin(t) \/ Z_Begin(t)
+                           \/ V_Begin(t) \/ T_Begin(t) \/ Z_Begin(t) \/ X_Begin(t)
       [] kind = "fault" -> W_Fault(t) \/ R_Fault(t) \/ V_Get(t)
       [] kind = "io"    -> D_IO(t)
       [] kind = "src"   -> F_Read(t)
@@ -675,9 +698,9 @@ Finished == /\ \A t \in Tasks : pc[t] = "done"
 \* When a step of t is enabled (checked against ENABLED by *_enabled).
 AlwaysPcs == {"post", "w_cont", "w_wait2", "w_ret", "r_cont", "r_intr", "r_ret",
               "d_relock", "d_ret", "f_link", "f_wait2", "f_ret", "v_link", "v_wait2",
-              "v_ret", "t_prep", "t_wait2", "t_ret", "z_ret", "e_poll", "e_pdone"}
+              "v_ret", "t_prep", "t_wait2", "t_ret", "z_ret", "e_poll", "e_pdone", "x_ret"}
 WaitPcs == {"w_wait", "f_wait", "v_wait", "t_wait", "r_wait", "d_wait"}
-BeginPcs == {"w_begin", "r_begin", "d_begin", "f_begin", "v_begin", "t_begin", "z_begin"}
+BeginPcs == {"w_begin", "r_begin", "d_begin", "f_begin", "v_begin", "t_begin", "z_begin", "x_begin"}
 
 CanStep0(t) ==
     \/ pc[t] \in AlwaysPcs

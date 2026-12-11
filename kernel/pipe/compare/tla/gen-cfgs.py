@@ -149,6 +149,11 @@ def main():
                                             ALONE=c.get("alone", "none")))
             used.add(c["layout"])
             n += 1
+        # rows 11 and 14: /dev/fuse
+        for name, c in fuse_configs().items():
+            write_cfg(d, mod, name, c, dict(EXTRA, OBS=c.get("obs", False)))
+            used.add(c["layout"])
+            n += 1
         # row 28: signals
         for name, c in sig_configs().items():
             write_cfg(d, mod, name, c, dict(EXTRA, OBS=c.get("obs", False)))
@@ -229,6 +234,20 @@ SIGLAYOUTS = {
 }
 MLAYOUTS.update(SIGLAYOUTS)
 
+# Rows 11 and 14: splice() out of the pipe to /dev/fuse.
+FUSELAYOUTS = {
+    "fusew": dict(
+        desc="a write() of two pages that waits for room; /dev/fuse takes 2 units out of "
+             "the pipe once (fuse_dev_splice_write()); 2 slots",
+        slots=2, unfair=["kill"], tasks=dict(w1=R("w", 4), x1=R("x", 2))),
+    "fusec": dict(
+        desc="a write() of 3 units; a read() of 1 unit that may fault, once; /dev/fuse "
+             "takes 2 units out of the pipe once; 2 slots",
+        slots=2, tasks=dict(w1=R("w", 3), r1=R("r", 1, ops=1, flt="slow"),
+                            x1=R("x", 2))),
+}
+MLAYOUTS.update(FUSELAYOUTS)
+
 SLEEPER = {"starve": "w1", "starve3": "w1", "starver": "w1", "starvea": "w1",
            "starvev": "v1", "starvet": "t1", "starvef": "w1"}
 CALM = {"calmw": ["w1", "r1"], "calmv": ["v1", "r1"], "calmt": ["t1", "r1"],
@@ -299,6 +318,28 @@ def sig_configs():
         out[lay + "_obs"] = dict(base, invs=["TypeOK"], props=[], spec=None,
                                  deadlock=False, obs=True,
                                  expect="pass: prints the outcomes")
+    return out
+
+
+def fuse_configs():
+    """Rows 11 and 14: /dev/fuse as a consumer of the pipe."""
+    out = {}
+    out["fusew_safe"] = dict(layout="fusew", sw=FIXED, fifo=None, invs=SHARED_INVS, props=[],
+                             spec=None, deadlock=True,
+                             expect="deadlock: /dev/fuse makes room and tells nobody, the "
+                                    "writer sleeps for good (mainline too: ~/tmp/prebugs "
+                                    "draft 2)")
+    out["fusew_live"] = dict(layout="fusew", sw=FIXED, fifo=None, invs=["TypeOK"],
+                             props=["NoLostWakeup"], spec="LiveSpec", deadlock=False,
+                             expect="violation: NoLostWakeup, the same")
+    out["fusew_obs"] = dict(layout="fusew", sw=FIXED, fifo=None, invs=["TypeOK"], props=[],
+                            spec=None, deadlock=False, obs=True,
+                            expect="pass: prints the outcomes")
+    out["fusec_safe"] = dict(layout="fusec", sw=FIXED, fifo=None, invs=SHARED_INVS, props=[],
+                             spec=None, deadlock=True, expect="compare: the invariants, deadlock")
+    out["fusec_obs"] = dict(layout="fusec", sw=FIXED, fifo=None, invs=["TypeOK"], props=[],
+                            spec=None, deadlock=False, obs=True,
+                            expect="pass: prints the outcomes")
     return out
 
 

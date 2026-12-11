@@ -69,6 +69,18 @@ nothing but the counts of calls that had done something, so the models
 show the case that tells the waits apart. The layouts `sigrd`, `sigwr`,
 `sigsp` and `sigfl` have `_safe` and `_obs` configurations.
 
+## /dev/fuse as a consumer
+
+A task of kind `x` is splice() out of the pipe to /dev/fuse,
+fuse_dev_splice_write() (fs/fuse/dev.c:1889-1975 at 55b53566aca7,
+1889-1982 at 0d883480335a): with the pipe locked it takes len bytes out,
+or fails with -EINVAL if there are fewer, and it wakes nobody, in
+mainline and in the series. The series waits for a claim at the tail to
+go first. `fusew` (a writer that waits for room next to it) shows whether
+the writer is told about the room it made; that is draft 2 of the
+pre-existing bugs, which says it isn't. `fusec` puts it next to a read
+that faults.
+
 ## The projection
 
 `obs[t].s`: every call of t that returns a count to userspace, with the

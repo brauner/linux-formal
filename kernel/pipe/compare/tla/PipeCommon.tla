@@ -230,6 +230,7 @@ BeginPc(t) == CASE Role[t].k = "w" -> "w_begin"
                 [] Role[t].k = "v" -> "v_begin"
                 [] Role[t].k = "t" -> "t_begin"
                 [] Role[t].k = "z" -> "z_begin"
+                [] Role[t].k = "x" -> "x_begin"
 
 Init ==
     /\ pc = [t \in Tasks |-> BeginPc(t)]
@@ -274,7 +275,7 @@ Hold(s, nxt) == [s EXCEPT !.nxt = nxt]
 \* return -ERESTARTNOINTR (pipe_wait_unclaimed(), pipe_wait_unreserved()) go
 \* on as if nothing happened.
 SigWaitPcs == {"w_wait", "f_wait", "v_wait", "t_wait"}
-RestartPcs == {"z_wcl", "z_wrs", "r_wcl"}
+RestartPcs == {"z_wcl", "z_wrs", "r_wcl", "x_wcl"}
 SigRet(w) == CASE w = "w_wait" -> "w_ret" [] w = "f_wait" -> "f_ret"
                 [] w = "v_wait" -> "v_ret" [] OTHER -> "t_ret"
 Unlock(s, W, after) ==
@@ -356,6 +357,24 @@ FreedBufs(r, k) ==
     IF k = 0 \/ r = <<>> THEN 0
     ELSE IF k >= Len(r[1].d) THEN 1 + FreedBufs(Tail(r), k - Len(r[1].d))
     ELSE 0
+
+\* splice() out of the pipe to /dev/fuse (rows 11 and 14 of the coverage):
+\* fuse_dev_splice_write(), fs/fuse/dev.c:1889-1975 at 55b53566aca7,
+\* 1889-1982 at 0d883480335a.  With the pipe locked it takes len bytes out
+\* of the pipe, or fails with -EINVAL if there are fewer, and it tells
+\* nobody that it made room: no wakeup of the writers.  The series first
+\* waits for a claim at the tail to go (pipe_wait_unclaimed(), -EAGAIN with
+\* SPLICE_F_NONBLOCK); mainline has no claims.  The copy to the daemon
+\* comes after the unlock and holds nothing of the pipe.
+XTake(s) ==
+    LET n == Role[s.t].n
+    IN IF s.p.clm > 0
+       THEN IF Role[s.t].nb THEN Unlock([s EXCEPT !.l.err = "EAGAIN"], {}, "x_ret")
+            ELSE Unlock([s EXCEPT !.p = ClaimedMark(@)], {}, "x_wcl")
+       ELSE IF Len(Flat(s.p.ring)) < n THEN Unlock([s EXCEPT !.l.err = "EINVAL"], {}, "x_ret")
+       ELSE Unlock([s EXCEPT !.p.ring = DropUnits(@, n),
+                            !.rem = @ \o SubSeq(Flat(s.p.ring), 1, n), !.l.ret = n],
+                   {}, "x_ret")
 
 (***************************************************************************)
 (* The actions.                                                            *)
@@ -507,7 +526,7 @@ Sleeping(t) == KernelWait(t) \/ EdgeWait(t)
 WaitFor(t) ==
     CASE pc[t] \in {"w_wait", "f_wait", "v_wait", "t_wait"} -> Writable(p)
       [] pc[t] \in {"r_wait", "d_wait"} -> Readable(p)
-      [] pc[t] \in {"z_wcl", "r_wcl"} -> p.clm = 0
+      [] pc[t] \in {"z_wcl", "r_wcl", "x_wcl"} -> p.clm = 0
       [] pc[t] = "z_wrs" -> ~p.rsvw
       [] pc[t] \in {"e_wait", "e_psleep", "e_sig"} ->
             IF Role[t].k = "z" THEN ResizeOK(p, Role[t].n) ELSE PollOK(t, p)
@@ -546,7 +565,7 @@ NoEagainWithData == [][\A t \in Tasks : EagainStep(t) => Empty(p)]_vars
 Max0(n) == IF n > 0 THEN n ELSE 0
 ObsRec(t) ==
     [c |-> Role[t].k, r |-> L[t].ret,
-     d |-> IF Role[t].k \in {"r", "d"} THEN L[t].got
+     d |-> IF Role[t].k \in {"r", "d", "x"} THEN L[t].got
            ELSE SubSeq(L[t].opu, 1, Min(Max0(L[t].ret), Len(L[t].opu)))]
 \* The environment steps of t that are fair: those of every task but the
 \* ones in Unfair; with ALONE all of ALONE's but a kill, and every task's
@@ -556,7 +575,7 @@ FairEnv(t, K) ==
     {k \in K \ {"sig"} : (k \notin Unfair) \/ (t = ALONE /\ k # "kill")
                           \/ (ALONE # "none" /\ k = "begin")}
 
-RetPcs == {"w_ret", "r_ret", "d_ret", "f_ret", "v_ret", "t_ret", "z_ret"}
+RetPcs == {"w_ret", "r_ret", "d_ret", "f_ret", "v_ret", "t_ret", "z_ret", "x_ret"}
 \* What epoll_wait() (EPOLLET), poll() or SIGIO told a caller that doesn't
 \* block when it goes back to its call: for a read end EPOLLIN or EPOLLHUP,
 \* for a write end EPOLLOUT or EPOLLERR, as pipe_poll() sees the pipe then.
