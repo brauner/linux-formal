@@ -86,6 +86,19 @@ it.
   lock across sock_sendmsg()", "splice: get the pages for vmsplice()
   without the pipe lock" and "pipe: don't take the pipe lock in
   pipe_release()".
+- **M5, sleeps with the mutex held that the series keeps.** A task that
+  sleeps with the pipe mutex held in an allocation, ->confirm() of a page
+  cache buffer, ->release() (lock_sock() of an SMC socket) or
+  cond_resched() keeps every other task that wants the mutex waiting, in
+  mainline and in the series alike (`lhsw`, `lhsr`: the same `_alone_`
+  verdicts in both, evidence by blame.py: the others at their lock steps,
+  the sleeper at `hs`). Not a difference between mainline and the series:
+  the series moves page faults and I/O out from under the mutex, not
+  these.
+- **D3, nothing sleeps under the design's lock.** In the design those
+  tasks end (`lhsw`, `lhsr`). By design per IMPLEMENTATION.md:
+  allocations, ->confirm(), the release of buffers that may sleep,
+  capable() and fasync move out from under the lock.
 - **C1, a reader starves next to a splice() out of the pipe that keeps
   failing.** A read() can sleep for ever next to a splice() out of the
   pipe whose ->write_iter() keeps failing and that the caller retries at
@@ -200,6 +213,10 @@ it.
 | `sigwr:base-design` | by design (M1, row 28) | as `sigwr:base-series` |
 | `sigfl:base-series` | open (M2) | a write() that faults sets its slot aside, a splice() from a file that came later fills the rest and lands first (sigfl-1) |
 | `sigfl:base-design` | open (M2) | as `sigfl:base-series` |
+| `lhsw:series-design` | by design (D3) | `lhsw_alone_w2`, `lhsw_alone_r1`: a write() and a read() wait for the pipe mutex while another write() sleeps with it held (an allocation), in the series; in the design nothing sleeps under the lock |
+| `lhsr:series-design` | by design (D3) | `lhsr_alone_w1`, `lhsr_alone_r2`: a write() and a read() wait for the pipe mutex while a read() sleeps with it held (->confirm(), ->release(), lock_sock() of an SMC socket), in the series; in the design nothing sleeps under the lock |
+| `lhsw:base-design` | by design (D3) | `lhsw_alone_w2`, `lhsw_alone_r1`: a write() and a read() wait for the pipe mutex while another write() sleeps with it held (an allocation), in mainline; in the design nothing sleeps under the lock |
+| `lhsr:base-design` | by design (D3) | `lhsr_alone_w1`, `lhsr_alone_r2`: a write() and a read() wait for the pipe mutex while a read() sleeps with it held (->confirm(), ->release(), lock_sock() of an SMC socket), in mainline; in the design nothing sleeps under the lock |
 | `lclaim:series-design` | - | (no difference: C1 is in both) |
 | `lrw:series-design` | open (D2) | `lrw_alone_w1`: the series passes, the design fails. Two writes that start on an empty pipe both reserve in the design (W1); the write of 3 units can't merge its first unit into the buffer of the write of 1 unit, which wasn't there when it reserved, so it needs one slot more than in the series, and a read() that claimed the other slot and sits in its page fault keeps it waiting (trace: the design's lasso, w1 at `w_wait`, r1 at `r_fcopy`). In the series the 3-unit write merges and is done without the reader |
 | `fill:series-design` | by design (D1) | the order of a splice's and a write's data relative to the reads (fill-1, fill-2 of evidence/series-design) |

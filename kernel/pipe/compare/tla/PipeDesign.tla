@@ -1039,8 +1039,9 @@ EnvStep(t, kind) ==
       [] kind = "src"   -> F_Read(t)
       [] kind = "kill"  -> Kill(t)
       [] kind = "sig"   -> SigEnv(t)
+      [] kind = "msleep" -> MSleepEnd(t)
 
-EnvKinds == {"begin", "fault", "io", "src", "kill", "sig"}
+EnvKinds == {"begin", "fault", "io", "src", "kill", "sig", "msleep"}
 
 Finished == /\ \A t \in Tasks : pc[t] = "done"
             /\ UNCHANGED vars
@@ -1093,6 +1094,7 @@ CanEnv(t, k) ==
       [] k = "io"    -> pc[t] = "d_io"
       [] k = "src"   -> pc[t] = "f_read"
       [] k = "sig"   -> CanSig(t)
+      [] k = "msleep" -> pc[t] = "hs"
       [] k = "kill"  -> Role[t].kill /\ ~L[t].kill /\ pc[t] # "done"
 
 \* CanStep() and CanEnv() say when the actions are enabled: checked in the

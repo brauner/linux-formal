@@ -43,7 +43,7 @@ LAYOUTS_MAINLINE = None  # filled in below, once MLAYOUTS is defined
 for _n, _l in spin.LAYOUTS.items():
     LAYOUTS.setdefault(_n, _l)
 EXTRA = dict(FIX_NOFAULT_FIRST=True, NB_CLAIMED="eagain", SMALL_ONE_HOLD=False,
-             LOCK_FIFO=False, OBS=False, ALONE="none", B2=False)
+             LOCK_FIFO=False, OBS=False, ALONE="none", B2=False, SLEEPLOCK=True)
 assert "FIX_NOFAULT_FIRST" not in uio.SWITCHES
 
 
@@ -65,8 +65,9 @@ def write_mc(d, mod, name, lay):
     first = True
     for t, r in tasks.items():
         lines.append("    %s t = \"%s\" -> %s" % ("CASE" if first else "  []", t,
-                                                    uio.role(r)[:-1] + ", sig |-> %s]"
-                                                    % tla_val(r.get("sig", False))))
+                                                    uio.role(r)[:-1] + ", sig |-> %s, hs |-> %s]"
+                                                    % (tla_val(r.get("sig", False)),
+                                                       tla_val(r.get("hs", False)))))
         first = False
     lines[-1] += "]"
     lines.append("UnfairDef == {%s}" % ", ".join('"%s"' % u for u in lay.get("unfair", ["kill"])))
@@ -96,6 +97,8 @@ def write_cfg(d, mod, name, c, extra):
     for s in uio.SWITCHES:
         lines.append("  %s = %s" % (s, tla_val(c["sw"].get(s, True))))
     for k, v in extra.items():
+        if k == "SLEEPLOCK" and mod == "PipeDesign":
+            v = False           # nothing sleeps under the spinlock
         lines.append("  %s = %s" % (k, tla_val(v)))
     if c["invs"]:
         lines.append("INVARIANTS " + " ".join(c["invs"]))
@@ -149,6 +152,12 @@ def main():
                 n += 1
         # the comparison: the same configurations for every model
         for name, c in cmp_configs().items():
+            write_cfg(d, mod, name, c, dict(EXTRA, OBS=c.get("obs", False),
+                                            ALONE=c.get("alone", "none")))
+            used.add(c["layout"])
+            n += 1
+        # the sleeps with the pipe mutex held
+        for name, c in h_configs().items():
             write_cfg(d, mod, name, c, dict(EXTRA, OBS=c.get("obs", False),
                                             ALONE=c.get("alone", "none")))
             used.add(c["layout"])
@@ -291,6 +300,29 @@ QLAYOUTS = {
 }
 MLAYOUTS.update(QLAYOUTS)
 
+# The pipe mutex of mainline and the series held across a sleep that isn't a
+# page fault or I/O: an allocation, ->confirm() of a page cache buffer,
+# ->release() of an SMC buffer (lock_sock()), cond_resched() (SLEEPLOCK).
+def H(r):
+    return dict(r, hs=True)
+HLAYOUTS = {
+    "hsw": dict(
+        desc="a write() of 2 units that may sleep with the pipe mutex held (an "
+             "allocation); a write() of 1 unit; a read() of 1 unit until EOF; 2 slots",
+        slots=2, tasks=dict(w1=H(R("w", 2)), w2=R("w", 1), r1=R("r", 1, ops=0))),
+    "lhsw": dict(
+        desc="liveness: as hsw, the sleep may never end",
+        slots=2, track=False, unfair=uio.ENV,
+        tasks=dict(w1=H(R("w", 2)), w2=R("w", 1), r1=R("r", 1, ops=0))),
+    "lhsr": dict(
+        desc="liveness: a write() of 2 units; a read() of 1 unit, once, that may sleep "
+             "with the pipe mutex held (->confirm(), ->release()); a read() of 1 unit "
+             "until EOF; 2 slots",
+        slots=2, track=False, unfair=uio.ENV,
+        tasks=dict(w1=R("w", 2), r1=H(R("r", 1, ops=1)), r2=R("r", 1, ops=0))),
+}
+MLAYOUTS.update(HLAYOUTS)
+
 SLEEPER = {"starve": "w1", "starve3": "w1", "starver": "w1", "starvea": "w1",
            "starvev": "v1", "starvet": "t1", "starvef": "w1"}
 CALM = {"calmw": ["w1", "r1"], "calmv": ["v1", "r1"], "calmt": ["t1", "r1"],
@@ -397,6 +429,26 @@ def q_configs():
             layout="lquery", sw=FIXED, fifo=None, invs=["TypeOK"], props=["Done_%s" % t],
             spec="LiveSpecSF", deadlock=False, alone=t,
             expect="compare: whether a stall of the others keeps the task from ending")
+    return out
+
+
+def h_configs():
+    """The sleeps with the pipe mutex held."""
+    out = {}
+    base = dict(layout="hsw", sw=FIXED, fifo=None)
+    out["hsw_safe"] = dict(base, invs=SHARED_INVS, props=[], spec=None, deadlock=True,
+                           expect="pass: the invariants, no deadlock")
+    out["hsw_obs"] = dict(base, invs=["TypeOK"], props=[], spec=None, deadlock=False,
+                          obs=True, expect="pass: prints the outcomes")
+    for lay, tasks in [("lhsw", ["w1", "w2", "r1"]), ("lhsr", ["w1", "r1", "r2"])]:
+        out[lay + "_live"] = dict(layout=lay, sw=FIXED, fifo=None, invs=["TypeOK"],
+                                  props=["NoLostWakeup"], spec="LiveSpec", deadlock=False,
+                                  expect="pass: comparison")
+        for t in tasks:
+            out["%s_alone_%s" % (lay, t)] = dict(
+                layout=lay, sw=FIXED, fifo=None, invs=["TypeOK"], props=["Done_%s" % t],
+                spec="LiveSpecSF", deadlock=False, alone=t,
+                expect="compare: whether a stall of the others keeps the task from ending")
     return out
 
 

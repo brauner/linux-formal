@@ -45,6 +45,21 @@ fairness, so that only a holder that never lets go keeps someone out, not
 an unlucky schedule of an unfair mutex. kernel/pipe/mainline's
 configurations run with all three.
 
+## Sleeps with the pipe mutex held
+
+The series takes page faults and I/O out from under the pipe mutex, but
+allocations, ->confirm() of page cache buffers, ->release() of buffers
+(lock_sock() of an SMC socket) and cond_resched() still sleep with it
+held, as in mainline. With `SLEEPLOCK` (mainline and the series; the
+design has nothing that sleeps under its lock), a task whose role has
+`hs` may end any locked section by sleeping with the mutex held, at `hs`,
+until the environment ends the sleep (`MSleepEnd`, which may never come
+where page faults may never end). Everybody else's lock steps wait for
+it (`LockFree`). The sleep sits at the end of the section, before the
+unlock, so lockless looks (poll(), the wait conditions) see the section's
+work a little early. `hsw`, `lhsw` and `lhsr` have a writer and a reader
+that sleep so.
+
 ## Signals that aren't fatal
 
 A task whose role has `sig` takes signals whose handler doesn't ask for

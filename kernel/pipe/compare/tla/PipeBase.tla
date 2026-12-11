@@ -18,7 +18,7 @@ EXTENDS PipeCommon
 LockPcs == {"w_lock", "w_relock", "r_lock", "r_relock", "d_lock", "d_wrelock",
             "f_lock", "f_wrelock", "v_lock", "v_wrelock", "t_plock", "t_wrelock",
             "t_lock", "z_lock", "fin", "x_lock", "q_lock"}
-HeldPcs == {"w_fault", "w_cont", "r_fault", "r_cont", "d_io", "d_relock",
+HeldPcs == {"hs", "w_fault", "w_cont", "r_fault", "r_cont", "d_io", "d_relock",
             "f_read", "f_link", "v_get", "v_link"}
 \* The steps of a holder that may sleep for long.
 SleepPcs == {"w_fault", "r_fault", "d_io", "f_read", "v_get"}
@@ -708,8 +708,9 @@ EnvStep(t, kind) ==
       [] kind = "src"   -> F_Read(t)
       [] kind = "kill"  -> Kill(t)
       [] kind = "sig"   -> SigEnv(t)
+      [] kind = "msleep" -> MSleepEnd(t)
 
-EnvKinds == {"begin", "fault", "io", "src", "kill", "sig"}
+EnvKinds == {"begin", "fault", "io", "src", "kill", "sig", "msleep"}
 
 Finished == /\ \A t \in Tasks : pc[t] = "done"
             /\ UNCHANGED vars
@@ -739,6 +740,7 @@ CanEnv(t, k) ==
       [] k = "io"    -> pc[t] = "d_io"
       [] k = "src"   -> pc[t] = "f_read"
       [] k = "sig"   -> CanSig(t)
+      [] k = "msleep" -> pc[t] = "hs"
       [] k = "kill"  -> Role[t].kill /\ ~L[t].kill /\ pc[t] # "done"
 
 CanStepOK == \A t \in Tasks : CanStep(t) <=> ENABLED (FirstAt(t, LockPcs) /\ TaskStep(t))

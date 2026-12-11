@@ -11,7 +11,9 @@
 EXTENDS PipeCommon
 
 \* The pipe lock is never held across a step here.
-LockFree(t) == TRUE
+\* The pipe mutex is held across a step only by a task that sleeps at the
+\* end of a section ("hs", SLEEPLOCK).
+LockFree(t) == ~\E u \in Tasks : u # t /\ pc[u] = "hs"
 NoLostWakeup == \A t \in Tasks : SleepsOn(t, LockFree(t)) ~> ~SleepsOn(t, LockFree(t))
 
 \* The steps that take the pipe lock: every action whose step is Commit().
@@ -1044,8 +1046,9 @@ EnvStep(t, kind) ==
       [] kind = "src"   -> F_Read(t)
       [] kind = "kill"  -> Kill(t)
       [] kind = "sig"   -> SigEnv(t)
+      [] kind = "msleep" -> MSleepEnd(t)
 
-EnvKinds == {"begin", "fault", "io", "src", "kill", "sig"}
+EnvKinds == {"begin", "fault", "io", "src", "kill", "sig", "msleep"}
 
 Finished == /\ \A t \in Tasks : pc[t] = "done"
             /\ UNCHANGED vars
@@ -1086,7 +1089,7 @@ CanStep0(t) ==
     \/ pc[t] \in DiePcs /\ L[t].kill
 
 \* With LOCK_FIFO a task at a lock step waits for the ones before it.
-CanStep(t) == CanStep0(t) /\ FirstAt(t, LockPcs)
+CanStep(t) == CanStep0(t) /\ FirstAt(t, LockPcs) /\ (pc[t] \in LockPcs => LockFree(t))
 
 CanEnv(t, k) ==
     CASE k = "begin" -> pc[t] \in BeginPcs
@@ -1094,11 +1097,12 @@ CanEnv(t, k) ==
       [] k = "io"    -> pc[t] = "d_io"
       [] k = "src"   -> pc[t] = "f_read"
       [] k = "sig"   -> CanSig(t)
+      [] k = "msleep" -> pc[t] = "hs"
       [] k = "kill"  -> Role[t].kill /\ ~L[t].kill /\ pc[t] # "done"
 
 \* CanStep() and CanEnv() say when the actions are enabled: checked in the
 \* safety configurations against what TLC computes.
-CanStepOK == \A t \in Tasks : CanStep(t) <=> ENABLED (FirstAt(t, LockPcs) /\ TaskStep(t))
+CanStepOK == \A t \in Tasks : CanStep(t) <=> ENABLED (FirstAt(t, LockPcs) /\ (pc[t] \in LockPcs => LockFree(t)) /\ TaskStep(t))
 CanEnvOK == \A t \in Tasks, k \in EnvKinds : CanEnv(t, k) <=> ENABLED EnvStep(t, k)
 
 \* The properties the spinlock design of kernel/pipe/spinlock adds, for the
@@ -1154,6 +1158,7 @@ Report == /\ OBS /\ Terminal
 
 Next == \/ \E t \in Tasks :
             /\ FirstAt(t, LockPcs)
+            /\ pc[t] \in LockPcs => LockFree(t)
             /\ TaskStep(t) \/ \E k \in EnvKinds : EnvStep(t, k)
             /\ tog' = [tog EXCEPT ![t] = IF Parity THEN 1 - @ ELSE @]
             /\ mq' = MqNext(t, LockPcs)

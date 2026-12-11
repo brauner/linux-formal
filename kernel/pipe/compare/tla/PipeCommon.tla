@@ -57,6 +57,10 @@ CONSTANTS
                         \* got to it (mutex handoff, qspinlock), else to any
     OBS,                \* record the projection of every call in obs
     B2,                 \* the series only: pf-B2 of the performance work
+    SLEEPLOCK,          \* a task with Role.hs may sleep with the pipe mutex
+                        \* held at the end of a locked section (mainline and
+                        \* the series: allocation, ->confirm(), ->release(),
+                        \* cond_resched()); FALSE for the design
     ALONE               \* a task whose own environment steps all happen
                         \* (page faults, I/O, the start of its calls), while
                         \* those of the others may not; "none" for nobody
@@ -300,6 +304,15 @@ QLook(s, slots) ==
     Unlock([s EXCEPT !.l.ret = IF Role[s.t].k = "g" THEN slots
                                ELSE Len(Flat(s.p.ring))], {}, "q_ret")
 
+\* The end of a sleep with the pipe mutex held (SLEEPLOCK): the unlock and
+\* the wakeups of the section come after it.  It may never come in a layout
+\* whose page faults may never end, as with lock_sock() of an SMC socket in
+\* ->release() or an allocation that waits for reclaim.
+MSleepEnd(t) ==
+    /\ pc[t] = "hs"
+    /\ pc' = [pc EXCEPT ![t] = "post"]
+    /\ UNCHANGED <<L, p, q, ev, sg, h>>
+
 \* The signal: it wakes the task from a wait in the kernel.
 SigEnv(t) ==
     /\ Role[t].sig /\ ~L[t].sig /\ pc[t] \notin {"done", "fin"}
@@ -312,7 +325,10 @@ Commit(t, s) ==
     LET wk == Wakes(q, ev, sg, s.p, s.now)
     IN /\ p' = UnclMark(s.p, s.now)
        /\ L' = [L EXCEPT ![t] = [s.l EXCEPT !.got = IF OBS THEN @ \o s.rem ELSE @]]
-       /\ pc' = [pc EXCEPT ![t] = s.nxt]
+       \* a section that ends with the unlock may first sleep with the mutex
+       \* held ("hs"), until the environment ends the sleep (MSleepEnd)
+       /\ \E hs \in (IF SLEEPLOCK /\ Role[t].hs /\ s.nxt = "post" THEN BOOLEAN ELSE {FALSE}) :
+             pc' = [pc EXCEPT ![t] = IF hs THEN "hs" ELSE s.nxt]
        /\ q' = wk.q
        /\ ev' = wk.ev
        /\ sg' = wk.sg
@@ -587,7 +603,8 @@ ObsRec(t) ==
 \* start of a call, so that only someone else's page fault, I/O or source
 \* can stall for ever, not a task that stops making calls.
 FairEnv(t, K) ==
-    {k \in K \ {"sig"} : (k \notin Unfair) \/ (t = ALONE /\ k # "kill")
+    {k \in K \ {"sig"} : (k \notin Unfair /\ (k # "msleep" \/ "fault" \notin Unfair))
+                          \/ (t = ALONE /\ k # "kill")
                           \/ (ALONE # "none" /\ k = "begin")}
 
 RetPcs == {"w_ret", "r_ret", "d_ret", "f_ret", "v_ret", "t_ret", "z_ret", "x_ret", "q_ret"}

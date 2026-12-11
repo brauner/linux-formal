@@ -98,7 +98,7 @@
 == lpass2
   lpass2_alone_w1: base violation, series pass
   lpass2_alone_w2: base violation, series pass
-== lquery  NEW
+== lquery
   lquery_alone_g1: base violation, series pass
   lquery_alone_n1: base violation, series pass
 == lrd
@@ -144,11 +144,11 @@
   only series: r1: r=2{w2.1 w2.2} r=1{w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
 == short
   only series: f1: f=0 done | r1: r=1{v1.1} r=1{v1.2} r=1{v1.3} r=1{v1.4} r=0 done | v1: v=2{v1.1 v1.2} v=2{v1.3 v1.4} [epoll:out] done
-== sigfl  NEW
+== sigfl
   only series: f1: f=1 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
 == sigio
   only series: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [sigio:out w!EAGAIN] done
-== sigwr  NEW
+== sigwr
   only series: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [w!EINTR] done
 == tee
   only series: f1: f=1 done | r1: r=1{f1.1} r=1{t1.1} r=1{t1.2} r=0 done | t1: t=1 t=1 [epoll:out t!EAGAIN] done
@@ -158,6 +158,12 @@
   only design: f1: f=1 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
   only design: f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
   only design: f1: f=1 done | r1: r=2{f1.1 w1.1} r=1{w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
+== lhsr  NEW
+  lhsr_alone_r2: series violation, design pass
+  lhsr_alone_w1: series violation, design pass
+== lhsw  NEW
+  lhsw_alone_r1: series violation, design pass
+  lhsw_alone_w2: series violation, design pass
 == lrw
   lrw_alone_w1: series pass, design violation
 == room
@@ -262,6 +268,12 @@
   lclaim_alone_w1: base violation, design pass
 == lfill
   lfill_alone_f1: base violation, design pass
+== lhsr  NEW
+  lhsr_alone_r2: base violation, design pass
+  lhsr_alone_w1: base violation, design pass
+== lhsw  NEW
+  lhsw_alone_r1: base violation, design pass
+  lhsw_alone_w2: base violation, design pass
 == lmix
   lmix_alone_f1: base violation, design pass
 == lnbrd
@@ -269,7 +281,7 @@
 == lpass2
   lpass2_alone_w1: base violation, design pass
   lpass2_alone_w2: base violation, design pass
-== lquery  NEW
+== lquery
   lquery_alone_g1: base violation, design pass
   lquery_alone_n1: base violation, design pass
 == lrd
@@ -316,11 +328,11 @@
   only design: r1: r=2{w2.1 w2.2} r=1{w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
 == short
   only design: f1: f=0 done | r1: r=1{v1.1} r=1{v1.2} r=1{v1.3} r=1{v1.4} r=0 done | v1: v=2{v1.1 v1.2} v=2{v1.3 v1.4} [epoll:out] done
-== sigfl  NEW
+== sigfl
   only design: f1: f=1 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
 == sigio
   only design: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [sigio:out w!EAGAIN] done
-== sigwr  NEW
+== sigwr
   only design: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [w!EINTR] done
 == tee
   only design: f1: f=1 done | r1: r=1{f1.1} r=1{t1.1} r=1{t1.2} r=0 done | t1: t=1 t=1 [epoll:out t!EAGAIN] done
