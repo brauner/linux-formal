@@ -361,8 +361,8 @@ starver_wf                 violation  violation  98484      13s      ok
 starver_witness_slotleft   violation  violation  1629       01s      ok
 starvet_alone_t1           compare    violation  -          -        -
 starvet_done_t1            compare    violation  171700     24s      -
-starvet_enabled            pass       running    -          -        MISMATCH
-starvet_enabledfifo        pass       running    -          -        MISMATCH
+starvet_enabled            pass       pass       23206      42min46s ok
+starvet_enabledfifo        pass       pass       24863      40min40s ok
 starvet_fifo               violation  violation  182978     35s      ok
 starvet_fixed              violation  violation  171700     16s      ok
 starvet_live               pass       pass       171700     33s      ok
@@ -373,8 +373,8 @@ starvet_sf                 violation  violation  -          -        ok*
 starvet_wf                 violation  violation  171700     31s      ok
 starvev_alone_v1           compare    violation  24803      04s      -
 starvev_done_v1            compare    violation  23807      04s      -
-starvev_enabled            pass       pass       6817       13min45s ok
-starvev_enabledfifo        pass       pass       7607       14min08s ok
+starvev_enabled            pass       pass       6817       28min13s ok
+starvev_enabledfifo        pass       pass       7607       25min15s ok
 starvev_fifo               violation  violation  49482      07s      ok
 starvev_fixed              violation  violation  24080      04s      ok
 starvev_live               pass       pass       45324      12s      ok
@@ -387,7 +387,7 @@ tee_enabled                pass       pass       7054       01min12s ok
 tee_fixed                  pass       pass       7054       01s      ok
 tee_obs                    pass       pass       8901       03s      ok
 tee_safe                   pass       pass       7054       01s      ok
-two_enabled                pass       running    -          -        MISMATCH
+two_enabled                pass       pass       2364       11min42s ok
 two_fixed                  pass       pass       2364       01s      ok
 two_obs                    pass       pass       2664       02s      ok
 two_safe                   pass       pass       2364       02s      ok
@@ -405,6 +405,9 @@ wq_safe                    pass       pass       21641      05s      ok
 wq_witness_lossclaimed     violation  violation  1310       02s      ok
 wq_witness_lossfault       violation  violation  4681       03s      ok
 wq_witness_losstaken       violation  violation  8018       04s      ok
+wqen_enabled               pass       pass       7106       09min58s ok
+wqen_witness_lossfault     violation  violation  822        02s      ok
+wqen_witness_losstaken     violation  violation  2938       03s      ok
 wqnb_obs                   pass       pass       6699       03s      ok
 wqnb_safe                  pass       pass       6524       03s      ok
 zb_obs                     pass       pass       44713      08s      ok

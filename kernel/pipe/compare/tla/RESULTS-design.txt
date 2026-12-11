@@ -406,8 +406,8 @@ starvet_sf                 violation  violation  310792     01min03s ok
 starvet_wf                 violation  violation  310792     48s      ok
 starvev_alone_v1           compare    violation  81064      11s      -
 starvev_done_v1            compare    violation  81064      10s      -
-starvev_enabled            pass       running    -          -        MISMATCH
-starvev_enabledfifo        pass       running    -          -        MISMATCH
+starvev_enabled            pass       pass       11742      01h02min ok
+starvev_enabledfifo        pass       pass       13004      59min53s ok
 starvev_fifo               violation  violation  38167      03s      ok
 starvev_fixed              violation  violation  81064      16s      ok
 starvev_live               pass       pass       81064      21s      ok
@@ -440,6 +440,9 @@ wq_safe                    pass       pass       28016      05s      ok
 wq_witness_lossclaimed     violation  violation  1718       02s      ok
 wq_witness_lossfault       violation  violation  8926       04s      ok
 wq_witness_losstaken       violation  violation  16385      04s      ok
+wqen_enabled               pass       pass       9984       22min38s ok
+wqen_witness_lossfault     violation  violation  1729       02s      ok
+wqen_witness_losstaken     violation  violation  5405       03s      ok
 wqnb_obs                   pass       pass       7177       03s      ok
 wqnb_safe                  pass       pass       7006       02s      ok
 zb_obs                     pass       pass       71915      09s      ok

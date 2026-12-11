@@ -436,6 +436,13 @@ WLAYOUTS = {
              "1 slot",
         slots=1, tasks=dict(y1=R("y", 2, ops=2), r1=R("r", 1, ops=0),
                             r2=R("r", 3, ops=0, flt="slow"))),
+    "wqen": dict(
+        desc="a watch queue with 2 notifications of 1 unit, the second lost unless a read "
+             "came first; a read() of 1 unit whose memory may need a page fault or be "
+             "missing; two read()s of 1 unit; 1 slot (small enough for CanStep() against "
+             "ENABLED)",
+        slots=1, tasks=dict(y1=R("y", 1, ops=2), r1=R("r", 1, flt="efault"),
+                            r2=R("r", 1, ops=2))),
     "lwq": dict(
         desc="liveness: a watch queue with 2 notifications of 1 unit; two read()s of 1 "
              "unit until EOF that may fault; 1 slot",
@@ -632,6 +639,16 @@ def w_configs(mod):
                                   expect="pass: the invariants, no deadlock")
         out[lay + "_obs"] = dict(base, invs=["TypeOK"], props=[], spec=None, deadlock=False,
                                  obs=True, expect="pass: prints the outcomes")
+    out["wqen_enabled"] = dict(layout="wqen", sw=FIXED, fifo=None,
+                               invs=["CanStepOK", "CanEnvOK"], props=[], spec=None,
+                               deadlock=True,
+                               expect="pass: CanStep() and CanEnv() hold exactly when TLC "
+                                      "finds the steps enabled")
+    for w, inv in [("lossfault", "NeverLossFault")] + (
+            [("losstaken", "NeverLossTaken")] if mod != "PipeBase" else []):
+        out["wqen_witness_" + w] = dict(layout="wqen", sw=FIXED, fifo=None, invs=[inv],
+                                        props=[], spec=None, deadlock=False,
+                                        expect="violation: witness, the path is in wqen_enabled")
     out["wq_enabled"] = dict(layout="wq", sw=FIXED, fifo=None, invs=["CanStepOK", "CanEnvOK"],
                              props=[], spec=None, deadlock=True,
                              expect="pass: CanStep() and CanEnv() hold exactly when TLC finds "

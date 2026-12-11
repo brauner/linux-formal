@@ -65,7 +65,9 @@ The batch of a read that faults is one notification, and the read isn't
 cut to what was in the pipe at its first fault (pipe_tail_bytes()). The
 poster holds the write end. write() (-EXDEV), splice() (which doesn't
 take the pipe of a watch queue) and the notes running out (another way
-to lose a notification) aren't modelled. `wq`, `wqnb`, `lwq`.
+to lose a notification) aren't modelled. `wq`, `wqnb`, `lwq`; `wqen`
+is small enough for the check of CanStep() and CanEnv() against ENABLED
+and reaches the new paths too (its witnesses).
 
 ## Failed confirms and allocations
 
