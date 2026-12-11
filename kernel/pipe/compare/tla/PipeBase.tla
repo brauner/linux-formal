@@ -397,9 +397,12 @@ R_Wait(t) ==
 
 R_Intr(t) ==
     /\ At(t, "r_intr")
-    /\ L' = [L EXCEPT ![t].err = IF L[t].kill THEN "ERESTARTSYS" ELSE "EINTR",
-                       ![t].sig = FALSE]
-    /\ Go(t, "r_ret")
+    \* Role.rs: a stop or freeze, or a handler with SA_RESTART, restarts
+    /\ LET rr == Role[t].rs /\ ~L[t].kill
+       IN /\ L' = [L EXCEPT ![t].err = IF rr THEN "" ELSE IF L[t].kill THEN "ERESTARTSYS"
+                                                         ELSE "EINTR",
+                            ![t].sig = FALSE]
+          /\ Go(t, IF rr THEN "r_lock" ELSE "r_ret")
     /\ UNCHANGED <<p, q, ev, sg, h>>
 
 R_Relock(t) ==

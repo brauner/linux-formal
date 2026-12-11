@@ -1,0 +1,22 @@
+configuration lsigfrz_served, model base (see classify.md, T1/T2)
+lsigfrz_served: stutters in the last state: r2 r_lock; w1 w_lock; r1 r_fault
+** Temporal properties were violated
+  1 Initial     [] max=2 r/w=2/1 rd:- wr:-
+    r1:r_begin r2:r_begin w1:w_begin
+  2 Next        [] max=2 r/w=2/1 rd:- wr:-
+  3 Next        [] max=2 r/w=2/1 rd:- wr:-
+    r2 r_begin->r_lock
+  4 Next        [] max=2 r/w=2/1 rd:- wr:-
+    r1 r_begin->r_lock
+  5 Next        [] max=2 r/w=2/1 rd:- wr:-
+    w1 w_begin->w_lock
+  6 Next        [x+] max=2 r/w=2/1 rd:- wr:-
+    w1 w_lock->post; w1 owes rd1,sigr
+  7 Next        [x+] max=2 r/w=2/1 rd:- wr:-
+    w1 post->w_ret
+  8 Next        [x+] max=2 r/w=2/1 rd:- wr:-
+    r1 r_lock->r_fault
+  9 Next        [x+] max=2 r/w=2/1 rd:- wr:-
+    w1 w_ret->w_begin
+ 10 Next        [x+] max=2 r/w=2/1 rd:- wr:-
+    w1 w_begin->w_lock

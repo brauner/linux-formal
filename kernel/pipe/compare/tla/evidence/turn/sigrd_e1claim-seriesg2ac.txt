@@ -1,0 +1,29 @@
+configuration sigrd_e1claim, model seriesg2ac (see classify.md, T1/T2)
+sigrd_e1claim: no lasso
+  1 Initial     [] max=2 r/w=2/1 rd:- wr:-
+    r1:r_begin r2:r_begin w1:w_begin
+  2 Next        [] max=2 r/w=2/1 rd:- wr:-
+  3 Next        [] max=2 r/w=2/1 rd:- wr:-
+    r2 r_begin->r_lock
+  4 Next        [] max=2 r/w=2/1 rd:- wr:-
+    w1 w_begin->w_lock
+  5 Next        [] max=2 r/w=2/1 rd:- wr:-
+    r1 r_begin->r_lock
+  6 Next        [w1.1 w1.2 | w1.3+] max=2 r/w=2/1 rd:- wr:-
+    w1 w_lock->post; w1 owes rd1,sigr
+  7 Next        [w1.1 w1.2 | w1.3+] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
+    r1 r_lock->post
+  8 Next        [w1.1 w1.2 | w1.3+] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
+    r1 post->r_fcopy
+  9 Next        [w1.1 w1.2 | w1.3+] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
+    r1 r_fcopy->r_frelock
+ 10 Next        [w1.1 w1.2 | w1.3+] max=2 clm=1:r1 turn=r2 cw r/w=2/1 rd:- wr:-
+    r2 r_lock->post
+ 11 Next        [w1.1 w1.2 | w1.3+] max=2 clm=1:r1 turn=r2 cw r/w=2/1 rd:- wr:-
+    r2 post->r_wait
+ 12 Next        [w1.1 w1.2 | w1.3+] max=2 clm=1:r1 turn=r2 cw r/w=2/1 rd:- wr:-
+    r2 r_wait->r_intr
+ 13 Next        [w1.2 | w1.3+] max=2 turn=r2(kept) r/w=2/1 rd:- wr:-
+    r1 r_frelock->post; r1 owes sigw
+ 14 Next        [w1.2 | w1.3+] max=2 turn=r2(kept) r/w=2/1 rd:- wr:-
+    r2 r_intr->tdrop; r2 err=EINTR

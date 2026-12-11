@@ -146,6 +146,9 @@ def pipe(p, q):
         s += " rsv=%d" % p["rsv"]
     if p["clm"]:
         s += " clm=%d:%s" % (p["clm"], p["cown"])
+    # the turn at a claimed tail (CLAIM_TURN): whose it is, kept for it
+    if p.get("cnext", "-") != "-":
+        s += " turn=%s%s" % (p["cnext"], "(kept)" if p.get("ho") else "")
     if marks:
         s += " " + ",".join(marks)
     s += " r/w=%d/%d" % (p["readers"], p["writers"])

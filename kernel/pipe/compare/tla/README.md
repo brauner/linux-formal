@@ -185,6 +185,93 @@ by a splice whose source never delivers.
   in the series (pipe_feed_user()); the `d` role, whose I/O may take some
   or nothing, is it.
 
+## The fixes of E1 and C1
+
+Variants of the series model the planned fixes of E1 (a read() gets
+-EINTR next to a claimed tail) and C1 (a reader starves next to a
+splice() that keeps failing and is retried at once). gen-cfgs.py writes
+every configuration of the series for each, with the switches below and
+two more invariants (`TurnHeld`, `HandoffSane`) wherever `TypeOK` is
+checked; `diff.py` compares each with mainline and with the series.
+
+| variant | `CLAIM_TURN` | `ASK_IN_WAIT` | `E1_MODE` | layouts |
+|---|---|---|---|---|
+| `seriesg1/` | `"g1"` | FALSE | `"empty"` | all |
+| `seriesg2/` | `"g2"` | FALSE | `"empty"` | all |
+| `seriesg1a/` | `"g1"` | TRUE | `"empty"` | all |
+| `seriesg2a/` | `"g2"` | TRUE | `"empty"` | all |
+| `seriesg1ax/`, `seriesg2ax/` | `"g1"`, `"g2"` | TRUE | `"x"` | with signals |
+| `seriesg2ac/` | `"g2"` | TRUE | `"claimed"` | with signals |
+| `seriesg1ai/`, `seriesg2ai/` | `"g1"`, `"g2"` | TRUE | `"i"` | with signals |
+
+- E1 (`E1_MODE`, `R_Wait`, `REmpty`, `R_Intr`): a read() whose wait for
+  claimed data a signal ends restarts the call (-ERESTARTNOINTR: the
+  handler runs, the read waits on) instead of -ERESTARTSYS, decided on:
+  the pipe holding data after the wait (`"empty"`), pipe_claimed() after
+  the wait (`"claimed"`), what the last look of the wait found (`"x"`,
+  `wcl`), or, as implemented (`"i"`), a pending signal and data end the
+  wait, the read looks again under the lock and restarts if the tail is
+  claimed there, before it would ask. `hr` and `hrc` record a restart in
+  the call and one by a claimed tail. A role with `rs` gets stops or
+  freezes instead of signals: -ERESTARTSYS restarts the call too (in all
+  three models).
+- C1, the turn at a claimed tail: `p.cnext` is the task that gets the
+  tail next (pipe->claim_next) and `p.ho` keeps the tail for it
+  (pipe->claimed == PIPE_CLAIM_HANDOFF, no buffers). `ClaimedFor()` is
+  pipe_claimed() as a task sees it: a claim, or a tail kept for someone
+  else.
+  - Ask (`Ask()`): right before the unlock of a sleep for a claimed tail
+    (read(), splice() out of the pipe, the claim waits of F_SETPIPE_SZ
+    and /dev/fuse), if nobody has the turn. Non-blocking callers and
+    poll() never ask; they get -EAGAIN or no EPOLLIN for a kept tail.
+  - Grant (`Grant()`): if the turn is taken, nothing is claimed and the
+    pipe has data, the tail is kept for its owner and rd_wait woken, no
+    SIGIO. With `"g1"` in pipe_unclaim() (`Unclaim()`), so a claimer
+    whose call would take another batch returns after the first. With
+    `"g2"` when a claimer's call ends (pipe_hand_over()): every exit of
+    a splice() out of the pipe after the lock, and a read() that claimed
+    in the call.
+  - End (`EndTurn()`): the owner, with the lock back after its wait,
+    gives the turn up and unclaims a kept tail, which wakes and sends
+    SIGIO to whoever left the mark.
+  - Drop (`T_Drop`, pc `tdrop`): an owner that leaves its wait without
+    the lock (a signal, a fatal signal) takes the lock uninterruptibly
+    and ends the turn.
+- `ASK_IN_WAIT`: the wait of a task that may ask also ends when the tail
+  is claimed and nobody has the turn, so that it takes the lock and
+  asks. Without it a task only asks if the tail is claimed when it goes
+  to sleep (see the results).
+- Not modelled: the wait for claims of tee() and of a splice() from a
+  pipe to a pipe on the pipe they empty (what happens to the pipe such a
+  splice empties isn't modelled, see above); a reader killed in the
+  relock after the copy of a loss record, which leaves the call without
+  a hand-over (`"g2"` ends claims without one in the middle of every
+  call, which covers what that leaves behind); the kernel users of
+  -ERESTARTNOINTR (io_uring, aio).
+
+Results (every configuration of the series in the first four variants,
+the layouts with signals in the others; the classes are T1 and T2 in
+classify.md):
+
+- C1: with `ASK_IN_WAIT` `lclaim_alone_d1` passes, as in mainline.
+  Without it, it fails in G1 and G2 alike: a reader that went to sleep
+  on an empty pipe never asks, and every retry of the splice claims the
+  tail before the reader looks again
+  (evidence/turn/lclaim_alone_d1-seriesg2.txt). No other verdict changes
+  against the series: no `_alone_`, `_done_` or F5 run fails that passed
+  there, and `TurnHeld` and `HandoffSane` hold in every layout, with
+  signals, fatal signals, non-blocking callers and the resize.
+- G1 and G2 give the same outcomes as the series in every layout: a
+  claimer that returns after a batch gives an outcome the series reaches
+  by another schedule, so what userspace sees doesn't tell them apart.
+- E1: `EintrOnlyEmpty` fails in the series and the design and holds in
+  every variant but `"claimed"`, which gets -EINTR with data once a
+  claim ended after the wait's last look. What the fix leaves is a
+  property, not an outcome (T1). With `"i"` the layouts with signals
+  have no outcome or verdict difference to mainline, and a stop or
+  freeze of a reader is served (`lsigfrz_served`), as in the series and
+  the design, where mainline can wait for a stalled holder of the mutex.
+
 ## Performance changes
 
 `seriesb2/` is the series with `B2`, a performance prototype for

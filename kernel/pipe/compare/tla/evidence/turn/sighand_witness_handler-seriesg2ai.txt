@@ -1,0 +1,31 @@
+configuration sighand_witness_handler, model seriesg2ai (see classify.md, T1/T2)
+sighand_witness_handler: no lasso
+** Invariant NeverHandlerWait is violated
+  1 Initial     [] max=2 r/w=2/1 rd:- wr:-
+    r1:r_begin r2:r_begin w1:w_begin
+  2 Next        [] max=2 r/w=2/1 rd:- wr:-
+    r1 r_begin->r_lock
+  3 Next        [] max=2 r/w=2/1 rd:- wr:-
+  4 Next        [] max=2 r/w=2/1 rd:- wr:-
+    w1 w_begin->w_lock
+  5 Next        [w1.1+] max=2 r/w=2/1 rd:- wr:-
+    w1 w_lock->post; w1 owes rd1,sigr
+  6 Next        [w1.1+] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
+    r1 r_lock->post
+  7 Next        [w1.1+] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
+    r1 post->r_fcopy
+  8 Next        [w1.1+] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
+    r1 r_fcopy->r_frelock
+  9 Next        [w1.1+] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
+    r2 r_begin->r_lock
+ 10 Next        [w1.1+] max=2 clm=1:r1 cw r/w=2/1 rd:- wr:-
+    r2 r_lock->post; r2 owes sigw
+ 11 Next        [w1.1+] max=2 clm=1:r1 cw r/w=2/1 rd:- wr:-
+    r2 post->r_lock
+ 12 Next        [w1.1+] max=2 clm=1:r1 turn=r2 cw r/w=2/1 rd:- wr:-
+    r2 r_lock->post
+ 13 Next        [] max=2 turn=r2 r/w=2/1 rd:- wr:-
+    r1 r_frelock->post; r1 owes sigw
+ 14 Next        [] max=2 turn=r2 r/w=2/1 rd:- wr:-
+    r2 post->r_wait
+ 15 Next        [] max=2 turn=r2 r/w=2/1 rd:<r2> wr:-

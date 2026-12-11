@@ -33,7 +33,26 @@ spin = importlib.util.module_from_spec(spec2)
 spec2.loader.exec_module(spin)
 
 MODELS = {"base": "PipeBase", "series": "PipeSeries", "design": "PipeDesign",
-          "seriesb2": "PipeSeries"}
+          "seriesb2": "PipeSeries", "seriesg1": "PipeSeries", "seriesg2": "PipeSeries",
+          "seriesg1a": "PipeSeries", "seriesg2a": "PipeSeries",
+          "seriesg1ax": "PipeSeries", "seriesg2ax": "PipeSeries", "seriesg2ac": "PipeSeries",
+          "seriesg1ai": "PipeSeries", "seriesg2ai": "PipeSeries"}
+# seriesg1, seriesg2: the series with the fixes of E1 (a read's wait for
+# claimed data restarts on a signal) and C1 (the turn at a claimed tail),
+# the turn kept for its owner when a claim ends (g1) or when the claimer's
+# call ends (g2); every configuration, with the invariants of the turn.
+# seriesg1a, seriesg2a: the same, and a sleeper that finds the tail claimed
+# and nobody's turn leaves its wait to ask for it.
+# seriesg1ax, seriesg2ax: those two with E1 decided on the last look of the
+# wait; seriesg2ac: on pipe_claimed() after the wait; only the layouts with
+# signals, where that is all they change.
+SIGLAY = {"sigrd", "sigwr", "sigsp", "sigfl", "sighand", "eturn", "eturnz", "sigfrz",
+          "lsigfrz"}
+TURNS = {"seriesg1": ("g1", False, "empty", None), "seriesg2": ("g2", False, "empty", None),
+         "seriesg1a": ("g1", True, "empty", None), "seriesg2a": ("g2", True, "empty", None),
+         "seriesg1ax": ("g1", True, "x", SIGLAY), "seriesg2ax": ("g2", True, "x", SIGLAY),
+         "seriesg2ac": ("g2", True, "claimed", SIGLAY),
+         "seriesg1ai": ("g1", True, "i", SIGLAY), "seriesg2ai": ("g2", True, "i", SIGLAY)}
 # seriesb2: the series with pf-B2 (B2 = TRUE), only the layouts with a
 # vmsplice(), so that diff.py series seriesb2 shows what B2 changes.
 VLAYOUTS = None
@@ -43,7 +62,8 @@ LAYOUTS_MAINLINE = None  # filled in below, once MLAYOUTS is defined
 for _n, _l in spin.LAYOUTS.items():
     LAYOUTS.setdefault(_n, _l)
 EXTRA = dict(FIX_NOFAULT_FIRST=True, NB_CLAIMED="eagain", SMALL_ONE_HOLD=False,
-             LOCK_FIFO=False, OBS=False, ALONE="none", B2=False, SLEEPLOCK=True)
+             LOCK_FIFO=False, OBS=False, ALONE="none", B2=False, SLEEPLOCK=True,
+             CLAIM_TURN="none", E1_MODE="none", ASK_IN_WAIT=False)
 assert "FIX_NOFAULT_FIRST" not in uio.SWITCHES
 
 
@@ -67,14 +87,15 @@ def write_mc(d, mod, name, lay):
         lines.append("    %s t = \"%s\" -> %s" % ("CASE" if first else "  []", t,
                                                     uio.role(r)[:-1]
                                                     + (", sig |-> %s, hs |-> %s, oe |-> %s, pkt |-> %s, "
-                                                       "zb |-> %s, ce |-> %s, nm |-> %s]")
+                                                       "zb |-> %s, ce |-> %s, nm |-> %s, rs |-> %s]")
                                                     % (tla_val(r.get("sig", False)),
                                                        tla_val(r.get("hs", False)),
                                                        tla_val(r.get("oe", "none")),
                                                        tla_val(r.get("pkt", False)),
                                                        tla_val(r.get("zb", False)),
                                                        tla_val(r.get("ce", False)),
-                                                       tla_val(r.get("nm", False)))))
+                                                       tla_val(r.get("nm", False)),
+                                                       tla_val(r.get("rs", False)))))
         first = False
     lines[-1] += "]"
     lines.append("UnfairDef == {%s}" % ", ".join('"%s"' % u for u in lay.get("unfair", ["kill"])))
@@ -133,7 +154,10 @@ def main():
         used = set()
         n = 0
         # check: the fixed configurations of the focused model, same names
-        focused = {"series": uio, "seriesb2": uio, "design": spin}.get(model)
+        focused = {"series": uio, "seriesb2": uio, "seriesg1": uio, "seriesg2": uio,
+                   "seriesg1a": uio, "seriesg2a": uio, "seriesg1ax": uio, "seriesg2ax": uio,
+                   "seriesg2ac": uio, "seriesg1ai": uio, "seriesg2ai": uio,
+                   "design": spin}.get(model)
         if focused:
             for name, c in focused.CONFIGS.items():
                 if c["fifo"] is not None or c["layout"] in BIG:
@@ -213,6 +237,36 @@ def main():
             write_cfg(d, mod, name, c, dict(EXTRA, LOCK_FIFO=c["lock_fifo"]))
             used.add(c["layout"])
             n += 1
+        # E1 and C1: the signal layouts and the turn
+        for name, c in e1c1_configs().items():
+            write_cfg(d, mod, name, c, dict(EXTRA, OBS=c.get("obs", False),
+                                            ALONE=c.get("alone", "none")))
+            used.add(c["layout"])
+            n += 1
+        if model in TURNS:
+            only = TURNS[model][3]
+            if only:
+                used &= only
+                n = 0
+            for f in sorted(os.listdir(d)):
+                if not f.endswith(".cfg"):
+                    continue
+                path = os.path.join(d, f)
+                if only and f.split("_")[0] not in only:
+                    os.remove(path)
+                    continue
+                if only:
+                    n += 1
+                text = open(path).read()
+                assert '  CLAIM_TURN = "none"' in text and '  E1_MODE = "none"' in text, f
+                text = text.replace('  CLAIM_TURN = "none"', '  CLAIM_TURN = "%s"' % TURNS[model][0])
+                text = text.replace('  E1_MODE = "none"', '  E1_MODE = "%s"' % TURNS[model][2])
+                if TURNS[model][1]:
+                    text = text.replace("  ASK_IN_WAIT = FALSE", "  ASK_IN_WAIT = TRUE")
+                text = "\n".join(l + " TurnHeld HandoffSane"
+                                 if l.startswith("INVARIANTS ") and " TypeOK" in " " + l[11:]
+                                 else l for l in text.split("\n"))
+                open(path, "w").write(text)
         if model == "seriesb2":
             vl = {k for k, l in LAYOUTS.items() if any(r["k"] == "v" for r in l["tasks"].values())}
             used &= vl
@@ -514,6 +568,85 @@ def mainline_configs(model):
                 ("starvev_witness_donev1", "NeverDone_v1", "vmsplice() gets through", False),
                 ("starvet_witness_donet1", "NeverDone_t1", "tee() gets through", False)]:
             add(name, fifo, invs=[inv], expect="violation: witness, %s (mainline: %s)" % (what, name))
+    return out
+
+
+# E1 and C1: what the fixes change (for every model, so that the diffs show
+# it).  sighand: a read with signals behind a claim that takes all.
+ELAYOUTS = {
+    "sighand": dict(
+        desc="a write() of 1 unit, then one more; a read() of 1 unit that may fault, "
+             "once; a read() of 1 unit until EOF that takes signals without SA_RESTART "
+             "and reads again after -EINTR; 2 slots",
+        slots=2, tasks=dict(w1=R("w", 1, ops=2), r1=R("r", 1, ops=1, flt="slow"),
+                            r2=S(R("r", 1, ops=0)))),
+    "eturn": dict(
+        desc="a write() of 2 units; a splice() of 1 unit out of the pipe, twice; a read() "
+             "of 1 unit until EOF that takes signals and may be killed; 2 slots (small "
+             "enough for CanStep() against ENABLED)",
+        slots=2, tasks=dict(w1=R("w", 2), d1=R("d", 1, ops=2),
+                            r1=dict(S(R("r", 1, ops=0)), kill=True))),
+    "sigfrz": dict(
+        desc="sighand with a stop or freeze in place of the signal: the read restarts on "
+             "-ERESTARTSYS as well",
+        slots=2, tasks=dict(w1=R("w", 1, ops=2), r1=R("r", 1, ops=1, flt="slow"),
+                            r2=dict(S(R("r", 1, ops=0)), rs=True))),
+    "lsigfrz": dict(
+        desc="liveness: a write() of 1 unit, then one more; a read() of 1 unit that may "
+             "fault, once; a read() of 1 unit until EOF that gets stop or freeze requests; "
+             "2 slots",
+        slots=2, track=False, unfair=uio.ENV,
+        tasks=dict(w1=R("w", 1, ops=2), r1=R("r", 1, ops=1, flt="slow"),
+                   r2=dict(S(R("r", 1, ops=0)), rs=True))),
+    "eturnz": dict(
+        desc="a write() of 2 units; a splice() of 1 unit out of the pipe, twice; "
+             "F_SETPIPE_SZ to 1 slot that takes signals and may be killed; 2 slots",
+        slots=2, tasks=dict(w1=R("w", 2), d1=R("d", 1, ops=2),
+                            z1=dict(S(R("z", 1)), kill=True))),
+}
+MLAYOUTS.update(ELAYOUTS)
+
+
+def e1c1_configs():
+    """E1 and C1: the property of E1, its remaining difference, the turn."""
+    out = {}
+    out["sigrd_e1"] = dict(layout="sigrd", sw=FIXED, fifo=None, invs=["TypeOK"],
+                           props=["EintrOnlyEmpty"], spec=None, deadlock=False,
+                           expect="compare: a read() gets -EINTR only from an empty pipe")
+    out["lsigfrz_served"] = dict(layout="lsigfrz", sw=FIXED, fifo=None, invs=["TypeOK"],
+                                 props=["SigServed"], spec="LiveSpecSF", deadlock=False,
+                                 alone="r2",
+                                 expect="compare: a stop or freeze of the reader is served "
+                                        "while the others may stall")
+    for lay in ["sighand", "eturn", "eturnz", "sigfrz"]:
+        base = dict(layout=lay, sw=FIXED, fifo=None)
+        out[lay + "_safe"] = dict(base, invs=SHARED_INVS, props=[], spec=None,
+                                  deadlock=True, expect="pass: the invariants, no deadlock")
+        out[lay + "_obs"] = dict(base, invs=["TypeOK"], props=[], spec=None,
+                                 deadlock=False, obs=True, expect="pass: prints the outcomes")
+        out[lay + "_e1"] = dict(base, invs=["TypeOK"], props=["EintrOnlyEmpty"], spec=None,
+                                deadlock=False,
+                                expect="compare: a read() gets -EINTR only from an empty pipe")
+    out["sighand_witness_handler"] = dict(
+        layout="sighand", sw=FIXED, fifo=None, invs=["NeverHandlerWait"], props=[], spec=None,
+        deadlock=False, expect="compare: a handler ran in the claim wait, the claim took "
+                               "all and the read sleeps on (only with the E1 fix)")
+    for lay in ["sigrd", "sighand"]:
+        out[lay + "_e1claim"] = dict(layout=lay, sw=FIXED, fifo=None, invs=["TypeOK"],
+                                     props=["NoEintrAfterClaim"], spec=None, deadlock=False,
+                                     expect="compare: no -EINTR with data after a wait that "
+                                            "found the tail claimed")
+    out["sighand_witness_unclaimed"] = dict(
+        layout="sighand", sw=FIXED, fifo=None, invs=["NeverRestartUnclaimed"], props=[],
+        spec=None, deadlock=False,
+        expect="compare: a read restarts with data nobody had claimed (only with the E1 "
+               "fix)")
+    for lay in ["eturn", "eturnz"]:
+        out[lay + "_enabled"] = dict(layout=lay, sw=FIXED, fifo=None,
+                                     invs=["CanStepOK", "CanEnvOK"], props=[], spec=None,
+                                     deadlock=True,
+                                     expect="pass: CanStep() and CanEnv() hold exactly when "
+                                            "TLC finds the steps enabled")
     return out
 
 

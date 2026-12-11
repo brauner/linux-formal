@@ -1,4 +1,4 @@
-# TLC 2.19, jens, 2 workers and an 8g heap per configuration, pinned to the CPUs 224-239,480-495, 2026-12-11
+# TLC 2.19, jens, 2 workers and an 8g heap per configuration, 2026-12-11
 config                     expected   result     states     time     check
 big_fixed                  pass       pass       57023      05s      ok
 big_obs                    pass       pass       57023      08s      ok
@@ -48,6 +48,12 @@ efault_safe                pass       pass       456547     44s      ok
 eof_fixed                  pass       pass       2661       01s      ok
 eof_obs                    pass       pass       2961       02s      ok
 eof_safe                   pass       pass       2661       01s      ok
+eturn_e1                   compare    violation  1013       01s      -
+eturn_obs                  pass       pass       86304      12s      ok
+eturn_safe                 pass       pass       24423      04s      ok
+eturnz_e1                  compare    pass       5256       02s      -
+eturnz_obs                 pass       pass       9538       02s      ok
+eturnz_safe                pass       pass       5256       02s      ok
 fifo_obs                   pass       pass       98         01s      ok
 fifo_safe                  pass       pass       98         01s      ok
 fifonb_obs                 pass       pass       74         01s      ok
@@ -83,12 +89,12 @@ killw_obs                  pass       pass       3766       02s      ok
 killw_safe                 pass       pass       3303       01s      ok
 lclaim_alone_d1            compare    violation  8719       04s      -
 lclaim_alone_r1            compare    violation  3429       05s      -
-lclaim_alone_w1            compare    pass       9612       07s      -
+lclaim_alone_w1            compare    pass       9612       03s      -
 lclaim_done_d1             compare    violation  9612       03s      -
 lclaim_done_r1             compare    violation  9612       03s      -
 lclaim_done_w1             compare    violation  9612       03s      -
 lclaim_fixed               pass       pass       9612       02s      ok
-lclaim_live                pass       pass       9612       03s      ok
+lclaim_live                pass       pass       9612       06s      ok
 ledge_alone_f1             compare    pass       6288       06s      -
 ledge_alone_r1             compare    violation  3624       04s      -
 ledge_alone_w1             compare    violation  6288       05s      -
@@ -187,7 +193,7 @@ lrw_done_r1                compare    violation  11646      03s      -
 lrw_done_w1                compare    violation  16716      04s      -
 lrw_done_w2                compare    violation  13889      04s      -
 lrw_fixed                  pass       pass       23732      06s      ok
-lrw_live                   pass       pass       23732      11s      ok
+lrw_live                   pass       pass       23732      12s      ok
 lshort_alone_f1            compare    pass       7043       02s      -
 lshort_alone_r1            compare    violation  7043       03s      -
 lshort_alone_v1            compare    pass       7043       02s      -
@@ -196,6 +202,7 @@ lshort_done_r1             compare    violation  7043       02s      -
 lshort_done_v1             compare    violation  7043       02s      -
 lshort_fixed               pass       pass       7043       03s      ok
 lshort_live                pass       pass       7043       03s      ok
+lsigfrz_served             compare    pass       41166      11s      -
 lspl_alone_f1              compare    pass       25961      07s      -
 lspl_alone_r1              compare    violation  17118      04s      -
 lspl_alone_w0              compare    violation  19073      04s      -
@@ -286,7 +293,7 @@ room_obs                   pass       pass       6011       02s      ok
 room_safe                  pass       pass       5832       01s      ok
 rw_copylocked              violation  violation  13         00s      ok
 rw_fixed                   pass       pass       410565     44s      ok
-rw_obs                     pass       pass       605845     55s      ok
+rw_obs                     pass       pass       605845     51s      ok
 rw_safe                    pass       pass       410565     26s      ok
 rw_witness_batch           violation  violation  95         00s      ok
 rw_witness_done            violation  violation  269612     28s      ok
@@ -300,11 +307,22 @@ short_obs                  pass       pass       4186       02s      ok
 short_safe                 pass       pass       4186       01s      ok
 sigfl_obs                  pass       pass       21372      04s      ok
 sigfl_safe                 pass       pass       21372      04s      ok
+sigfrz_e1                  compare    violation  592        02s      -
+sigfrz_obs                 pass       pass       14107      05s      ok
+sigfrz_safe                pass       pass       12751      05s      ok
+sighand_e1                 compare    violation  547        01s      -
+sighand_e1claim            compare    pass       14547      05s      -
+sighand_obs                pass       pass       29190      05s      ok
+sighand_safe               pass       pass       14547      04s      ok
+sighand_witness_handler    compare    pass       14547      03s      -
+sighand_witness_unclaimed  compare    pass       14547      05s      -
 sigio_fixed                pass       pass       8588       01s      ok
 sigio_obs                  pass       pass       12822      02s      ok
 sigio_safe                 pass       pass       8588       01s      ok
+sigrd_e1                   compare    violation  593        01s      -
+sigrd_e1claim              compare    pass       6989       03s      -
 sigrd_obs                  pass       pass       14058      04s      ok
-sigrd_safe                 pass       pass       6989       03s      ok
+sigrd_safe                 pass       pass       6989       04s      ok
 sigsp_obs                  pass       pass       84762      12s      ok
 sigsp_safe                 pass       pass       15019      05s      ok
 sigwr_obs                  pass       pass       32854      06s      ok
@@ -392,7 +410,7 @@ tee_safe                   pass       pass       7054       01s      ok
 two_enabled                pass       pass       2364       11min42s ok
 two_fixed                  pass       pass       2364       01s      ok
 two_obs                    pass       pass       2664       02s      ok
-two_safe                   pass       pass       2364       02s      ok
+two_safe                   pass       pass       2364       03s      ok
 two_witness_claimturnsaway violation  violation  119        00s      ok
 vms_fixed                  pass       pass       8445       02s      ok
 vms_obs                    pass       pass       8445       02s      ok

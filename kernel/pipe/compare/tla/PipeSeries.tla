@@ -20,7 +20,7 @@ NoLostWakeup == \A t \in Tasks : SleepsOn(t, LockFree(t)) ~> ~SleepsOn(t, LockFr
 LockPcs == {"w_lock", "w_relock", "w_flock", "r_lock", "r_relock", "r_frelock",
             "d_lock", "d_wrelock", "d_relock", "f_lock", "f_wrelock", "f_link",
             "v_lock", "v_wrelock", "v_link", "t_plock", "t_wrelock", "t_lock", "z_lock", "x_lock", "q_lock", "o_lock", "o_relock",
-            "r_lrelock"}
+            "r_lrelock", "tdrop"}
 
 (***************************************************************************)
 (* write(): anon_pipe_write() and anon_pipe_write_fault().                 *)
@@ -190,22 +190,31 @@ WRelock(s, fk) ==
 FaultChoices(t) == IF Role[t].flt = "none" THEN {-1} ELSE -1..(Slots0 + 1)
 
 \* The end of anon_pipe_read(): unlock and the wakeups of out_unlocked:.
+\* With "g2" a read that claimed in this call hands the tail over first.
 ROut(s) ==
-    LET hd == ~Empty(s.p) /\ s.p.clm = 0
-        pp1 == ClaimedMark(s.p)
+    LET hd == ~Empty(s.p) /\ ~ClaimedFor(s.p, s.t)
+        pp1 == MarkFor(s.p, s.t)
+        gr == IF s.l.flt THEN Grant(pp1, "g2") ELSE [p |-> pp1, W |-> {}]
         wn1 == s.l.wn /\ hd
         eofbad == IF s.l.ret = 0 /\ s.l.err = "" /\ ~Empty(s.p) THEN {"eof-with-data"} ELSE {}
-    IN Unlock([s EXCEPT !.p = pp1, !.l.wn = wn1, !.bad = @ \cup eofbad,
+    IN Unlock([s EXCEPT !.p = gr.p, !.now = @ \cup gr.W, !.l.wn = wn1, !.bad = @ \cup eofbad,
                         !.l.wwr = FALSE],
               (IF s.l.wwr THEN {"wr1"} ELSE {}) \cup (IF wn1 /\ FIX_PASS_ON THEN {"rd1"} ELSE {})
               \cup {"sigw"}, "r_ret")
 
 \* Nothing to take: EOF, done, -EAGAIN or wait.
 REmpty(s) ==
-    LET eof == IF FIX_CLAIM_EOF THEN s.p.clm = 0 /\ s.p.writers = 0 ELSE s.p.writers = 0
+    LET eof == IF FIX_CLAIM_EOF THEN s.p.clm = 0 /\ ~s.p.ho /\ s.p.writers = 0
+               ELSE s.p.writers = 0
     IN IF eof \/ s.l.ret > 0 THEN ROut(s)
        ELSE IF Role[s.t].nb THEN ROut([s EXCEPT !.l.err = "EAGAIN"])
-       ELSE Unlock(s, {}, "r_wait")
+       \* E1_MODE "i": a pending signal and a claimed tail, -ERESTARTNOINTR
+       \* before asking: the handler runs, the call starts over
+       ELSE IF E1_MODE = "i" /\ s.l.sig /\ (s.p.clm > 0 \/ s.p.ho)
+       THEN LET so == ROut([s EXCEPT !.l.sig = FALSE, !.l.hr = TRUE, !.l.hrc = TRUE,
+                                     !.l.err = "ERESTARTNOINTR"])
+            IN [so EXCEPT !.l.after = "r_lock", !.l.err = ""]
+       ELSE Unlock([s EXCEPT !.p = Ask(@, s.t)], {}, "r_wait")
 
 \* The for (;;) of anon_pipe_read().  fk as for WLoop().
 \* pipe_read_unlock() (fs/pipe.c:534-550) before the copy of the loss
@@ -213,7 +222,7 @@ REmpty(s) ==
 \* woken and there is something it can take.
 RLossUnlock(s, after) ==
     LET pay == FIX_PAY /\ s.l.wwr
-        pass == FIX_PASS_ON /\ s.l.wn /\ s.p.clm = 0 /\ ~Empty(s.p)
+        pass == FIX_PASS_ON /\ s.l.wn /\ s.p.clm = 0 /\ ~s.p.ho /\ ~Empty(s.p)
     IN Unlock([s EXCEPT !.l.wwr = IF pay THEN FALSE ELSE @, !.l.wn = IF pass THEN FALSE ELSE @],
               (IF pay THEN {"wr1", "sigw"} ELSE {}) \cup (IF pass THEN {"rd1"} ELSE {}), after)
 
@@ -226,11 +235,11 @@ RLoop(s, fk) ==
           \* short (fs/pipe.c:779-815): anon_pipe_read_loss_fault()
           IF fk = 0 THEN RLossUnlock(s, "r_lfault")
           ELSE LET s1 == RLoss(s) IN IF s1.l.len = 0 THEN ROut(s1) ELSE RLoop(s1, fk - 1)
-       ELSE IF ~Empty(pp) /\ pp.clm = 0 /\ pp.ring[1].ce THEN
+       ELSE IF ~Empty(pp) /\ ~ClaimedFor(pp, s.t) /\ pp.ring[1].ce THEN
           ROut([s EXCEPT !.l.err = IF l.ret = 0 THEN "EIO" ELSE @])
-       ELSE IF ~Empty(pp) /\ pp.clm = 0 /\ pp.ring[1].wh /\ Len(pp.ring[1].d) > l.len THEN
+       ELSE IF ~Empty(pp) /\ ~ClaimedFor(pp, s.t) /\ pp.ring[1].wh /\ Len(pp.ring[1].d) > l.len THEN
           ROut([s EXCEPT !.l.err = IF l.ret = 0 THEN "ENOBUFS" ELSE @])
-       ELSE IF ~Empty(pp) /\ pp.clm = 0 THEN
+       ELSE IF ~Empty(pp) /\ ~ClaimedFor(pp, s.t) THEN
         LET buf == pp.ring[1]
             chars == Min(Len(buf.d), l.len)
         IN IF (l.flt \/ fk = 0) /\ chars > 0 THEN
@@ -260,7 +269,7 @@ RLoop(s, fk) ==
               IN IF s1.l.len = 0 THEN ROut(s1)
                  ELSE IF ~Empty(s1.p) THEN RLoop(s1, fk - 1)
                  ELSE REmpty(s1)
-       ELSE REmpty([s EXCEPT !.p = ClaimedMark(pp)])
+       ELSE REmpty([s EXCEPT !.p = MarkFor(pp, s.t)])
 
 RLRelock(s, ok) ==
     IF ~ok THEN ROut([s EXCEPT !.l.err = IF s.l.ret = 0 THEN "EFAULT" ELSE @])
@@ -273,12 +282,14 @@ RFRelock(s) ==
     LET ec == EndClaim(s.p)
         pp0 == IF FIX_CLAIM THEN ec.p ELSE s.p
         told == FIX_CLAIM /\ ec.told
-        tk == TakeSegs(pp0, SubSeq(s.l.snap, 1, s.l.cpd))
+        tk0 == TakeSegs(pp0, SubSeq(s.l.snap, 1, s.l.cpd))
+        uc == Unclaim(s.p.cw, tk0.p, told)
+        tk == [tk0 EXCEPT !.p = uc.p]
         n == Len(Cat(SubSeq(s.l.snap, 1, s.l.cpd)))
         stop == s.l.cpd < Len(s.l.snap)
         s1 == [s EXCEPT !.p = tk.p, !.rem = @ \o tk.units, !.bad = @ \cup tk.bad,
                         !.drop = @ \o tk.drop,
-                        !.now = @ \cup (IF told THEN {"uncl"} ELSE {}),
+                        !.now = @ \cup uc.W,
                         !.l.ret = @ + n, !.l.len = IF tk.pkt THEN 0 ELSE @ - n,
                         !.l.wwr = @ \/ tk.wake, !.l.snap = <<>>, !.l.cpd = 0]
     IN IF stop THEN ROut([s1 EXCEPT !.l.err = IF s1.l.ret = 0 THEN "EFAULT" ELSE @])
@@ -289,30 +300,33 @@ RFRelock(s) ==
 (* splice() out of the pipe: iter_file_splice_write().                     *)
 (***************************************************************************)
 \* splice_from_pipe_end() and the unlock; the wakeup is done locked.
+\* With "g2" every exit after the lock hands the tail over first.
 DDone(s) ==
-    [s EXCEPT !.now = @ \cup (IF s.l.nwk THEN {"wr1", "sigw"} ELSE {}), !.l.nwk = FALSE,
-              !.l.post = {}, !.l.after = "d_ret", !.nxt = "post"]
+    LET gr == Grant(s.p, "g2")
+    IN [s EXCEPT !.p = gr.p,
+                 !.now = @ \cup gr.W \cup (IF s.l.nwk THEN {"wr1", "sigw"} ELSE {}),
+                 !.l.nwk = FALSE, !.l.post = {}, !.l.after = "d_ret", !.nxt = "post"]
 
 \* The while (!pipe_has_data()) loop of splice_from_pipe_next(), then the
 \* claim of the buffers for ->write_iter() and the unlock.
 DHas(s) ==
-    IF ~Empty(s.p) /\ s.p.clm = 0 THEN
+    IF ~Empty(s.p) /\ ~ClaimedFor(s.p, s.t) THEN
         LET segs == Batch(s.p.ring, Min(s.l.len, Len(Flat(s.p.ring))), 1)
             segs1 == SubSeq(segs, 1, Min(Len(segs), s.p.maxu))
             s1 == [s EXCEPT !.p = IF FIX_CLAIM THEN [@ EXCEPT !.clm = Len(segs1), !.cown = s.t]
                                   ELSE @,
                             !.l.snap = segs1, !.l.nwk = FALSE]
         IN Unlock(s1, IF s.l.nwk THEN {"wr1", "sigw"} ELSE {}, "d_io")
-    ELSE LET s0 == [s EXCEPT !.p = ClaimedMark(@)] IN
+    ELSE LET s0 == [s EXCEPT !.p = MarkFor(@, s.t)] IN
         IF Empty(s0.p) /\ s0.p.writers = 0 THEN DDone(s0)
         ELSE IF s0.l.nsp > 0 THEN DDone(s0)
         ELSE IF Role[s.t].nb THEN DDone([s0 EXCEPT !.l.err = "EAGAIN"])
         ELSE IF s0.l.kill THEN DDone([s0 EXCEPT !.l.err = "ERESTARTSYS"])
+        ELSE IF s.l.sig THEN DDone([s0 EXCEPT !.l.err = "EINTR"])
         ELSE \* pipe_wait_readable(), the writers are told first
-             [s0 EXCEPT !.now = @ \cup (IF s0.l.nwk THEN {"wr1", "sigw"} ELSE {}),
-                        !.l.nwk = FALSE, !.l.post = {},
-                        !.l.after = IF s.l.sig THEN "d_ret" ELSE "d_wait",
-                        !.l.err = IF s.l.sig THEN "EINTR" ELSE @, !.nxt = "post"]
+             [s0 EXCEPT !.p = Ask(@, s.t),
+                        !.now = @ \cup (IF s0.l.nwk THEN {"wr1", "sigw"} ELSE {}),
+                        !.l.nwk = FALSE, !.l.post = {}, !.l.after = "d_wait", !.nxt = "post"]
 
 \* splice_from_pipe_next() from the top: a pending signal ends it first.
 DNext(s) == IF s.l.kill THEN DDone([s EXCEPT !.l.err = "ERESTARTSYS"]) ELSE DHas(s)
@@ -322,13 +336,14 @@ DRelock(s) ==
     LET ec == EndClaim(s.p)
         pp0 == IF FIX_CLAIM THEN ec.p ELSE s.p
         told == FIX_CLAIM /\ ec.told
-        W == IF told THEN {"uncl"} ELSE {}
-    IN IF s.l.io = 0 THEN DDone([s EXCEPT !.p = pp0, !.now = @ \cup W, !.l.snap = <<>>,
+        u0 == Unclaim(s.p.cw, pp0, told)
+    IN IF s.l.io = 0 THEN DDone([s EXCEPT !.p = u0.p, !.now = @ \cup u0.W, !.l.snap = <<>>,
                                          !.l.err = IF s.l.nsp = 0 THEN "EIO" ELSE @])
        ELSE LET units == SubSeq(Cat(s.l.snap), 1, s.l.io)
                 got == SubSeq(Flat(pp0.ring), 1, s.l.io)
-                s1 == [s EXCEPT !.p = [pp0 EXCEPT !.ring = DropUnits(@, s.l.io)],
-                                !.rem = @ \o got, !.now = @ \cup W,
+                u1 == Unclaim(s.p.cw, [pp0 EXCEPT !.ring = DropUnits(@, s.l.io)], told)
+                s1 == [s EXCEPT !.p = u1.p,
+                                !.rem = @ \o got, !.now = @ \cup u1.W,
                                 !.bad = @ \cup (IF got # units THEN {"claim-mismatch"} ELSE {}),
                                 !.l.nsp = @ + s.l.io, !.l.len = @ - s.l.io,
                                 !.l.nwk = @ \/ FreedBufs(pp0.ring, s.l.io) > 0,
@@ -513,7 +528,8 @@ ZShrink(s) ==
     IN IF Role[s.t].nb THEN
           ZSetSize(IF s.p.rsv > 0 /\ n < use + s.p.rsv THEN [s EXCEPT !.p = SetNospace(@)] ELSE s)
        ELSE IF n >= use + s.p.rsv \/ n < use - s.p.clm THEN ZSetSize(s)
-       ELSE IF s.p.clm > 0 THEN Unlock([s EXCEPT !.p = ClaimedMark(@)], {}, "z_wcl")
+       ELSE IF ClaimedFor(s.p, s.t)
+       THEN Unlock([s EXCEPT !.p = Ask(MarkFor(@, s.t), s.t)], {}, "z_wcl")
        ELSE Unlock([s EXCEPT !.p.rsvw = TRUE], {}, "z_wrs")
 
 \* A locked step that can also end in the task being killed while it
@@ -620,6 +636,7 @@ R_Begin(t) ==
     /\ At(t, "r_begin") /\ Env("begin")
     /\ IF (Role[t].ops = 0 \/ More(t)) /\ ~L[t].kill
        THEN L' = [L EXCEPT ![t].len = Role[t].n, ![t].retry = "r_lock",
+                           ![t].hr = FALSE, ![t].hrc = FALSE,
                            ![t].op = IF Role[t].loop \/ Role[t].ops = 0 THEN @ ELSE @ + 1]
             /\ Go(t, "r_lock")
        ELSE Go(t, "fin") /\ UNCHANGED L
@@ -635,24 +652,44 @@ R_Lock(t) ==
 
 R_Wait(t) ==
     /\ At(t, "r_wait")
-    /\ Wait(t, "rd", TRUE, Readable(p), IF Empty(p) THEN p ELSE ClaimedMark(p),
-            "r_relock", "r_intr")
+    /\ Wait(t, "rd", TRUE, ReadableFor(p, t) \/ TurnFree(p)
+                           \/ (E1_MODE = "i" /\ L[t].sig /\ ~Empty(p)),
+            IF Empty(p) THEN p ELSE MarkFor(p, t), "r_relock", "r_intr")
 
-\* wait_event_interruptible_exclusive() was interrupted: -ERESTARTSYS.
+\* wait_event_interruptible_exclusive() was interrupted: -ERESTARTSYS.  With
+\* E1_MODE the call may restart instead (-ERESTARTNOINTR: the handler runs
+\* and the call starts over, hr; hrc if it went by a claimed tail).  A turn
+\* is dropped first.
 R_Intr(t) ==
     /\ At(t, "r_intr")
-    /\ L' = [L EXCEPT ![t].err = IF L[t].kill THEN "ERESTARTSYS" ELSE "EINTR",
-                       ![t].sig = FALSE]
-    /\ Go(t, "r_ret")
+    /\ LET e1 == ~L[t].kill /\ IF E1_MODE = "empty" THEN ~Empty(p)
+                               ELSE IF E1_MODE = "claimed" THEN ClaimedFor(p, t)
+                               ELSE IF E1_MODE = "x" THEN L[t].wcl
+                               ELSE FALSE
+           \* Role.rs: a stop or freeze, or SA_RESTART, restarts -ERESTARTSYS too
+           rst == e1 \/ (Role[t].rs /\ ~L[t].kill)
+           byclaim == IF E1_MODE = "empty" THEN ClaimedFor(p, t) ELSE TRUE
+           nxt == IF rst THEN "r_lock" ELSE "r_ret"
+           own == p.cnext = t
+       IN /\ L' = [L EXCEPT ![t].err = IF rst THEN "" ELSE IF L[t].kill THEN "ERESTARTSYS"
+                                                         ELSE "EINTR",
+                            ![t].sig = FALSE, ![t].hr = @ \/ e1,
+                            ![t].hrc = @ \/ (e1 /\ byclaim), ![t].wcl = FALSE,
+                            ![t].dnext = IF own THEN nxt ELSE @]
+          /\ Go(t, IF own THEN "tdrop" ELSE nxt)
     /\ UNCHANGED <<p, q, ev, sg, h>>
 
+\* The relock after the wait ends a turn first (pipe_end_turn()); a fatal
+\* signal in it drops the turn.
 R_Relock(t) ==
     /\ At(t, "r_relock")
-    /\ LET l == [L[t] EXCEPT !.wn = TRUE] IN
-       \/ /\ L[t].kill
-          /\ Commit(t, Unlock([S0(t) EXCEPT !.l = [l EXCEPT !.err = "ERESTARTSYS"]],
-                              (IF FIX_PASS_ON THEN {"rd1"} ELSE {}) \cup {"sigw"}, "r_ret"))
-       \/ \E fk \in FaultChoices(t) : Commit(t, RLoop([S0(t) EXCEPT !.l = l], fk))
+    /\ LET l == [L[t] EXCEPT !.wn = TRUE]
+           et == EndTurn(p, t)
+           s0 == [S0(t) EXCEPT !.p = et.p, !.now = et.W]
+       IN \/ /\ L[t].kill
+             /\ Commit(t, Unlock([s0 EXCEPT !.l = [l EXCEPT !.err = "ERESTARTSYS"]],
+                                 (IF FIX_PASS_ON THEN {"rd1"} ELSE {}) \cup {"sigw"}, "r_ret"))
+          \/ \E fk \in FaultChoices(t) : Commit(t, RLoop([s0 EXCEPT !.l = l], fk))
 
 \* The copy of a batch without the lock; with "efault" it may stop early.
 R_FCopy(t) ==
@@ -714,10 +751,13 @@ D_Lock(t) ==
 \* pipe_wait_readable(): wait_event_interruptible(), then pipe_lock().
 D_Wait(t) ==
     /\ At(t, "d_wait")
-    /\ Wait(t, "rd", FALSE, Readable(p), IF Empty(p) THEN p ELSE ClaimedMark(p),
-            "d_wrelock", "d_wrelock")
+    /\ Wait(t, "rd", FALSE, ReadableFor(p, t) \/ TurnFree(p),
+            IF Empty(p) THEN p ELSE MarkFor(p, t), "d_wrelock", "d_wrelock")
 
-D_WRelock(t) == At(t, "d_wrelock") /\ Commit(t, DHas(S0(t)))
+\* pipe_lock() after pipe_wait_readable(), not interruptible: the turn ends.
+D_WRelock(t) ==
+    /\ At(t, "d_wrelock")
+    /\ LET et == EndTurn(p, t) IN Commit(t, DHas([S0(t) EXCEPT !.p = et.p, !.now = et.W]))
 
 \* ->write_iter(): takes some of what was claimed, or fails.
 D_IO(t) ==
@@ -928,13 +968,27 @@ Z_Begin(t) ==
 
 Z_Lock(t) ==
     /\ At(t, "z_lock")
-    /\ \/ Killed(t, [L[t] EXCEPT !.err = "ERESTARTSYS"]) /\ Go(t, "z_ret")
-       \/ Commit(t, ZShrink(S0(t)))
+    /\ \/ Killed(t, [L[t] EXCEPT !.err = "ERESTARTSYS",
+                                 !.dnext = IF p.cnext = t THEN "z_ret" ELSE @])
+          /\ Go(t, IF p.cnext = t THEN "tdrop" ELSE "z_ret")
+       \/ LET et == EndTurn(p, t)
+          IN Commit(t, ZShrink([S0(t) EXCEPT !.p = et.p, !.now = et.W]))
 
 \* pipe_wait_unclaimed(): -ERESTARTNOINTR for a signal, the call restarts.
+\* With CLAIM_TURN the turn is dropped first (z_intr).
 Z_WCl(t) ==
     /\ At(t, "z_wcl")
-    /\ Wait(t, "rd", FALSE, p.clm = 0, ClaimedMark(p), "z_lock", "z_ret")
+    /\ Wait(t, "rd", FALSE, ~ClaimedFor(p, t) \/ TurnFree(p), MarkFor(p, t), "z_lock",
+            IF CLAIM_TURN = "none" THEN "z_ret" ELSE "z_intr")
+
+Z_Intr(t) ==
+    /\ At(t, "z_intr")
+    /\ LET nxt == IF L[t].kill THEN "z_ret" ELSE "z_lock"
+           own == p.cnext = t
+       IN /\ L' = [L EXCEPT ![t].err = IF L[t].kill THEN "ERESTARTSYS" ELSE "",
+                            ![t].sig = FALSE, ![t].dnext = IF own THEN nxt ELSE @]
+          /\ Go(t, IF own THEN "tdrop" ELSE nxt)
+    /\ UNCHANGED <<p, q, ev, sg, h>>
 
 \* pipe_wait_unreserved()
 Z_WRs(t) ==
@@ -957,7 +1011,7 @@ E_Wait(t) ==
     /\ At(t, "e_wait") /\ ev[t]
     /\ ev' = [ev EXCEPT ![t] = FALSE]
     /\ IF PollOK(t, p) THEN Go(t, L[t].retry) /\ UNCHANGED p
-       ELSE IF ReadEnd(t) THEN Go(t, "e_wait") /\ p' = ClaimedMark(p)
+       ELSE IF ReadEnd(t) THEN Go(t, "e_wait") /\ p' = MarkFor(p, t)
        ELSE Go(t, "e_mark") /\ UNCHANGED p
     /\ UNCHANGED <<L, q, sg, h>>
 
@@ -996,7 +1050,7 @@ E_Poll(t) ==
     /\ At(t, "e_poll")
     /\ q' = [q EXCEPT ![Side(t)].pl = @ \cup {t}]
     /\ IF PollOK(t, p) THEN Go(t, "e_pdone") /\ UNCHANGED p
-       ELSE IF ReadEnd(t) THEN Go(t, "e_psleep") /\ p' = ClaimedMark(p)
+       ELSE IF ReadEnd(t) THEN Go(t, "e_psleep") /\ p' = MarkFor(p, t)
        ELSE Go(t, "e_pmark") /\ UNCHANGED p
     /\ UNCHANGED <<L, ev, sg, h>>
 
@@ -1057,12 +1111,31 @@ X_Ret(t) ==
                             ![t].retry = "x_lock"]
     /\ UNCHANGED <<p, q, ev, sg, h>>
 
-X_Lock(t) == At(t, "x_lock") /\ Commit(t, XTake(S0(t)))
+X_Lock(t) ==
+    /\ At(t, "x_lock")
+    /\ LET et == EndTurn(p, t) IN Commit(t, XTake([S0(t) EXCEPT !.p = et.p, !.now = et.W]))
 
-\* pipe_wait_unclaimed(): -ERESTARTNOINTR for a signal.
+\* pipe_wait_unclaimed(): -ERESTARTNOINTR for a signal.  With CLAIM_TURN
+\* the turn is dropped first (x_intr).
 X_WCl(t) ==
     /\ At(t, "x_wcl")
-    /\ Wait(t, "rd", FALSE, p.clm = 0, ClaimedMark(p), "x_lock", "x_ret")
+    /\ Wait(t, "rd", FALSE, ~ClaimedFor(p, t) \/ TurnFree(p), MarkFor(p, t), "x_lock",
+            IF CLAIM_TURN = "none" THEN "x_ret" ELSE "x_intr")
+
+X_Intr(t) ==
+    /\ At(t, "x_intr")
+    /\ LET nxt == IF L[t].kill THEN "x_ret" ELSE "x_lock"
+           own == p.cnext = t
+       IN /\ L' = [L EXCEPT ![t].sig = FALSE, ![t].dnext = IF own THEN nxt ELSE @]
+          /\ Go(t, IF own THEN "tdrop" ELSE nxt)
+    /\ UNCHANGED <<p, q, ev, sg, h>>
+
+\* pipe_drop_turn(): a task whose turn it is leaves without the lock:
+\* pipe_lock() uninterruptibly, end the turn, unlock, go on to dnext.
+T_Drop(t) ==
+    /\ At(t, "tdrop")
+    /\ LET et == EndTurn(p, t)
+       IN Commit(t, Unlock([S0(t) EXCEPT !.p = et.p, !.now = et.W], {}, L[t].dnext))
 
 \* F_GETPIPE_SZ and FIONREAD, see QLook().
 Q_Begin(t) ==
@@ -1133,7 +1206,7 @@ TaskStep(t) ==
     \/ X_Lock(t) \/ X_WCl(t) \/ X_Ret(t)
     \/ Q_Lock(t) \/ Q_Ret(t)
     \/ O_Lock(t) \/ O_Wait(t) \/ O_Relock(t) \/ OIntr(t) \/ O_Ret(t)
-    \/ Y_Post(t) \/ Y_Ret(t) \/ R_LRelock(t)
+    \/ Y_Post(t) \/ Y_Ret(t) \/ R_LRelock(t) \/ T_Drop(t) \/ Z_Intr(t) \/ X_Intr(t)
     \/ E_Wait(t) \/ E_Mark(t) \/ E_Mark2(t) \/ E_Poll(t) \/ E_PMark(t) \/ E_PMark2(t)
     \/ E_PSleep(t)
     \/ E_PDone(t) \/ E_Sig(t)
@@ -1178,7 +1251,7 @@ AlwaysPcs == {"post", "w_lock", "w_wait2", "w_relock", "w_flock", "w_ret",
               "t_prep", "t_plock", "t_wait2", "t_wrelock", "t_lock", "t_ret",
               "z_lock", "z_ret", "e_mark", "e_mark2", "e_poll", "e_pmark", "e_pmark2",
               "e_pdone", "x_ret", "x_lock", "q_ret", "q_lock", "o_ret", "o_intr", "o_lock", "o_relock", "y_post", "y_ret",
-              "r_lrelock"}
+              "r_lrelock", "tdrop", "z_intr", "x_intr"}
 WaitPcs == {"w_wait", "f_wait", "v_wait", "t_wait", "r_wait", "d_wait", "z_wcl", "z_wrs", "x_wcl", "o_wait"}
 BeginPcs == {"w_begin", "r_begin", "d_begin", "f_begin", "v_begin", "t_begin", "z_begin", "x_begin", "q_begin", "o_begin", "y_begin"}
 

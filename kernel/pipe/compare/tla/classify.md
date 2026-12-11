@@ -164,6 +164,28 @@ it.
   bytes go into the last buffer "if it takes them", not that a write can
   fail there.
 
+- **T1, the fix of E1 (variants `seriesg*`).** A read() whose wait for
+  claimed data a signal ends no longer gets -EINTR with data in the
+  pipe: `*_e1` (`EintrOnlyEmpty`) fails in the series and the design and
+  holds in every variant. What it leaves, a property only, no outcome:
+  the handler runs while the read waits for a claim, the claim takes all
+  the data and the read waits on where mainline returned -EINTR
+  (`NeverHandlerWait`, evidence/turn/sighand_witness_handler-seriesg2ai.txt).
+  Decided on the pipe holding data after the wait (`"empty"`), the read
+  also restarts on data that came after its wait ended on an empty pipe
+  (`NeverRestartUnclaimed`, evidence/turn/sighand_witness_unclaimed-seriesg2a.txt);
+  decided on pipe_claimed() after the wait (`"claimed"`), it gets -EINTR
+  with data once the claim ended (`*_e1claim`,
+  evidence/turn/sigrd_e1claim-seriesg2ac.txt). The rule as implemented
+  (`"i"`) and the last look of the wait (`"x"`) have neither. Intended by
+  the fix.
+- **T2, the fix of C1 (variants `seriesg*`).** With the turn at a claimed
+  tail and a waiter that leaves its wait to ask for it (`ASK_IN_WAIT`),
+  `lclaim_alone_d1` passes as in mainline; without that, a reader that
+  went to sleep on an empty pipe never asks and C1 stays
+  (evidence/turn/lclaim_alone_d1-seriesg2.txt, -seriesg1.txt).
+  Intended by the fix; no other verdict and no outcome changes.
+
 ## Pre-existing, in all three models
 
 - **/dev/fuse makes room and tells nobody (rows 11, 14).** `fusew_live`
@@ -243,6 +265,195 @@ it.
 | `nomem:base-design` | by design (D1) | as `nomem:series-design` |
 | `nomemm:base-series` | open (A1) | a write() that only merges and whose copy faults gets -ENOMEM in the series (evidence/base-series/nomemm-1.txt) |
 | `nomemm:base-design` | open (A1) | the same for any write() that merges (evidence/base-design/nomemm-1.txt) |
+| `big:base-seriesg1` | as `big:base-series` | the variant keeps the series' change |
+| `big:base-seriesg1a` | as `big:base-series` | the variant keeps the series' change |
+| `big:base-seriesg2` | as `big:base-series` | the variant keeps the series' change |
+| `big:base-seriesg2a` | as `big:base-series` | the variant keeps the series' change |
+| `edge:base-seriesg1` | as `edge:base-series` | the variant keeps the series' change |
+| `edge:base-seriesg1a` | as `edge:base-series` | the variant keeps the series' change |
+| `edge:base-seriesg2` | as `edge:base-series` | the variant keeps the series' change |
+| `edge:base-seriesg2a` | as `edge:base-series` | the variant keeps the series' change |
+| `efault:base-seriesg1` | as `efault:base-series` | the variant keeps the series' change |
+| `efault:base-seriesg1a` | as `efault:base-series` | the variant keeps the series' change |
+| `efault:base-seriesg2` | as `efault:base-series` | the variant keeps the series' change |
+| `efault:base-seriesg2a` | as `efault:base-series` | the variant keeps the series' change |
+| `eturn:base-design` | open (E1) | the property of E1, `eturn_e1` (-EINTR only from an empty pipe), holds in mainline and fails in the design |
+| `eturn:base-series` | open (E1) | the property of E1, `eturn_e1` (-EINTR only from an empty pipe), holds in mainline and fails in the series |
+| `eturn:base-seriesg2ac` | as `eturn:base-series` | the variant keeps the series' change |
+| `eturn:series-seriesg1` | T1, the fix of E1 | eturn_e1: series violation, seriesg1 pass |
+| `eturn:series-seriesg1a` | T1, the fix of E1 | eturn_e1: series violation, seriesg1a pass |
+| `eturn:series-seriesg1ai` | T1, the fix of E1 | eturn_e1: series violation, seriesg1ai pass |
+| `eturn:series-seriesg1ax` | T1, the fix of E1 | eturn_e1: series violation, seriesg1ax pass |
+| `eturn:series-seriesg2` | T1, the fix of E1 | eturn_e1: series violation, seriesg2 pass |
+| `eturn:series-seriesg2a` | T1, the fix of E1 | eturn_e1: series violation, seriesg2a pass |
+| `eturn:series-seriesg2ai` | T1, the fix of E1 | eturn_e1: series violation, seriesg2ai pass |
+| `eturn:series-seriesg2ax` | T1, the fix of E1 | eturn_e1: series violation, seriesg2ax pass |
+| `fill:base-seriesg1` | as `fill:base-series` | the variant keeps the series' change |
+| `fill:base-seriesg1a` | as `fill:base-series` | the variant keeps the series' change |
+| `fill:base-seriesg2` | as `fill:base-series` | the variant keeps the series' change |
+| `fill:base-seriesg2a` | as `fill:base-series` | the variant keeps the series' change |
+| `fshort:base-seriesg1` | as `fshort:base-series` | the variant keeps the series' change |
+| `fshort:base-seriesg1a` | as `fshort:base-series` | the variant keeps the series' change |
+| `fshort:base-seriesg2` | as `fshort:base-series` | the variant keeps the series' change |
+| `fshort:base-seriesg2a` | as `fshort:base-series` | the variant keeps the series' change |
+| `kill:base-seriesg1` | as `kill:base-series` | the variant keeps the series' change |
+| `kill:base-seriesg1a` | as `kill:base-series` | the variant keeps the series' change |
+| `kill:base-seriesg2` | as `kill:base-series` | the variant keeps the series' change |
+| `kill:base-seriesg2a` | as `kill:base-series` | the variant keeps the series' change |
+| `lclaim:base-seriesg1` | as `lclaim:base-series` (C1 stays, T2) | the turn without asking in the wait doesn't fix C1: `lclaim_alone_d1` fails (evidence/turn/lclaim_alone_d1-seriesg1.txt) |
+| `lclaim:base-seriesg1a` | as `lclaim:base-series` without C1 (T2) | only `lclaim_alone_w1` is left, M4 |
+| `lclaim:base-seriesg2` | as `lclaim:base-series` (C1 stays, T2) | the turn without asking in the wait doesn't fix C1: `lclaim_alone_d1` fails (evidence/turn/lclaim_alone_d1-seriesg2.txt) |
+| `lclaim:base-seriesg2a` | as `lclaim:base-series` without C1 (T2) | only `lclaim_alone_w1` is left, M4 |
+| `lclaim:series-seriesg1a` | T2, the fix of C1 | `lclaim_alone_d1` passes, as in mainline |
+| `lclaim:series-seriesg2a` | T2, the fix of C1 | `lclaim_alone_d1` passes, as in mainline |
+| `lfifo:base-seriesg1` | as `lfifo:base-series` | the variant keeps the series' change |
+| `lfifo:base-seriesg1a` | as `lfifo:base-series` | the variant keeps the series' change |
+| `lfifo:base-seriesg2` | as `lfifo:base-series` | the variant keeps the series' change |
+| `lfifo:base-seriesg2a` | as `lfifo:base-series` | the variant keeps the series' change |
+| `lfill:base-seriesg1` | as `lfill:base-series` | the variant keeps the series' change |
+| `lfill:base-seriesg1a` | as `lfill:base-series` | the variant keeps the series' change |
+| `lfill:base-seriesg2` | as `lfill:base-series` | the variant keeps the series' change |
+| `lfill:base-seriesg2a` | as `lfill:base-series` | the variant keeps the series' change |
+| `lmix:base-seriesg1` | as `lmix:base-series` | the variant keeps the series' change |
+| `lmix:base-seriesg1a` | as `lmix:base-series` | the variant keeps the series' change |
+| `lmix:base-seriesg2` | as `lmix:base-series` | the variant keeps the series' change |
+| `lmix:base-seriesg2a` | as `lmix:base-series` | the variant keeps the series' change |
+| `lnbrd:base-seriesg1` | as `lnbrd:base-series` | the variant keeps the series' change |
+| `lnbrd:base-seriesg1a` | as `lnbrd:base-series` | the variant keeps the series' change |
+| `lnbrd:base-seriesg2` | as `lnbrd:base-series` | the variant keeps the series' change |
+| `lnbrd:base-seriesg2a` | as `lnbrd:base-series` | the variant keeps the series' change |
+| `lpass2:base-seriesg1` | as `lpass2:base-series` | the variant keeps the series' change |
+| `lpass2:base-seriesg1a` | as `lpass2:base-series` | the variant keeps the series' change |
+| `lpass2:base-seriesg2` | as `lpass2:base-series` | the variant keeps the series' change |
+| `lpass2:base-seriesg2a` | as `lpass2:base-series` | the variant keeps the series' change |
+| `lquery:base-seriesg1` | as `lquery:base-series` | the variant keeps the series' change |
+| `lquery:base-seriesg1a` | as `lquery:base-series` | the variant keeps the series' change |
+| `lquery:base-seriesg2` | as `lquery:base-series` | the variant keeps the series' change |
+| `lquery:base-seriesg2a` | as `lquery:base-series` | the variant keeps the series' change |
+| `lrd:base-seriesg1` | as `lrd:base-series` | the variant keeps the series' change |
+| `lrd:base-seriesg1a` | as `lrd:base-series` | the variant keeps the series' change |
+| `lrd:base-seriesg2` | as `lrd:base-series` | the variant keeps the series' change |
+| `lrd:base-seriesg2a` | as `lrd:base-series` | the variant keeps the series' change |
+| `lrw:base-seriesg1` | as `lrw:base-series` | the variant keeps the series' change |
+| `lrw:base-seriesg1a` | as `lrw:base-series` | the variant keeps the series' change |
+| `lrw:base-seriesg2` | as `lrw:base-series` | the variant keeps the series' change |
+| `lrw:base-seriesg2a` | as `lrw:base-series` | the variant keeps the series' change |
+| `lshort:base-seriesg1` | as `lshort:base-series` | the variant keeps the series' change |
+| `lshort:base-seriesg1a` | as `lshort:base-series` | the variant keeps the series' change |
+| `lshort:base-seriesg2` | as `lshort:base-series` | the variant keeps the series' change |
+| `lshort:base-seriesg2a` | as `lshort:base-series` | the variant keeps the series' change |
+| `lsigfrz:base-design` | by design (M4) | `lsigfrz_served`: a stop or freeze of a reader is served in the design; in mainline it waits behind the holder of the mutex in a page fault that never ends (evidence/turn/lsigfrz_served-base.txt) |
+| `lsigfrz:base-series` | by design (M4) | `lsigfrz_served`: a stop or freeze of a reader is served in the series; in mainline it waits behind the holder of the mutex in a page fault that never ends (evidence/turn/lsigfrz_served-base.txt) |
+| `lsigfrz:base-seriesg1` | as `lsigfrz:base-series` | the variant keeps the series' change |
+| `lsigfrz:base-seriesg1a` | as `lsigfrz:base-series` | the variant keeps the series' change |
+| `lsigfrz:base-seriesg1ai` | as `lsigfrz:base-series` | the variant keeps the series' change |
+| `lsigfrz:base-seriesg1ax` | as `lsigfrz:base-series` | the variant keeps the series' change |
+| `lsigfrz:base-seriesg2` | as `lsigfrz:base-series` | the variant keeps the series' change |
+| `lsigfrz:base-seriesg2a` | as `lsigfrz:base-series` | the variant keeps the series' change |
+| `lsigfrz:base-seriesg2ac` | as `lsigfrz:base-series` | the variant keeps the series' change |
+| `lsigfrz:base-seriesg2ai` | as `lsigfrz:base-series` | the variant keeps the series' change |
+| `lsigfrz:base-seriesg2ax` | as `lsigfrz:base-series` | the variant keeps the series' change |
+| `ltorn:base-seriesg1` | as `ltorn:base-series` | the variant keeps the series' change |
+| `ltorn:base-seriesg1a` | as `ltorn:base-series` | the variant keeps the series' change |
+| `ltorn:base-seriesg2` | as `ltorn:base-series` | the variant keeps the series' change |
+| `ltorn:base-seriesg2a` | as `ltorn:base-series` | the variant keeps the series' change |
+| `lvmsr:base-seriesg1` | as `lvmsr:base-series` | the variant keeps the series' change |
+| `lvmsr:base-seriesg1a` | as `lvmsr:base-series` | the variant keeps the series' change |
+| `lvmsr:base-seriesg2` | as `lvmsr:base-series` | the variant keeps the series' change |
+| `lvmsr:base-seriesg2a` | as `lvmsr:base-series` | the variant keeps the series' change |
+| `nomemm:base-seriesg1` | as `nomemm:base-series` | the variant keeps the series' change |
+| `nomemm:base-seriesg1a` | as `nomemm:base-series` | the variant keeps the series' change |
+| `nomemm:base-seriesg2` | as `nomemm:base-series` | the variant keeps the series' change |
+| `nomemm:base-seriesg2a` | as `nomemm:base-series` | the variant keeps the series' change |
+| `poll:base-seriesg1` | as `poll:base-series` | the variant keeps the series' change |
+| `poll:base-seriesg1a` | as `poll:base-series` | the variant keeps the series' change |
+| `poll:base-seriesg2` | as `poll:base-series` | the variant keeps the series' change |
+| `poll:base-seriesg2a` | as `poll:base-series` | the variant keeps the series' change |
+| `pollfirst:base-seriesg1` | as `pollfirst:base-series` | the variant keeps the series' change |
+| `pollfirst:base-seriesg1a` | as `pollfirst:base-series` | the variant keeps the series' change |
+| `pollfirst:base-seriesg2` | as `pollfirst:base-series` | the variant keeps the series' change |
+| `pollfirst:base-seriesg2a` | as `pollfirst:base-series` | the variant keeps the series' change |
+| `resizenb:base-seriesg1` | as `resizenb:base-series` | the variant keeps the series' change |
+| `resizenb:base-seriesg1a` | as `resizenb:base-series` | the variant keeps the series' change |
+| `resizenb:base-seriesg2` | as `resizenb:base-series` | the variant keeps the series' change |
+| `resizenb:base-seriesg2a` | as `resizenb:base-series` | the variant keeps the series' change |
+| `rw:base-seriesg1` | as `rw:base-series` | the variant keeps the series' change |
+| `rw:base-seriesg1a` | as `rw:base-series` | the variant keeps the series' change |
+| `rw:base-seriesg2` | as `rw:base-series` | the variant keeps the series' change |
+| `rw:base-seriesg2a` | as `rw:base-series` | the variant keeps the series' change |
+| `short:base-seriesg1` | as `short:base-series` | the variant keeps the series' change |
+| `short:base-seriesg1a` | as `short:base-series` | the variant keeps the series' change |
+| `short:base-seriesg2` | as `short:base-series` | the variant keeps the series' change |
+| `short:base-seriesg2a` | as `short:base-series` | the variant keeps the series' change |
+| `sigfl:base-seriesg1` | as `sigfl:base-series` | the variant keeps the series' change |
+| `sigfl:base-seriesg1a` | as `sigfl:base-series` | the variant keeps the series' change |
+| `sigfl:base-seriesg1ai` | as `sigfl:base-series` | the variant keeps the series' change |
+| `sigfl:base-seriesg1ax` | as `sigfl:base-series` | the variant keeps the series' change |
+| `sigfl:base-seriesg2` | as `sigfl:base-series` | the variant keeps the series' change |
+| `sigfl:base-seriesg2a` | as `sigfl:base-series` | the variant keeps the series' change |
+| `sigfl:base-seriesg2ac` | as `sigfl:base-series` | the variant keeps the series' change |
+| `sigfl:base-seriesg2ai` | as `sigfl:base-series` | the variant keeps the series' change |
+| `sigfl:base-seriesg2ax` | as `sigfl:base-series` | the variant keeps the series' change |
+| `sigfrz:base-design` | open (E1) | the property of E1, `sigfrz_e1` (-EINTR only from an empty pipe), holds in mainline and fails in the design |
+| `sigfrz:base-series` | open (E1) | the property of E1, `sigfrz_e1` (-EINTR only from an empty pipe), holds in mainline and fails in the series |
+| `sigfrz:series-seriesg1` | T1, the fix of E1 | sigfrz_e1: series violation, seriesg1 pass |
+| `sigfrz:series-seriesg1a` | T1, the fix of E1 | sigfrz_e1: series violation, seriesg1a pass |
+| `sigfrz:series-seriesg1ai` | T1, the fix of E1 | sigfrz_e1: series violation, seriesg1ai pass |
+| `sigfrz:series-seriesg1ax` | T1, the fix of E1 | sigfrz_e1: series violation, seriesg1ax pass |
+| `sigfrz:series-seriesg2` | T1, the fix of E1 | sigfrz_e1: series violation, seriesg2 pass |
+| `sigfrz:series-seriesg2a` | T1, the fix of E1 | sigfrz_e1: series violation, seriesg2a pass |
+| `sigfrz:series-seriesg2ac` | T1, the rule on pipe_claimed() after the wait | sigfrz_e1: series violation, seriesg2ac pass: -EINTR with data in the pipe after a wait that found the tail claimed (evidence/turn/sigrd_e1claim-seriesg2ac.txt); the rule isn't taken |
+| `sigfrz:series-seriesg2ai` | T1, the fix of E1 | sigfrz_e1: series violation, seriesg2ai pass |
+| `sigfrz:series-seriesg2ax` | T1, the fix of E1 | sigfrz_e1: series violation, seriesg2ax pass |
+| `sighand:base-design` | open (E1) | the property of E1, `sighand_e1` (-EINTR only from an empty pipe), holds in mainline and fails in the design |
+| `sighand:base-series` | open (E1) | the property of E1, `sighand_e1` (-EINTR only from an empty pipe), holds in mainline and fails in the series |
+| `sighand:base-seriesg1` | T1, what the fix of E1 leaves | sighand_witness_handler: base pass, seriesg1 violation; sighand_witness_unclaimed: base pass, seriesg1 violation (evidence/turn/sighand_witness_handler-seriesg2ai.txt, sighand_witness_unclaimed-seriesg2a.txt) |
+| `sighand:base-seriesg1a` | T1, what the fix of E1 leaves | sighand_witness_handler: base pass, seriesg1a violation; sighand_witness_unclaimed: base pass, seriesg1a violation (evidence/turn/sighand_witness_handler-seriesg2ai.txt, sighand_witness_unclaimed-seriesg2a.txt) |
+| `sighand:base-seriesg1ai` | T1, what the fix of E1 leaves | sighand_witness_handler: base pass, seriesg1ai violation (evidence/turn/sighand_witness_handler-seriesg2ai.txt) |
+| `sighand:base-seriesg1ax` | T1, what the fix of E1 leaves | sighand_witness_handler: base pass, seriesg1ax violation (evidence/turn/sighand_witness_handler-seriesg2ai.txt) |
+| `sighand:base-seriesg2` | T1, what the fix of E1 leaves | sighand_witness_handler: base pass, seriesg2 violation; sighand_witness_unclaimed: base pass, seriesg2 violation (evidence/turn/sighand_witness_handler-seriesg2ai.txt, sighand_witness_unclaimed-seriesg2a.txt) |
+| `sighand:base-seriesg2a` | T1, what the fix of E1 leaves | sighand_witness_handler: base pass, seriesg2a violation; sighand_witness_unclaimed: base pass, seriesg2a violation (evidence/turn/sighand_witness_handler-seriesg2ai.txt, sighand_witness_unclaimed-seriesg2a.txt) |
+| `sighand:base-seriesg2ac` | T1, the rule on pipe_claimed() after the wait | sighand_e1: base pass, seriesg2ac violation; sighand_e1claim: base pass, seriesg2ac violation; sighand_witness_handler: base pass, seriesg2ac violation: -EINTR with data in the pipe after a wait that found the tail claimed (evidence/turn/sigrd_e1claim-seriesg2ac.txt); the rule isn't taken |
+| `sighand:base-seriesg2ai` | T1, what the fix of E1 leaves | sighand_witness_handler: base pass, seriesg2ai violation (evidence/turn/sighand_witness_handler-seriesg2ai.txt) |
+| `sighand:base-seriesg2ax` | T1, what the fix of E1 leaves | sighand_witness_handler: base pass, seriesg2ax violation (evidence/turn/sighand_witness_handler-seriesg2ai.txt) |
+| `sighand:series-seriesg1` | T1, what the fix of E1 leaves | sighand_e1: series violation, seriesg1 pass; sighand_witness_handler: series pass, seriesg1 violation; sighand_witness_unclaimed: series pass, seriesg1 violation (evidence/turn/sighand_witness_handler-seriesg2ai.txt, sighand_witness_unclaimed-seriesg2a.txt) |
+| `sighand:series-seriesg1a` | T1, what the fix of E1 leaves | sighand_e1: series violation, seriesg1a pass; sighand_witness_handler: series pass, seriesg1a violation; sighand_witness_unclaimed: series pass, seriesg1a violation (evidence/turn/sighand_witness_handler-seriesg2ai.txt, sighand_witness_unclaimed-seriesg2a.txt) |
+| `sighand:series-seriesg1ai` | T1, what the fix of E1 leaves | sighand_e1: series violation, seriesg1ai pass; sighand_witness_handler: series pass, seriesg1ai violation (evidence/turn/sighand_witness_handler-seriesg2ai.txt) |
+| `sighand:series-seriesg1ax` | T1, what the fix of E1 leaves | sighand_e1: series violation, seriesg1ax pass; sighand_witness_handler: series pass, seriesg1ax violation (evidence/turn/sighand_witness_handler-seriesg2ai.txt) |
+| `sighand:series-seriesg2` | T1, what the fix of E1 leaves | sighand_e1: series violation, seriesg2 pass; sighand_witness_handler: series pass, seriesg2 violation; sighand_witness_unclaimed: series pass, seriesg2 violation (evidence/turn/sighand_witness_handler-seriesg2ai.txt, sighand_witness_unclaimed-seriesg2a.txt) |
+| `sighand:series-seriesg2a` | T1, what the fix of E1 leaves | sighand_e1: series violation, seriesg2a pass; sighand_witness_handler: series pass, seriesg2a violation; sighand_witness_unclaimed: series pass, seriesg2a violation (evidence/turn/sighand_witness_handler-seriesg2ai.txt, sighand_witness_unclaimed-seriesg2a.txt) |
+| `sighand:series-seriesg2ac` | T1, the rule on pipe_claimed() after the wait | sighand_e1claim: series pass, seriesg2ac violation; sighand_witness_handler: series pass, seriesg2ac violation: -EINTR with data in the pipe after a wait that found the tail claimed (evidence/turn/sigrd_e1claim-seriesg2ac.txt); the rule isn't taken |
+| `sighand:series-seriesg2ai` | T1, what the fix of E1 leaves | sighand_e1: series violation, seriesg2ai pass; sighand_witness_handler: series pass, seriesg2ai violation (evidence/turn/sighand_witness_handler-seriesg2ai.txt) |
+| `sighand:series-seriesg2ax` | T1, what the fix of E1 leaves | sighand_e1: series violation, seriesg2ax pass; sighand_witness_handler: series pass, seriesg2ax violation (evidence/turn/sighand_witness_handler-seriesg2ai.txt) |
+| `sigio:base-seriesg1` | as `sigio:base-series` | the variant keeps the series' change |
+| `sigio:base-seriesg1a` | as `sigio:base-series` | the variant keeps the series' change |
+| `sigio:base-seriesg2` | as `sigio:base-series` | the variant keeps the series' change |
+| `sigio:base-seriesg2a` | as `sigio:base-series` | the variant keeps the series' change |
+| `sigrd:base-design` | open (E1) | the property of E1, `sigrd_e1` (-EINTR only from an empty pipe), holds in mainline and fails in the design |
+| `sigrd:base-series` | open (E1) | the property of E1, `sigrd_e1` (-EINTR only from an empty pipe), holds in mainline and fails in the series |
+| `sigrd:base-seriesg2ac` | T1, the rule on pipe_claimed() after the wait | sigrd_e1: base pass, seriesg2ac violation; sigrd_e1claim: base pass, seriesg2ac violation: -EINTR with data in the pipe after a wait that found the tail claimed (evidence/turn/sigrd_e1claim-seriesg2ac.txt); the rule isn't taken |
+| `sigrd:series-seriesg1` | T1, the fix of E1 | sigrd_e1: series violation, seriesg1 pass |
+| `sigrd:series-seriesg1a` | T1, the fix of E1 | sigrd_e1: series violation, seriesg1a pass |
+| `sigrd:series-seriesg1ai` | T1, the fix of E1 | sigrd_e1: series violation, seriesg1ai pass |
+| `sigrd:series-seriesg1ax` | T1, the fix of E1 | sigrd_e1: series violation, seriesg1ax pass |
+| `sigrd:series-seriesg2` | T1, the fix of E1 | sigrd_e1: series violation, seriesg2 pass |
+| `sigrd:series-seriesg2a` | T1, the fix of E1 | sigrd_e1: series violation, seriesg2a pass |
+| `sigrd:series-seriesg2ac` | T1, the rule on pipe_claimed() after the wait | sigrd_e1claim: series pass, seriesg2ac violation: -EINTR with data in the pipe after a wait that found the tail claimed (evidence/turn/sigrd_e1claim-seriesg2ac.txt); the rule isn't taken |
+| `sigrd:series-seriesg2ai` | T1, the fix of E1 | sigrd_e1: series violation, seriesg2ai pass |
+| `sigrd:series-seriesg2ax` | T1, the fix of E1 | sigrd_e1: series violation, seriesg2ax pass |
+| `sigwr:base-seriesg1` | as `sigwr:base-series` | the variant keeps the series' change |
+| `sigwr:base-seriesg1a` | as `sigwr:base-series` | the variant keeps the series' change |
+| `sigwr:base-seriesg1ai` | as `sigwr:base-series` | the variant keeps the series' change |
+| `sigwr:base-seriesg1ax` | as `sigwr:base-series` | the variant keeps the series' change |
+| `sigwr:base-seriesg2` | as `sigwr:base-series` | the variant keeps the series' change |
+| `sigwr:base-seriesg2a` | as `sigwr:base-series` | the variant keeps the series' change |
+| `sigwr:base-seriesg2ac` | as `sigwr:base-series` | the variant keeps the series' change |
+| `sigwr:base-seriesg2ai` | as `sigwr:base-series` | the variant keeps the series' change |
+| `sigwr:base-seriesg2ax` | as `sigwr:base-series` | the variant keeps the series' change |
+| `tee:base-seriesg1` | as `tee:base-series` | the variant keeps the series' change |
+| `tee:base-seriesg1a` | as `tee:base-series` | the variant keeps the series' change |
+| `tee:base-seriesg2` | as `tee:base-series` | the variant keeps the series' change |
+| `tee:base-seriesg2a` | as `tee:base-series` | the variant keeps the series' change |
 | `lclaim:series-design` | - | (no difference: C1 is in both) |
 | `lrw:series-design` | open (D2) | `lrw_alone_w1`: the series passes, the design fails. Two writes that start on an empty pipe both reserve in the design (W1); the write of 3 units can't merge its first unit into the buffer of the write of 1 unit, which wasn't there when it reserved, so it needs one slot more than in the series, and a read() that claimed the other slot and sits in its page fault keeps it waiting (trace: the design's lasso, w1 at `w_wait`, r1 at `r_fcopy`). In the series the 3-unit write merges and is done without the reader |
 | `fill:series-design` | by design (D1) | the order of a splice's and a write's data relative to the reads (fill-1, fill-2 of evidence/series-design) |

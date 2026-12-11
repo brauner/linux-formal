@@ -1,4 +1,4 @@
-# TLC 2.19, jens, 2 workers and an 8g heap per configuration, pinned to the CPUs 224-239,480-495, 2026-12-11
+# TLC 2.19, jens, 2 workers and an 8g heap per configuration, 2026-12-11
 config                     expected   result     states     time     check
 calmv_fifo                 pass       pass       443        01s      ok
 calmv_nlw                  pass       pass       441        01s      ok

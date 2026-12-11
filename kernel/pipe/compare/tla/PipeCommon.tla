@@ -61,6 +61,22 @@ CONSTANTS
                         \* held at the end of a locked section (mainline and
                         \* the series: allocation, ->confirm(), ->release(),
                         \* cond_resched()); FALSE for the design
+    CLAIM_TURN,         \* the series only: the turn at a claimed tail for
+                        \* the first who sleeps for it ("none"; "g1": the
+                        \* tail is kept for it when a claim ends; "g2": when
+                        \* the claimer's call ends)
+    E1_MODE,            \* the series only: how a read() whose wait a signal
+                        \* ended picks between restarting the call (the
+                        \* handler runs, -ERESTARTNOINTR) and -ERESTARTSYS:
+                        \* "none" never restarts; "empty" restarts if the
+                        \* pipe holds data after the wait; "claimed" if
+                        \* pipe_claimed() says so after the wait; "x" if the
+                        \* last look of the wait found the tail claimed; "i"
+                        \* (as implemented): a pending signal and data end
+                        \* the wait, the read looks again under the lock and
+                        \* restarts if the tail is claimed there
+    ASK_IN_WAIT,        \* with CLAIM_TURN: a sleeper that finds the tail
+                        \* claimed and nobody's turn leaves its wait to ask
     ALONE               \* a task whose own environment steps all happen
                         \* (page faults, I/O, the start of its calls), while
                         \* those of the others may not; "none" for nobody
@@ -151,13 +167,48 @@ Full(pp) == Len(pp.ring) >= pp.maxu
 Room(pp) == IF Len(pp.ring) < pp.maxu THEN pp.maxu - Len(pp.ring) ELSE 0
 \* pipe_writable(), pipe_readable() without the mark, see Readable*()
 Writable(pp) == ~Full(pp) \/ pp.readers = 0
-Readable(pp) == IF ~Empty(pp) THEN pp.clm = 0 ELSE pp.writers = 0
+Readable(pp) == IF ~Empty(pp) THEN pp.clm = 0 /\ ~pp.ho ELSE pp.writers = 0
 \* F_SETPIPE_SZ to n slots wouldn't be -EBUSY
 ResizeOK(pp, n) == n >= Len(pp.ring) + pp.rsv
 
 \* pipe_claimed() for everyone but the owner: a claimed tail gets the mark.
 ClaimedMark(pp) ==
     IF pp.clm > 0 /\ FIX_CLAIM_MARK THEN [pp EXCEPT !.cw = TRUE] ELSE pp
+
+\* The turn at a claimed tail (CLAIM_TURN, the series only): cnext is the
+\* task that gets the tail next (pipe->claim_next), ho says the tail is kept
+\* for it (pipe->claimed == PIPE_CLAIM_HANDOFF, which claims no buffers).
+\* pipe_claimed() as t sees it: a claim, or a tail kept for someone else.
+ClaimedFor(pp, t) == pp.clm > 0 \/ (pp.ho /\ pp.cnext # t)
+ReadableFor(pp, t) == IF ~Empty(pp) THEN ~ClaimedFor(pp, t) ELSE pp.writers = 0
+MarkFor(pp, t) == IF ClaimedFor(pp, t) /\ FIX_CLAIM_MARK THEN [pp EXCEPT !.cw = TRUE] ELSE pp
+\* With ASK_IN_WAIT a sleeper also leaves its wait to ask for the turn.
+TurnFree(pp) == CLAIM_TURN # "none" /\ ASK_IN_WAIT /\ pp.clm > 0 /\ pp.cnext = NoTask
+\* pipe_ask_turn(), right before the unlock of a sleep for a claimed tail.
+Ask(pp, t) == IF CLAIM_TURN # "none" /\ pp.clm > 0 /\ pp.cnext = NoTask
+              THEN [pp EXCEPT !.cnext = t] ELSE pp
+\* pipe_end_turn() of t, with the lock back after its wait, and the end of
+\* pipe_drop_turn(): if the tail was kept for it, pipe_unclaim(), which
+\* wakes and sends SIGIO to whoever left the mark.
+EndTurn(pp, t) ==
+    IF pp.cnext # t THEN [p |-> pp, W |-> {}]
+    ELSE IF pp.ho THEN [p |-> [pp EXCEPT !.cnext = NoTask, !.ho = FALSE, !.cw = FALSE],
+                        W |-> IF pp.cw THEN {"uncl"} ELSE {}]
+    ELSE [p |-> [pp EXCEPT !.cnext = NoTask], W |-> {}]
+\* Keep the tail for cnext if nothing is claimed and the pipe has data:
+\* when a claim ends ("g1", in pipe_unclaim()) or when a claimer's call
+\* ends ("g2", pipe_hand_over()); wake_up_all(), no SIGIO.
+Grant(pp, when) ==
+    IF CLAIM_TURN = when /\ pp.cnext # NoTask /\ pp.clm = 0 /\ ~pp.ho /\ ~Empty(pp)
+    THEN [p |-> [pp EXCEPT !.ho = TRUE], W |-> {"rdA"}]
+    ELSE [p |-> pp, W |-> {}]
+\* pipe_unclaim() once what was used is gone (pp, from EndClaim()): with
+\* "g1" it keeps the tail for cnext, and the mark (cw0) stays for the end
+\* of the turn; else it wakes those who left the mark (told).
+Unclaim(cw0, pp, told) ==
+    LET gr == Grant(pp, "g1")
+    IN IF gr.W # {} THEN [p |-> [gr.p EXCEPT !.cw = cw0], W |-> gr.W]
+       ELSE [p |-> pp, W |-> IF told THEN {"uncl"} ELSE {}]
 
 \* pipe_set_nospace(): room_nospace, and room_async if writers want SIGIO.
 SetNospace(pp) ==
@@ -243,6 +294,7 @@ L0 == [op |-> 0, nx |-> 0, src |-> <<>>, opu |-> <<>>, len |-> 0,
        post |-> {}, after |-> "", nwk |-> FALSE, nsp |-> 0, io |-> 0,
        vp |-> <<>>, vmax |-> 0, retry |-> "",
        tu |-> -1, tm |-> -1, kill |-> FALSE, sig |-> FALSE, cebuf |-> FALSE, lf |-> FALSE,
+       hr |-> FALSE, hrc |-> FALSE, wcl |-> FALSE, dnext |-> "",
        stk |-> <<>>, cpd0 |-> 0, got |-> <<>>]
 
 \* Where an operation starts.
@@ -264,6 +316,7 @@ Init ==
     /\ p = [ring |-> <<>>, slots |-> Slots0, maxu |-> Slots0, rsv |-> 0,
             clm |-> 0, cown |-> NoTask, cw |-> FALSE, cflt |-> FALSE, nsp |-> FALSE,
             nas |-> FALSE, rw |-> 0, rsvw |-> FALSE, rc |-> 0, wc |-> 0, nl |-> FALSE,
+            cnext |-> NoTask, ho |-> FALSE,
             readers |-> Cardinality({t \in Tasks : ReadEnd(t)}),
             writers |-> Cardinality({t \in Tasks : WriteEnd(t)}),
             fasw |-> {t \in Tasks : WriteEnd(t) /\ Role[t].ew = "sigio"},
@@ -301,7 +354,7 @@ Hold(s, nxt) == [s EXCEPT !.nxt = nxt]
 \* return -ERESTARTNOINTR (pipe_wait_unclaimed(), pipe_wait_unreserved()) go
 \* on as if nothing happened.
 SigWaitPcs == {"w_wait", "f_wait", "v_wait", "t_wait"}
-RestartPcs == {"z_wcl", "z_wrs", "r_wcl", "x_wcl"}
+RestartPcs == {"z_wrs", "r_wcl"} \cup (IF CLAIM_TURN = "none" THEN {"z_wcl", "x_wcl"} ELSE {})
 SigRet(w) == CASE w = "w_wait" -> "w_ret" [] w = "f_wait" -> "f_ret"
                 [] w = "v_wait" -> "v_ret" [] OTHER -> "t_ret"
 Unlock(s, W, after) ==
@@ -515,9 +568,9 @@ FreedBufs(r, k) ==
 \* comes after the unlock and holds nothing of the pipe.
 XTake(s) ==
     LET n == Role[s.t].n
-    IN IF s.p.clm > 0
+    IN IF ClaimedFor(s.p, s.t)
        THEN IF Role[s.t].nb THEN Unlock([s EXCEPT !.l.err = "EAGAIN"], {}, "x_ret")
-            ELSE Unlock([s EXCEPT !.p = ClaimedMark(@)], {}, "x_wcl")
+            ELSE Unlock([s EXCEPT !.p = Ask(MarkFor(@, s.t), s.t)], {}, "x_wcl")
        ELSE IF Len(Flat(s.p.ring)) < n THEN Unlock([s EXCEPT !.l.err = "EINVAL"], {}, "x_ret")
        ELSE Unlock([s EXCEPT !.p.ring = DropUnits(@, n),
                             !.rem = @ \o SubSeq(Flat(s.p.ring), 1, n), !.l.ret = n],
@@ -554,7 +607,11 @@ Wait(t, qn, ex, ok, pp, okpc, intrpc) ==
     \* a wait that restarts the system call for a signal goes on: the
     \* handler has run and userspace sees nothing of it
     /\ L' = IF ~ok /\ ~L[t].kill /\ L[t].sig /\ pc[t] \in RestartPcs
-             THEN [L EXCEPT ![t].sig = FALSE] ELSE L
+             THEN [L EXCEPT ![t].sig = FALSE]
+             \* E1_MODE "x", "claimed": what the last look of a read's wait found
+             ELSE IF E1_MODE \in {"x", "claimed"} /\ ~ok /\ L[t].sig /\ pc[t] = "r_wait"
+             THEN [L EXCEPT ![t].wcl = ~Empty(p)]
+             ELSE L
     /\ UNCHANGED <<ev, sg, h>>
 
 \* wait_event*(pipe->wr_wait, pipe_writable(pipe)), whose return value
@@ -624,7 +681,7 @@ EdgePc(t) == CASE Role[t].ew = "epoll" -> "e_wait"
 
 Side(t) == IF ReadEnd(t) THEN "rd" ELSE "wr"
 \* What poll() reports for the task's end: EPOLLIN/EPOLLHUP, EPOLLOUT/EPOLLERR.
-PollOK(t, pp) == IF ReadEnd(t) THEN Readable(pp) ELSE Writable(pp)
+PollOK(t, pp) == IF ReadEnd(t) THEN ReadableFor(pp, t) ELSE Writable(pp)
 
 (***************************************************************************)
 (* Properties.                                                             *)
@@ -672,8 +729,8 @@ Sleeping(t) == KernelWait(t) \/ EdgeWait(t)
 \* The condition the sleep is for, as the task would see it now.
 WaitFor(t) ==
     CASE pc[t] \in {"w_wait", "f_wait", "v_wait", "t_wait"} -> Writable(p)
-      [] pc[t] \in {"r_wait", "d_wait"} -> Readable(p)
-      [] pc[t] \in {"z_wcl", "r_wcl", "x_wcl"} -> p.clm = 0
+      [] pc[t] \in {"r_wait", "d_wait"} -> ReadableFor(p, t)
+      [] pc[t] \in {"z_wcl", "r_wcl", "x_wcl"} -> ~ClaimedFor(p, t)
       [] pc[t] = "o_wait" -> PartnerCnt(t) # L[t].nsp
       [] pc[t] = "z_wrs" -> ~p.rsvw
       [] pc[t] \in {"e_wait", "e_psleep", "e_sig"} ->
@@ -693,6 +750,42 @@ SleepsOn(t, free) == Sleeping(t) /\ WaitFor(t) /\ free
 
 \* The task gets through all it does.
 Done(t) == <>(pc[t] = "done")
+
+\* The turn at a claimed tail belongs to a task that sleeps for that tail
+\* or is about to end or drop it; a tail kept for someone has data and no
+\* claim (CLAIM_TURN).
+TurnPcs == {"r_wait", "r_relock", "r_intr", "d_wait", "d_wrelock", "z_wcl", "z_intr",
+            "z_lock", "x_wcl", "x_intr", "x_lock", "tdrop"}
+TurnHeld ==
+    p.cnext # NoTask =>
+        LET u == p.cnext
+        IN pc[u] \in TurnPcs \/ (pc[u] \in {"post", "hs"} /\ L[u].after \in TurnPcs)
+HandoffSane == p.ho => p.cnext # NoTask /\ p.clm = 0 /\ ~Empty(p)
+
+\* E1: a read() gets -EINTR only from an empty pipe, where it decides: the
+\* step after the interrupted wait ("empty", "claimed"), or the wait's last
+\* look ("x", and mainline and the series, which never restart).
+EintrStep(t) ==
+    IF E1_MODE \in {"empty", "claimed"} THEN pc[t] = "r_intr" /\ L'[t].err = "EINTR"
+    ELSE IF E1_MODE = "x" THEN pc[t] = "r_wait" /\ pc'[t] = "r_intr" /\ ~L[t].kill
+                                /\ ~L'[t].wcl
+    ELSE pc[t] = "r_wait" /\ pc'[t] = "r_intr" /\ ~L[t].kill
+EintrOnlyEmpty == [][\A t \in Tasks : Role[t].k = "r" /\ EintrStep(t) => Empty(p)]_vars
+\* The window of deciding on pipe_claimed() after the wait: its last look
+\* found the tail claimed, the claim ended and left data, -EINTR.
+NoEintrAfterClaim ==
+    [][\A t \in Tasks : (pc[t] = "r_intr" /\ L[t].wcl /\ L'[t].err = "EINTR") => Empty(p)]_vars
+\* What the E1 fix leaves: a handler ran while the read waited for a claim
+\* (hrc), the claim took all the data and the read sleeps on.
+NeverHandlerWait ==
+    ~\E t \in Tasks : L[t].hrc /\ pc[t] = "r_wait" /\ Asleep(t) /\ Empty(p) /\ p.writers > 0
+\* And a read restarted with data in the pipe that nobody had claimed (hr
+\* without hrc): its wait ended on an empty pipe, the data came after.
+NeverRestartUnclaimed == ~\E t \in Tasks : L[t].hr /\ ~L[t].hrc
+
+\* A signal is served: the task gets to where its handler runs, or where
+\* it stops or freezes (Role.rs: one whose -ERESTARTSYS restarts the call).
+SigServed == \A t \in Tasks : Role[t].sig => (L[t].sig ~> ~L[t].sig)
 
 \* An O_NONBLOCK read() gets -EAGAIN only from an empty pipe.
 EagainStep(t) == Role[t].k = "r" /\ L'[t].err = "EAGAIN" /\ L[t].err # "EAGAIN"
