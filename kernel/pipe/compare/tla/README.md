@@ -108,6 +108,24 @@ by a splice whose source never delivers.
   in the series (pipe_feed_user()); the `d` role, whose I/O may take some
   or nothing, is it.
 
+## Performance changes
+
+`seriesb2/` is the series with `B2`, the vmsplice() of
+~/tmp/pipe-mutex/perf/proto/pf-B2.patch: after wait_for_space(), want =
+min(pages, pipe_room()); if get_user_pages_fast_only() gets all of them
+(a free choice of the model) they are linked in the same lock hold,
+without a reservation, and only a short call leaves the nospace mark and
+calls pipe_end_reserve(); otherwise the call reserves want slots and goes
+on as before (`VFast`, `VReserveF` in PipeSeries.tla). gen-cfgs.py writes
+every configuration of the series whose layout has a vmsplice() (vms,
+vmsf, short, lshort, lvms, lvmsr, starvev, calmv, calmwv), and `diff.py
+series seriesb2` compares them.
+
+pf-A2 (a task whose last copy faulted skips the copy with page faults
+disabled) needs no switch: the series model already lets every copy of a
+task that may fault take the fault path at once (`FaultChoices`, fk = 0,
+in `RLoop` and `WLoop`), so A2's runs are runs of the series model.
+
 ## The projection
 
 `obs[t].s`: every call of t that returns a count to userspace, with the

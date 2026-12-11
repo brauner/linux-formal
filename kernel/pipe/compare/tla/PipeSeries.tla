@@ -364,20 +364,6 @@ VSpace(s, ok, waitpc, retpc, count) ==
 
 \* wait_for_space() with the pipe locked, then pipe_reserve() for the pages
 \* of the call, at most max_usage of them.
-VReserve(s) ==
-    IF s.p.readers = 0 THEN Unlock([s EXCEPT !.l.err = "EPIPE"], {}, "v_ret")
-    ELSE IF ~Full(s.p) THEN
-        LET room == Room(s.p)
-            others == IF FIX_SLOT THEN Min(s.p.rw, room \div 2) ELSE 0
-            want == Min(CeilDiv(Len(s.l.src), PG), s.p.maxu)
-            r == IF FIX_RESERVE THEN Min(want, room - others) ELSE 0
-        IN Unlock([s EXCEPT !.p.rsv = @ + r, !.p.maxu = @ - r, !.l.rsv = r,
-                            !.l.vmax = Min(want, room)], {}, "v_get")
-    ELSE IF Role[s.t].nb THEN
-        Unlock([s EXCEPT !.p = SetNospace(@), !.l.err = "EAGAIN"], {}, "v_ret")
-    ELSE IF s.l.kill THEN Unlock([s EXCEPT !.l.err = "ERESTARTSYS"], {}, "v_ret")
-    ELSE Unlock([s EXCEPT !.p.rw = @ + 1, !.l.cnt = TRUE], {}, "v_wait")
-
 \* vmsplice_link_pages(): with the reservation all of them fit.  One that
 \* doesn't hits the WARN and isn't linked, nor is any after it.
 RECURSIVE LinkPages(_, _)
@@ -387,6 +373,41 @@ LinkPages(s, pg) ==
     ELSE LinkPages([AddBuf(s, Head(pg), FALSE) EXCEPT !.l.io = @ + 1,
                                                       !.l.ret = @ + Len(Head(pg))],
                    Tail(pg))
+
+\* pf-B2 (performance, ~/tmp/pipe-mutex/perf/proto/pf-B2.patch on
+\* 5b05601c80d9): want = min(pages, pipe_room()); if get_user_pages_fast_only()
+\* gets all of them (fast, a free choice here) they are linked in the same
+\* lock hold, without a reservation, and only a short call leaves the
+\* nospace mark and calls pipe_end_reserve().  Otherwise the call reserves
+\* want slots and goes on as without B2.
+VFast(s, n) ==
+    LET pgs == [i \in 1..n |-> SubSeq(s.l.src, (i - 1) * PG + 1, Min(i * PG, Len(s.l.src)))]
+        s0 == [s EXCEPT !.l.src = SubSeq(@, n * PG + 1, Len(@)), !.l.io = 0]
+        s1 == LinkPages(s0, pgs)
+        short == s1.l.src # <<>>
+        pp2 == IF short THEN SetNospace(s1.p) ELSE s1.p
+        tell == short /\ ~Full(pp2)
+        cs == CheckSpace(pp2)
+        pp3 == IF tell THEN cs.p ELSE pp2
+        Wnow == (IF tell /\ cs.wake THEN {"wr1"} ELSE {})
+                \cup (IF tell /\ cs.async THEN {"sigw"} ELSE {})
+        s2 == [s1 EXCEPT !.p = pp3, !.now = @ \cup Wnow, !.l.io = 0]
+    IN Unlock(s2, IF s1.l.io > 0 THEN {"rd1", "sigr"} ELSE {}, "v_ret")
+
+VReserveF(s, fast) ==
+    IF s.p.readers = 0 THEN Unlock([s EXCEPT !.l.err = "EPIPE"], {}, "v_ret")
+    ELSE IF ~Full(s.p) THEN
+        LET room == Room(s.p)
+            others == IF FIX_SLOT THEN Min(s.p.rw, room \div 2) ELSE 0
+            want == Min(CeilDiv(Len(s.l.src), PG), s.p.maxu)
+            r == IF FIX_RESERVE THEN Min(want, room - others) ELSE 0
+        IN IF fast THEN VFast(s, r)
+           ELSE Unlock([s EXCEPT !.p.rsv = @ + r, !.p.maxu = @ - r, !.l.rsv = r,
+                                 !.l.vmax = Min(want, room)], {}, "v_get")
+    ELSE IF Role[s.t].nb THEN
+        Unlock([s EXCEPT !.p = SetNospace(@), !.l.err = "EAGAIN"], {}, "v_ret")
+    ELSE IF s.l.kill THEN Unlock([s EXCEPT !.l.err = "ERESTARTSYS"], {}, "v_ret")
+    ELSE Unlock([s EXCEPT !.p.rw = @ + 1, !.l.cnt = TRUE], {}, "v_wait")
 
 \* The relock after getting the pages, uninterruptible: give the reservation
 \* back, link the pages, mark a short count for lack of room, tell the
@@ -734,7 +755,7 @@ V_Begin(t) ==
 V_Lock(t) ==
     /\ At(t, "v_lock")
     /\ \/ Killed(t, [L[t] EXCEPT !.err = "ERESTARTSYS"]) /\ Go(t, "v_ret")
-       \/ Commit(t, VReserve(S0(t)))
+       \/ \E fast \in (IF B2 THEN BOOLEAN ELSE {FALSE}) : Commit(t, VReserveF(S0(t), fast))
 
 V_Wait(t) == At(t, "v_wait") /\ RoomWait(t, FALSE, "v_wrelock")
 V_Wait2(t) == At(t, "v_wait2") /\ RoomWait2(t, "v_wait", "v_wrelock")
@@ -742,7 +763,8 @@ V_Wait2(t) == At(t, "v_wait2") /\ RoomWait2(t, "v_wait", "v_wrelock")
 \* pipe_wait_writable(): pipe_lock(), the count goes, wait_for_space() again.
 V_WRelock(t) ==
     /\ At(t, "v_wrelock")
-    /\ Commit(t, VReserve([S0(t) EXCEPT !.p.rw = @ - 1, !.l.cnt = FALSE]))
+    /\ \E fast \in (IF B2 THEN BOOLEAN ELSE {FALSE}) :
+          Commit(t, VReserveF([S0(t) EXCEPT !.p.rw = @ - 1, !.l.cnt = FALSE], fast))
 
 \* vmsplice_get_pages() without the lock: up to the reserved pages; a page
 \* that can't be had ends it early ("efault").

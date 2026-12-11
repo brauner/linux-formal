@@ -56,6 +56,7 @@ CONSTANTS
     LOCK_FIFO,          \* the pipe lock goes to the tasks in the order they
                         \* got to it (mutex handoff, qspinlock), else to any
     OBS,                \* record the projection of every call in obs
+    B2,                 \* the series only: pf-B2 of the performance work
     ALONE               \* a task whose own environment steps all happen
                         \* (page faults, I/O, the start of its calls), while
                         \* those of the others may not; "none" for nobody
@@ -107,8 +108,10 @@ Cat(ss) == IF ss = <<>> THEN <<>> ELSE Head(ss) \o Cat(Tail(ss))
 Kinds == {"w", "r", "d", "f", "v", "t", "z"}
 RoleOK == \A t \in Tasks : Role[t].k \in Kinds
 
-ReadEnd(t) == Role[t].k \in {"r", "d"}
-WriteEnd(t) == Role[t].k \in {"w", "f", "v", "t", "z"}
+\* /dev/fuse takes from the read end; FIONREAD asks on a read end and
+\* F_GETPIPE_SZ on a write end (either works in the kernel).
+ReadEnd(t) == Role[t].k \in {"r", "d", "x", "n"}
+WriteEnd(t) == Role[t].k \in {"w", "f", "v", "t", "z", "g"}
 
 \* A unit of data: who made it and its number, or just "x".
 Unit(t, i) == IF Track THEN <<t, i>> ELSE "x"

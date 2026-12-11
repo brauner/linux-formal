@@ -32,14 +32,18 @@ spec2 = importlib.util.spec_from_file_location(
 spin = importlib.util.module_from_spec(spec2)
 spec2.loader.exec_module(spin)
 
-MODELS = {"base": "PipeBase", "series": "PipeSeries", "design": "PipeDesign"}
+MODELS = {"base": "PipeBase", "series": "PipeSeries", "design": "PipeDesign",
+          "seriesb2": "PipeSeries"}
+# seriesb2: the series with pf-B2 (B2 = TRUE), only the layouts with a
+# vmsplice(), so that diff.py series seriesb2 shows what B2 changes.
+VLAYOUTS = None
 SHARED_INVS = ["TypeOK", "Integrity", "Accounting", "RoomWaiters", "Claims", "NoBad"]
 LAYOUTS = dict(uio.LAYOUTS)
 LAYOUTS_MAINLINE = None  # filled in below, once MLAYOUTS is defined
 for _n, _l in spin.LAYOUTS.items():
     LAYOUTS.setdefault(_n, _l)
 EXTRA = dict(FIX_NOFAULT_FIRST=True, NB_CLAIMED="eagain", SMALL_ONE_HOLD=False,
-             LOCK_FIFO=False, OBS=False, ALONE="none")
+             LOCK_FIFO=False, OBS=False, ALONE="none", B2=False)
 assert "FIX_NOFAULT_FIRST" not in uio.SWITCHES
 
 
@@ -119,7 +123,7 @@ def main():
         used = set()
         n = 0
         # check: the fixed configurations of the focused model, same names
-        focused = {"series": uio, "design": spin}.get(model)
+        focused = {"series": uio, "seriesb2": uio, "design": spin}.get(model)
         if focused:
             for name, c in focused.CONFIGS.items():
                 if c["fifo"] is not None or c["layout"] in BIG:
@@ -170,6 +174,20 @@ def main():
             write_cfg(d, mod, name, c, dict(EXTRA, LOCK_FIFO=c["lock_fifo"]))
             used.add(c["layout"])
             n += 1
+        if model == "seriesb2":
+            vl = {k for k, l in LAYOUTS.items() if any(r["k"] == "v" for r in l["tasks"].values())}
+            used &= vl
+            n = 0
+            for f in sorted(os.listdir(d)):
+                if not f.endswith(".cfg"):
+                    continue
+                if f.split("_")[0] not in vl:
+                    os.remove(os.path.join(d, f))
+                    continue
+                text = open(os.path.join(d, f)).read()
+                assert "  B2 = FALSE" in text, f
+                open(os.path.join(d, f), "w").write(text.replace("  B2 = FALSE", "  B2 = TRUE"))
+                n += 1
         for name in used:
             write_mc(d, mod, name, LAYOUTS[name])
         print("%s: %d layouts, %d configurations" % (model, len(used), n))
@@ -243,9 +261,9 @@ MLAYOUTS.update(SIGLAYOUTS)
 # Rows 11 and 14: splice() out of the pipe to /dev/fuse.
 FUSELAYOUTS = {
     "fusew": dict(
-        desc="a write() of two pages that waits for room; /dev/fuse takes 2 units out of "
-             "the pipe once (fuse_dev_splice_write()); 2 slots",
-        slots=2, unfair=["kill"], tasks=dict(w1=R("w", 4), x1=R("x", 2))),
+        desc="a write() of three pages that waits for room; /dev/fuse takes 2 units out of "
+             "the pipe whenever there are, in a loop (fuse_dev_splice_write()); 2 slots",
+        slots=2, unfair=["kill"], tasks=dict(w1=R("w", 6), x1=R("x", 2, loop=True))),
     "fusec": dict(
         desc="a write() of 3 units; a read() of 1 unit that may fault, once; /dev/fuse "
              "takes 2 units out of the pipe once; 2 slots",
@@ -350,16 +368,13 @@ def fuse_configs():
     """Rows 11 and 14: /dev/fuse as a consumer of the pipe."""
     out = {}
     out["fusew_safe"] = dict(layout="fusew", sw=FIXED, fifo=None, invs=SHARED_INVS, props=[],
-                             spec=None, deadlock=True,
-                             expect="deadlock: /dev/fuse makes room and tells nobody, the "
-                                    "writer sleeps for good (mainline too: ~/tmp/prebugs "
-                                    "draft 2)")
+                             spec=None, deadlock=False,
+                             expect="pass: the invariants (the loop of /dev/fuse never ends)")
     out["fusew_live"] = dict(layout="fusew", sw=FIXED, fifo=None, invs=["TypeOK"],
                              props=["NoLostWakeup"], spec="LiveSpec", deadlock=False,
-                             expect="violation: NoLostWakeup, the same")
-    out["fusew_obs"] = dict(layout="fusew", sw=FIXED, fifo=None, invs=["TypeOK"], props=[],
-                            spec=None, deadlock=False, obs=True,
-                            expect="pass: prints the outcomes")
+                             expect="violation: NoLostWakeup, /dev/fuse makes room and "
+                                    "tells nobody, the writer sleeps on room that is there "
+                                    "(mainline too: ~/tmp/prebugs draft 2)")
     out["fusec_safe"] = dict(layout="fusec", sw=FIXED, fifo=None, invs=SHARED_INVS, props=[],
                              spec=None, deadlock=True, expect="compare: the invariants, deadlock")
     out["fusec_obs"] = dict(layout="fusec", sw=FIXED, fifo=None, invs=["TypeOK"], props=[],

@@ -3,12 +3,13 @@
 # models, RESULTS-<model>.txt (the summaries), OUTCOMES.txt (the outcomes
 # of every layout in every model) and DIFF.txt (the three diffs).
 cd "$(dirname "$0")"
-for m in base series design; do
+for m in base series design seriesb2; do
+    [ -d $m ] || continue
     (cd $m && ./summarize.sh > /dev/null)
     # without the witnesses of single outcomes (witness.py)
     { echo "# TLC 2.19, ${1:-jens}, $(date +%Y-%m-%d)"
       grep -v -e '^ALL-DONE' -e '^[a-z0-9]*X[a-z0-9]*_wit ' $m/logs/summary.txt; } > RESULTS-$m.txt
 done
-{ for m in base series design; do echo "######## $m"; ./outcomes.py $m; done; } > OUTCOMES.txt
+{ for m in base series design seriesb2; do [ -d $m ] || continue; echo "######## $m"; ./outcomes.py $m; done; } > OUTCOMES.txt
 ./diff.sh > DIFF.txt
 grep -c 'NEW$' DIFF.txt

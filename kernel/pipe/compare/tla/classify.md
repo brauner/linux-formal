@@ -120,6 +120,28 @@ it.
   Open: IMPLEMENTATION.md W1-W3 and decision D1 don't say that writes
   merge less.
 
+## Differences that no outcome shows
+
+- **E1, -EINTR next to a claimed tail (row 28).** In `sigrd` a signal
+  ends the wait of a read() with -EINTR while the pipe holds data: the
+  tail is claimed by a read whose copy faults, and an unclaimed buffer
+  sits behind it. The action property "a signal ends the wait of the
+  reader with signals only on an empty pipe" holds in every state of
+  mainline and fails in the series and the design
+  (evidence/row28/sigrd-eintr-series.txt). The final outcomes don't tell
+  them apart, as mainline's reader can get -EINTR on an empty pipe in
+  other runs. Caused by "pipe: let a consumer claim the buffers at the
+  tail". Open: the message says readers treat a claimed tail like an
+  empty pipe, which they may wait on interruptibly, but not that a signal
+  now gets them -EINTR with data in the pipe.
+
+## Pre-existing, in all three models
+
+- **/dev/fuse makes room and tells nobody (rows 11, 14).** `fusew_live`
+  fails in mainline, the series and the design: a write() sleeps on room
+  that fuse_dev_splice_write() made, and nothing wakes it. That is
+  draft 2 of ~/tmp/prebugs, found by the models.
+
 ## Differences found by diff.py
 
 | Key | Class | What and why |
@@ -172,6 +194,12 @@ it.
 | `lpass2:base-design` | by design (M4) | as `lpass2:base-series` |
 | `lvmsr:base-series` | by design (M4) | `lvmsr_alone_w0`: a write() waits for the mutex while vmsplice() pins its pages |
 | `lvmsr:base-design` | by design (M4) | as `lvmsr:base-series` (the design's run is queued) |
+| `lquery:base-series` | by design (M4) | `lquery_alone_g1`, `lquery_alone_n1`: F_GETPIPE_SZ and FIONREAD wait for the mutex in mainline while a splice() into the pipe sits in a source that never delivers; the series takes its lock in one step |
+| `lquery:base-design` | by design (M4) | as `lquery:base-series` |
+| `sigwr:base-series` | by design (M1, row 28) | a write() that waits for the room a splice() from a socket holds is ended by a signal with -EINTR (and writes all of it on the next call); in mainline it sleeps on the mutex, where a signal doesn't reach it (sigwr-1). Per "splice: read into the private pipe when filling a pipe from a file": "They wait for room, where a signal gets them out" |
+| `sigwr:base-design` | by design (M1, row 28) | as `sigwr:base-series` |
+| `sigfl:base-series` | open (M2) | a write() that faults sets its slot aside, a splice() from a file that came later fills the rest and lands first (sigfl-1) |
+| `sigfl:base-design` | open (M2) | as `sigfl:base-series` |
 | `lclaim:series-design` | - | (no difference: C1 is in both) |
 | `lrw:series-design` | open (D2) | `lrw_alone_w1`: the series passes, the design fails. Two writes that start on an empty pipe both reserve in the design (W1); the write of 3 units can't merge its first unit into the buffer of the write of 1 unit, which wasn't there when it reserved, so it needs one slot more than in the series, and a read() that claimed the other slot and sits in its page fault keeps it waiting (trace: the design's lasso, w1 at `w_wait`, r1 at `r_fcopy`). In the series the 3-unit write merges and is done without the reader |
 | `fill:series-design` | by design (D1) | the order of a splice's and a write's data relative to the reads (fill-1, fill-2 of evidence/series-design) |

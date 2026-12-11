@@ -1,0 +1,23 @@
+property: a signal ends the wait of the reader with signals (r2 of sigrd) only on an empty pipe:
+  [][(pc["r2"] = "r_wait" /\ pc'["r2"] = "r_intr") => Len(Flat(p.ring)) = 0]_vars
+base: holds (all states); series: violated (trace below); design: violated
+
+  1 Initial     [] max=2 r/w=2/1 rd:- wr:-
+    r1:r_begin r2:r_begin w1:w_begin
+  2 Next        [] max=2 r/w=2/1 rd:- wr:-
+  3 Next        [] max=2 r/w=2/1 rd:- wr:-
+    r2 r_begin->r_lock
+  4 Next        [] max=2 r/w=2/1 rd:- wr:-
+    r2 r_lock->post
+  5 Next        [] max=2 r/w=2/1 rd:- wr:-
+    r1 r_begin->r_lock
+  6 Next        [] max=2 r/w=2/1 rd:- wr:-
+    r2 post->r_wait
+  7 Next        [] max=2 r/w=2/1 rd:- wr:-
+    w1 w_begin->w_lock
+  8 Next        [w1.1 w1.2 | w1.3+] max=2 r/w=2/1 rd:- wr:-
+    w1 w_lock->post; w1 owes rd1,sigr
+  9 Next        [w1.1 w1.2 | w1.3+] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
+    r1 r_lock->post
+ 10 Next        [w1.1 w1.2 | w1.3+] max=2 clm=1:r1 cw r/w=2/1 rd:- wr:-
+    r2 r_wait->r_intr

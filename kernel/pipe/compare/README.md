@@ -54,6 +54,17 @@ See [`tla/RESULTS-base.txt`](tla/RESULTS-base.txt),
   Thirteen tasks that mainline keeps waiting end in the series.
 - F5 is in all three models: a task that sleeps for room next to a splice
   loop has no progress guarantee, with any of the three locks.
+- Rows 28 (signals), 11 and 14 (/dev/fuse), 21 and 23 (F_GETPIPE_SZ,
+  FIONREAD) add: a write() that waits for the room of a splice() from a
+  socket can be ended by a signal in the series, where mainline's mutex
+  isn't interruptible; F_GETPIPE_SZ and FIONREAD no longer wait behind a
+  splice whose source never delivers; a read() can get -EINTR with data
+  in the pipe next to a claimed tail (E1, an action property, no outcome
+  shows it); and /dev/fuse leaves a writer asleep on room it made, in all
+  three models.
+- pf-B2 (performance) changes no outcome and no verdict in the 57
+  configurations of the series with a vmsplice(), only how many states
+  there are; pf-A2 is a subset of the series model's runs.
 
 ## Findings
 
@@ -61,4 +72,7 @@ See [`tla/RESULTS-base.txt`](tla/RESULTS-base.txt),
 |---|---|---|
 | **C1** A read() can sleep for ever next to a splice() out of the pipe whose ->write_iter() keeps failing and that is retried at once: the claim ends, the reader is woken, the retry claims the tail again before the reader looks, every time. In mainline the mutex handoff gave the reader its turn between the retries. | `lclaim_alone_d1` (pass in base, violation in series and design), [`tla/evidence/alone/`](tla/evidence/alone/) | open: no commit message says that the lock's handoff is gone for readers who wait for a claim |
 | **D2** In the design a write() can need one slot more than in the series and wait for a reader, or get -EAGAIN, where the series' write merges its first bytes and is done: two writes that start on an empty pipe both reserve, and the bigger one can't merge into the buffer of the other one, which wasn't there when it reserved. | `lrw_alone_w1` (pass in series, violation in design) | open, for the design |
+| **E1** With a non-fatal signal and no SA_RESTART, a read() in the series gets -EINTR while the pipe holds data: the tail is claimed by a read whose copy faults and an unclaimed buffer sits behind it. Mainline's reader waits for the mutex there, where a signal doesn't reach it. | `sigrd`, an action property ([`tla/evidence/row28/`](tla/evidence/row28/)) | open |
+| **Pre-existing** /dev/fuse (fuse_dev_splice_write()) takes buffers out of the pipe and wakes no writer: a write() sleeps on room that is there, in mainline, the series and the design. Draft 2 of the pre-existing bug reports. | `fusew_live` (violation in all three) | not the series' |
+| **Performance** pf-B2 (vmsplice() links pages it got with get_user_pages_fast_only() in the same lock hold) adds states but no outcome and changes no verdict in the 57 configurations with a vmsplice(), the EPOLLET waits after short counts of `short`, `lshort` and `vms` included. pf-A2 (skip the copy without faults after a faulting copy) only takes a choice the series model already has. | `seriesb2/`, `diff.py series seriesb2` | no change seen |
 | **Intended changes** Reservations (M1), a write (M2) or read (M3) that faults without the lock, nobody waiting for a stalled holder (M4) and the design's writes (D1) change what userspace sees in the ways [`tla/classify.md`](tla/classify.md) lists, each with a witness and the commit; all but M2 are what the commit messages say userspace will see. | `tla/classify.md`, [`tla/evidence/`](tla/evidence/) | for his call where the message doesn't say it (M2) |
