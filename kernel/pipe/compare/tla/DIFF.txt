@@ -95,6 +95,9 @@
   lmix_alone_f1: base violation, series pass
 == lnbrd
   lnbrd_alone_w1: base violation, series pass
+== lpass2
+  lpass2_alone_w1: base violation, series pass
+  lpass2_alone_w2: base violation, series pass
 == lrd
   lrd_alone_w1: base violation, series pass
 == lrw
@@ -102,8 +105,11 @@
 == lshort
   lshort_alone_f1: base violation, series pass
   lshort_alone_v1: base violation, series pass
-== ltorn  NEW
+== ltorn
   ltorn_alone_w1: base violation, series pass
+  ltorn_alone_w2: base violation, series pass
+== lvmsr  NEW
+  lvmsr_alone_w0: base violation, series pass
 == poll
   only series: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [poll:out w!EAGAIN] done
 == pollfirst
@@ -253,11 +259,17 @@
   lmix_alone_f1: base violation, design pass
 == lnbrd
   lnbrd_alone_w1: base violation, design pass
+== lpass2
+  lpass2_alone_w1: base violation, design pass
+  lpass2_alone_w2: base violation, design pass
 == lrd
   lrd_alone_w1: base violation, design pass
 == lshort
   lshort_alone_f1: base violation, design pass
   lshort_alone_v1: base violation, design pass
+== ltorn
+  ltorn_alone_w1: base violation, design pass
+  ltorn_alone_w2: base violation, design pass
 == poll
   only design: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [poll:out w!EAGAIN] done
 == pollfirst

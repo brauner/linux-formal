@@ -170,6 +170,8 @@ it.
 | `ltorn:base-design` | by design (M4) | as `ltorn:base-series` |
 | `lpass2:base-series` | by design (M4) | a write() waits for the mutex while another write() sits in its page fault (if the runs still going at the commit differ) |
 | `lpass2:base-design` | by design (M4) | as `lpass2:base-series` |
+| `lvmsr:base-series` | by design (M4) | `lvmsr_alone_w0`: a write() waits for the mutex while vmsplice() pins its pages |
+| `lvmsr:base-design` | by design (M4) | as `lvmsr:base-series` (the design's run is queued) |
 | `lclaim:series-design` | - | (no difference: C1 is in both) |
 | `lrw:series-design` | open (D2) | `lrw_alone_w1`: the series passes, the design fails. Two writes that start on an empty pipe both reserve in the design (W1); the write of 3 units can't merge its first unit into the buffer of the write of 1 unit, which wasn't there when it reserved, so it needs one slot more than in the series, and a read() that claimed the other slot and sits in its page fault keeps it waiting (trace: the design's lasso, w1 at `w_wait`, r1 at `r_fcopy`). In the series the 3-unit write merges and is done without the reader |
 | `fill:series-design` | by design (D1) | the order of a splice's and a write's data relative to the reads (fill-1, fill-2 of evidence/series-design) |

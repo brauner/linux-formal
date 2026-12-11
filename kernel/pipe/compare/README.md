@@ -46,12 +46,12 @@ See [`tla/RESULTS-base.txt`](tla/RESULTS-base.txt),
   someone else that never ends (`_alone_`, strong fairness, every task's calls start): in
   mainline 52 of 61 tasks, 46 of them behind a holder of the mutex that
   sits in a page fault, a splice's source, vmsplice()'s page pinning or
-  ->write_iter(), and the 6 of F5. In the series 39 and in the design 42
-  of those that have finished (4 each were still running), none behind
-  a lock: behind a reservation or a claim whose holder stalls in the
-  same places, which keeps out only those who need that room or that
-  data, the 5 of F5 that have finished, C1 and, in the design, D2. Nine
-  tasks that mainline keeps waiting end in the series.
+  ->write_iter(), and the 6 of F5. In the series 40 of 61, and in the
+  design 32 of the 51 that have run with this fairness (10 are queued),
+  none behind a lock: behind a reservation or a claim whose holder
+  stalls in the same places, which keeps out only those who need that
+  room or that data, F5 (6 in the series), C1 and, in the design, D2.
+  Thirteen tasks that mainline keeps waiting end in the series.
 - F5 is in all three models: a task that sleeps for room next to a splice
   loop has no progress guarantee, with any of the three locks.
 
