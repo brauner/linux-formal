@@ -115,6 +115,9 @@
   ltorn_alone_w2: base violation, series pass
 == lvmsr
   lvmsr_alone_w0: base violation, series pass
+== nomemm
+  only series: n1: n=0 done | w1: w=1{w1.1} [w!ENOMEM] done
+  only series: n1: n=1 done | w1: w=1{w1.1} [w!ENOMEM] done
 == poll
   only series: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [poll:out w!EAGAIN] done
 == pollfirst
@@ -306,6 +309,9 @@
   lvmsr_alone_w0: base violation, design pass
 == nomem
   only design: r1: r=1{w1.1} r=1{w1.2} r=1{w2.1} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+== nomemm
+  only design: n1: n=0 done | w1: w=1{w1.1} [w!ENOMEM] done
+  only design: n1: n=1 done | w1: w=1{w1.1} [w!ENOMEM] done
 == pkt
   only design: r1: r=1{w1.1} r=1{w2.1} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
 == pktf

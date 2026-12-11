@@ -1,0 +1,42 @@
+outcome: n1: n=0 done | w1: w=1{w1.1} [w!ENOMEM] done
+only in: series (reached); base: unreachable
+
+** Invariant NotOutcome is violated
+  1 Initial     [] max=2 r/w=1/1 rd:- wr:-
+    n1:q_begin w1:w_begin
+  2 Next        [] max=2 r/w=1/1 rd:- wr:-
+    n1 q_begin->q_lock
+  3 Next        [] max=2 r/w=1/1 rd:- wr:-
+    n1 q_lock->post
+  4 Next        [] max=2 r/w=1/1 rd:- wr:-
+    w1 w_begin->w_lock
+  5 Next        [w1.1+] max=2 r/w=1/1 rd:- wr:-
+    w1 w_lock->post; w1 owes rd1,sigr
+  6 Next        [w1.1+] max=2 r/w=1/1 rd:- wr:-
+    w1 post->w_ret
+  7 Next        [w1.1+] max=2 r/w=1/1 rd:- wr:-
+    w1 w_ret->w_begin
+  8 Next        [w1.1+] max=2 r/w=1/1 rd:- wr:-
+    w1 w_begin->w_lock
+  9 Next        [w1.1+] max=1 rsv=1 r/w=1/1 rd:- wr:-
+    w1 w_lock->post
+ 10 Next        [w1.1+] max=1 rsv=1 r/w=1/1 rd:- wr:-
+    w1 post->w_fcopy
+ 11 Next        [w1.1+] max=1 rsv=1 r/w=1/1 rd:- wr:-
+    w1 w_fcopy->w_flock
+ 12 Next        [w1.1+] max=2 r/w=1/1 rd:- wr:-
+    w1 w_flock->post; w1 err=ENOMEM; w1 owes sigr
+ 13 Next        [w1.1+] max=2 r/w=1/1 rd:- wr:-
+    w1 post->w_ret
+ 14 Next        [w1.1+] max=2 r/w=1/1 rd:- wr:-
+    w1 w_ret->fin
+ 15 Next        [w1.1+] max=2 r/w=1/0 rd:- wr:-
+    w1 fin->done
+ 16 Next        [w1.1+] max=2 r/w=1/0 rd:- wr:-
+    n1 post->q_ret
+ 17 Next        [w1.1+] max=2 r/w=1/0 rd:- wr:-
+    n1 q_ret->q_begin
+ 18 Next        [w1.1+] max=2 r/w=1/0 rd:- wr:-
+    n1 q_begin->fin
+ 19 Next        [w1.1+] max=2 r/w=0/0 rd:- wr:-
+    n1 fin->done

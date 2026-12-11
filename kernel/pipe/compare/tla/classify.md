@@ -6,7 +6,7 @@ keyed `<layout>:<model a>-<model b>`; one that hasn't is marked NEW.
 - by design: the change is what the message of the commit that causes it
   says userspace will see (quoted); the commits are those of
   work.pipe.mutex.legible a5847e22f0ed, the design's steps those of
-  IMPLEMENTATION.md;
+  its write-up;
 - open: the change is in no commit message or design step; whether it is
   intended is his call, these go to him;
 - artifact: a difference the code doesn't have, with why (none so far).
@@ -96,7 +96,7 @@ it.
   the series moves page faults and I/O out from under the mutex, not
   these.
 - **D3, nothing sleeps under the design's lock.** In the design those
-  tasks end (`lhsw`, `lhsr`). By design per IMPLEMENTATION.md:
+  tasks end (`lhsw`, `lhsr`). By design per the design's write-up:
   allocations, ->confirm(), the release of buffers that may sleep,
   capable() and fasync move out from under the lock.
 - **C1, a reader starves next to a splice() out of the pipe that keeps
@@ -119,8 +119,8 @@ it.
 - **D1, the design's writes.** A write()'s data lands in the pipe at
   other points relative to reads and splices than in the series. Layouts
   `fill`, `room`, `vms`; witnesses evidence/series-design/. By design per
-  IMPLEMENTATION.md W1-W3: every write reserves its room, copies into
-  pages of its own without the lock and links them.
+  the design's write steps W1-W3: every write reserves its room, copies
+  into pages of its own without the lock and links them.
 - **D2, the design's writes merge less.** A write() can need one slot
   more in the design than in the series and wait for a reader (or, with
   O_NONBLOCK, get -EAGAIN or a short count) where the series' write
@@ -130,8 +130,8 @@ it.
   pipe and both reserve, the write of 3 units can't merge into the
   buffer of the write of 1 unit, which wasn't there when it reserved,
   and the slot it needs is held by a read() that sits in its page fault.
-  Open: IMPLEMENTATION.md W1-W3 and decision D1 don't say that writes
-  merge less.
+  Open: the design's write steps W1-W3 don't say that writes merge
+  less.
 
 ## Differences that no outcome shows
 
@@ -147,6 +147,22 @@ it.
   tail". Open: the message says readers treat a claimed tail like an
   empty pipe, which they may wait on interruptibly, but not that a signal
   now gets them -EINTR with data in the pipe.
+
+- **A1, a page for the merge bytes (row 29).** In the series a write()
+  whose merge into the last buffer faults copies those bytes into a page
+  of their own first (alloc_page() in anon_pipe_write_fault(),
+  fs/pipe.c:1025-1145 at 0d883480335a), and the design does that for
+  every merge. Mainline copies them into the last buffer and needs no
+  page for them (anon_pipe_write(), fs/pipe.c:516-522). So when the page
+  can't be had (a memory cgroup at its limit), a write() that only
+  merges gets -ENOMEM in the series and the design and not in mainline.
+  Layout `nomemm` (one task writes a unit twice next to FIONREAD, which
+  takes nothing); evidence/base-series/nomemm-1.txt,
+  evidence/base-design/nomemm-1.txt. Open: the message of "pipe: don't
+  take page faults with the pipe locked when writing" says the write is
+  copied "into new pages with page faults enabled" and that the merge
+  bytes go into the last buffer "if it takes them", not that a write can
+  fail there.
 
 ## Pre-existing, in all three models
 
@@ -225,6 +241,8 @@ it.
 | `pktf:base-design` | by design (D1) | the same next to a read that faults |
 | `nomem:series-design` | by design (D1) | a write() of 3 units gets another writer's unit between its pages in the design, which links them per reservation |
 | `nomem:base-design` | by design (D1) | as `nomem:series-design` |
+| `nomemm:base-series` | open (A1) | a write() that only merges and whose copy faults gets -ENOMEM in the series (evidence/base-series/nomemm-1.txt) |
+| `nomemm:base-design` | open (A1) | the same for any write() that merges (evidence/base-design/nomemm-1.txt) |
 | `lclaim:series-design` | - | (no difference: C1 is in both) |
 | `lrw:series-design` | open (D2) | `lrw_alone_w1`: the series passes, the design fails. Two writes that start on an empty pipe both reserve in the design (W1); the write of 3 units can't merge its first unit into the buffer of the write of 1 unit, which wasn't there when it reserved, so it needs one slot more than in the series, and a read() that claimed the other slot and sits in its page fault keeps it waiting (trace: the design's lasso, w1 at `w_wait`, r1 at `r_fcopy`). In the series the 3-unit write merges and is done without the reader |
 | `fill:series-design` | by design (D1) | the order of a splice's and a write's data relative to the reads (fill-1, fill-2 of evidence/series-design) |

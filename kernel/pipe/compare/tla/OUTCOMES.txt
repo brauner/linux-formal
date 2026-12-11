@@ -340,10 +340,20 @@
   r1: r=2{w1.3 w1.4} r=0 done | r2: r=2{w1.1 w1.2} r=0 [epoll:hup r!EAGAIN] done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done
   r1: r=2{w1.3 w1.4} r=0 done | r2: r=2{w1.1 w1.2} r=0 [epoll:in r!EAGAIN] done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done
   r1: r=2{w1.3 w1.4} r=0 done | r2: r=2{w1.1 w1.2} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done
-== nomem: 3 outcomes
+== nomem: 5 outcomes
   r1: r=1{w1.1} r=1{w1.2} r=1{w1.3} r=1{w2.1} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
   r1: r=1{w2.1} r=0 done | w1: [w!ENOMEM] done | w2: w=1{w2.1} done
+  r1: r=1{w2.1} r=1{w1.1} r=0 done | w1: w=1{w1.1} [w!ENOMEM] done | w2: w=1{w2.1} done
+  r1: r=1{w2.1} r=1{w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: w=1{w1.1} w=2{w1.2 w1.3} done | w2: w=1{w2.1} done
   r1: r=1{w2.1} r=1{w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+== nomemm: 7 outcomes
+  n1: n=0 done | w1: [w!ENOMEM] done
+  n1: n=0 done | w1: [w!EPIPE] done
+  n1: n=0 done | w1: w=1{w1.1} [w!EPIPE] done
+  n1: n=0 done | w1: w=1{w1.1} w=1{w1.2} done
+  n1: n=1 done | w1: w=1{w1.1} [w!EPIPE] done
+  n1: n=1 done | w1: w=1{w1.1} w=1{w1.2} done
+  n1: n=2 done | w1: w=1{w1.1} w=1{w1.2} done
 == pkt: 2 outcomes
   r1: r=1{w1.1} r=1{w1.3} r=1{w2.1} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
   r1: r=1{w2.1} r=1{w1.1} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
@@ -1012,10 +1022,22 @@
   r1: r=2{w1.3 w1.4} r=0 done | r2: r=2{w1.1 w1.2} r=0 [epoll:hup r!EAGAIN] done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done
   r1: r=2{w1.3 w1.4} r=0 done | r2: r=2{w1.1 w1.2} r=0 [epoll:in r!EAGAIN] done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done
   r1: r=2{w1.3 w1.4} r=0 done | r2: r=2{w1.1 w1.2} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done
-== nomem: 3 outcomes
+== nomem: 5 outcomes
   r1: r=1{w1.1} r=1{w1.2} r=1{w1.3} r=1{w2.1} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
   r1: r=1{w2.1} r=0 done | w1: [w!ENOMEM] done | w2: w=1{w2.1} done
+  r1: r=1{w2.1} r=1{w1.1} r=0 done | w1: w=1{w1.1} [w!ENOMEM] done | w2: w=1{w2.1} done
+  r1: r=1{w2.1} r=1{w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: w=1{w1.1} w=2{w1.2 w1.3} done | w2: w=1{w2.1} done
   r1: r=1{w2.1} r=1{w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+== nomemm: 9 outcomes
+  n1: n=0 done | w1: [w!ENOMEM] done
+  n1: n=0 done | w1: [w!EPIPE] done
+  n1: n=0 done | w1: w=1{w1.1} [w!ENOMEM] done
+  n1: n=0 done | w1: w=1{w1.1} [w!EPIPE] done
+  n1: n=0 done | w1: w=1{w1.1} w=1{w1.2} done
+  n1: n=1 done | w1: w=1{w1.1} [w!ENOMEM] done
+  n1: n=1 done | w1: w=1{w1.1} [w!EPIPE] done
+  n1: n=1 done | w1: w=1{w1.1} w=1{w1.2} done
+  n1: n=2 done | w1: w=1{w1.1} w=1{w1.2} done
 == pkt: 2 outcomes
   r1: r=1{w1.1} r=1{w1.3} r=1{w2.1} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
   r1: r=1{w2.1} r=1{w1.1} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
@@ -1718,11 +1740,23 @@
   r1: r=2{w1.3 w1.4} r=0 done | r2: r=2{w1.1 w1.2} r=0 [epoll:hup r!EAGAIN] done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done
   r1: r=2{w1.3 w1.4} r=0 done | r2: r=2{w1.1 w1.2} r=0 [epoll:in r!EAGAIN] done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done
   r1: r=2{w1.3 w1.4} r=0 done | r2: r=2{w1.1 w1.2} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done
-== nomem: 4 outcomes
+== nomem: 6 outcomes
   r1: r=1{w1.1} r=1{w1.2} r=1{w1.3} r=1{w2.1} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
   r1: r=1{w1.1} r=1{w1.2} r=1{w2.1} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
   r1: r=1{w2.1} r=0 done | w1: [w!ENOMEM] done | w2: w=1{w2.1} done
+  r1: r=1{w2.1} r=1{w1.1} r=0 done | w1: w=1{w1.1} [w!ENOMEM] done | w2: w=1{w2.1} done
+  r1: r=1{w2.1} r=1{w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: w=1{w1.1} w=2{w1.2 w1.3} done | w2: w=1{w2.1} done
   r1: r=1{w2.1} r=1{w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+== nomemm: 9 outcomes
+  n1: n=0 done | w1: [w!ENOMEM] done
+  n1: n=0 done | w1: [w!EPIPE] done
+  n1: n=0 done | w1: w=1{w1.1} [w!ENOMEM] done
+  n1: n=0 done | w1: w=1{w1.1} [w!EPIPE] done
+  n1: n=0 done | w1: w=1{w1.1} w=1{w1.2} done
+  n1: n=1 done | w1: w=1{w1.1} [w!ENOMEM] done
+  n1: n=1 done | w1: w=1{w1.1} [w!EPIPE] done
+  n1: n=1 done | w1: w=1{w1.1} w=1{w1.2} done
+  n1: n=2 done | w1: w=1{w1.1} w=1{w1.2} done
 == pkt: 3 outcomes
   r1: r=1{w1.1} r=1{w1.3} r=1{w2.1} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
   r1: r=1{w1.1} r=1{w2.1} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done

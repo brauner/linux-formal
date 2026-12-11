@@ -44,6 +44,11 @@ WOut(s) ==
     IN Unlock(s1, (IF s1.l.wem \/ PseudoET THEN {"rd1"} ELSE {}) \cup {"sigr"}
                   \cup (IF s1.l.wn THEN {"wr1"} ELSE {}), "w_ret")
 
+\* Row 29: the first new page of the write can't be had, see NmState().
+WNomemStart(s) ==
+    WOut(NmState([s EXCEPT !.l.ret = 0, !.l.err = "", !.l.wn = FALSE, !.l.wem = Empty(s.p),
+                           !.l.wm = 0, !.l.werr = ""]))
+
 \* A page of the write into a new buffer, published at once (pipe->head).
 WPage(s) ==
     LET k == Min(PG, Len(s.l.src))
@@ -330,7 +335,8 @@ W_Begin(t) ==
 W_Lock(t) ==
     /\ At(t, "w_lock") /\ LockFree(t)
     /\ \/ \E fk \in FaultChoices(t) : Commit(t, WStart([S0(t) EXCEPT !.l.opu = L[t].src], fk))
-       \/ Role[t].nm /\ Commit(t, WNomem([S0(t) EXCEPT !.l.opu = L[t].src]))
+       \/ Role[t].nm /\ NmNeedsPage(S0(t))
+          /\ Commit(t, WNomemStart([S0(t) EXCEPT !.l.opu = L[t].src]))
 
 W_Wait(t) == At(t, "w_wait") /\ RoomWait(t, TRUE, "w_relock")
 W_Wait2(t) == At(t, "w_wait2") /\ RoomWait2(t, "w_wait", "w_relock")

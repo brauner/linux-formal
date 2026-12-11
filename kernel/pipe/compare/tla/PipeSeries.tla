@@ -59,6 +59,12 @@ WOut(s) ==
         s1 == [s EXCEPT !.p = pp1, !.l.wn = @ /\ ~Full(pp1)]
     IN Unlock(s1, WPost(s1.l), "w_ret")
 
+\* Row 29: the first new page of the write can't be had, see NmState().
+WNomemStart(s) ==
+    WOut(NmState([s EXCEPT !.l.ret = 0, !.l.err = "", !.l.flt = FALSE, !.l.ref = FALSE,
+                           !.l.wn = FALSE, !.l.wem = Empty(s.p), !.l.mrg = 0, !.l.unc = 0,
+                           !.l.added = 0, !.l.split = FALSE, !.l.mrev = FALSE]))
+
 \* The pipe is full: what went in so far can be read while we wait.
 WFull(s) ==
     LET s1 == [s EXCEPT !.l.mrg = 0, !.l.unc = 0, !.l.split = TRUE]
@@ -547,7 +553,8 @@ W_Lock(t) ==
     /\ \/ Killed(t, [L[t] EXCEPT !.err = "ERESTARTSYS", !.ret = 0, !.opu = L[t].src])
           /\ Go(t, "w_ret")
        \/ \E fk \in FaultChoices(t) : Commit(t, WStart([S0(t) EXCEPT !.l.opu = L[t].src], fk))
-       \/ Role[t].nm /\ Commit(t, WNomem([S0(t) EXCEPT !.l.opu = L[t].src]))
+       \/ Role[t].nm /\ NmNeedsPage(S0(t))
+          /\ Commit(t, WNomemStart([S0(t) EXCEPT !.l.opu = L[t].src]))
 
 W_Wait(t) == At(t, "w_wait") /\ RoomWait(t, TRUE, "w_relock")
 W_Wait2(t) == At(t, "w_wait2") /\ RoomWait2(t, "w_wait", "w_relock")
@@ -571,15 +578,19 @@ W_FCopy(t) ==
     /\ LET l == L[t]
            needm == l.wm > 0
            copies == (IF needm THEN 1 ELSE 0) + l.wnp
-       IN \E ok \in (IF Role[t].flt = "efault" THEN 0..copies ELSE {copies}) :
-          LET mok == needm /\ ok >= 1
-              src1 == IF mok THEN SubSeq(l.src, l.wm + 1, Len(l.src)) ELSE l.src
-              k == IF needm THEN (IF mok THEN ok - 1 ELSE 0) ELSE ok
-              newpg == [i \in 1..k |-> SubSeq(src1, (i - 1) * PG + 1, Min(i * PG, Len(src1)))]
-          IN L' = [L EXCEPT ![t].wmg = IF mok THEN SubSeq(l.src, 1, l.wm) ELSE <<>>,
-                            ![t].wpg = newpg,
-                            ![t].src = SubSeq(src1, k * PG + 1, Len(src1)),
-                            ![t].werr = IF ok < copies THEN "EFAULT" ELSE ""]
+       IN \/ \E ok \in (IF Role[t].flt = "efault" THEN 0..copies ELSE {copies}) :
+             LET mok == needm /\ ok >= 1
+                 src1 == IF mok THEN SubSeq(l.src, l.wm + 1, Len(l.src)) ELSE l.src
+                 k == IF needm THEN (IF mok THEN ok - 1 ELSE 0) ELSE ok
+                 newpg == [i \in 1..k |-> SubSeq(src1, (i - 1) * PG + 1, Min(i * PG, Len(src1)))]
+             IN L' = [L EXCEPT ![t].wmg = IF mok THEN SubSeq(l.src, 1, l.wm) ELSE <<>>,
+                               ![t].wpg = newpg,
+                               ![t].src = SubSeq(src1, k * PG + 1, Len(src1)),
+                               ![t].werr = IF ok < copies THEN "EFAULT" ELSE ""]
+          \* Row 29: no page for the merge units (alloc_page(), anon_pipe_write_fault()
+          \* fs/pipe.c:1025-1145 at 0d883480335a): nothing is copied, -ENOMEM.
+          \/ /\ Role[t].nm /\ needm
+             /\ L' = [L EXCEPT ![t].wmg = <<>>, ![t].wpg = <<>>, ![t].werr = "ENOMEM"]
     /\ Go(t, "w_flock")
     /\ UNCHANGED <<p, q, ev, sg, h>>
 

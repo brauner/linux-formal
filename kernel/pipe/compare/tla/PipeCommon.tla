@@ -424,13 +424,30 @@ Commit(t, s) ==
 AddBuf(s, d, m) == [s EXCEPT !.p.ring = Append(@, IF s.l.cebuf THEN CBuf(d)
                                                  ELSE IF Role[s.t].pkt THEN PBuf(d) ELSE Buf(d, m)),
                              !.app = @ \o d, !.l.cebuf = FALSE]
-\* A write whose allocation of a page fails (row 29), with the pipe locked:
-\* what it wrote, or -ENOMEM.
-WNomem(s) == Unlock([s EXCEPT !.l.err = IF s.l.ret = 0 THEN "ENOMEM" ELSE @], {}, "w_ret")
 MergeLast(s, d) ==
     LET n == Len(s.p.ring)
     IN [s EXCEPT !.p.ring[n] = [@ EXCEPT !.d = @ \o d, !.sp = @ - Len(d)],
                  !.app = @ \o d]
+\* Row 29: a write() whose role has nm may not get the first new page of a
+\* call (anon_pipe_get_page(), fs/pipe.c:549-552 at 55b53566aca7, 1250-1253
+\* at 0d883480335a): only a write that needs one, with room for it, after
+\* the merge of its first len % PAGE_SIZE units into the last buffer, which
+\* needs no page in mainline.  It returns what the merge wrote, or -ENOMEM.
+NmMerge(s) ==
+    LET r == s.p.ring
+        n == Len(r)
+        chars == Len(s.l.src) % PG
+    IN chars > 0 /\ n > 0 /\ r[n].m /\ r[n].sp >= chars
+NmNeedsPage(s) ==
+    /\ s.p.readers > 0 /\ ~Full(s.p)
+    /\ Len(s.l.src) > (IF NmMerge(s) THEN Len(s.l.src) % PG ELSE 0)
+NmState(s) ==
+    LET chars == Len(s.l.src) % PG
+        s1 == IF NmMerge(s)
+              THEN [MergeLast(s, SubSeq(s.l.src, 1, chars))
+                       EXCEPT !.l.src = SubSeq(@, chars + 1, Len(@)), !.l.ret = @ + chars]
+              ELSE s
+    IN [s1 EXCEPT !.l.err = IF s1.l.ret = 0 THEN "ENOMEM" ELSE @]
 
 (***************************************************************************)
 (* read(): anon_pipe_read() and anon_pipe_read_fault().                    *)

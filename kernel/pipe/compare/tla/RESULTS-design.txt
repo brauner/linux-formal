@@ -197,7 +197,7 @@ lrw_done_r1                compare    violation  9297       04s      -
 lrw_done_w1                compare    violation  11445      04s      -
 lrw_done_w2                compare    violation  13459      04s      -
 lrw_fixed                  pass       pass       41047      16s      ok
-lrw_live                   pass       pass       41047      13s      ok
+lrw_live                   pass       pass       41047      12s      ok
 lrw_small_fixed            pass       pass       14079      07s      ok
 lshort_alone_f1            compare    pass       10274      04s      -
 lshort_alone_r1            compare    violation  10274      04s      -
@@ -273,15 +273,17 @@ nbrd_wait_enabled          pass       pass       4762       04min05s ok
 nbrd_wait_fixed            pass       pass       4762       02s      ok
 nbrd_wait_witness_nbwaitsforclaim violation  violation  232        01s      ok
 nbrd_witness_nbturnedaway  violation  violation  157        00s      ok
-nomem_obs                  pass       pass       18642      05s      ok
-nomem_safe                 pass       pass       18642      05s      ok
+nomem_obs                  pass       pass       22752      05s      ok
+nomem_safe                 pass       pass       22752      04s      ok
+nomemm_obs                 pass       pass       304        01s      ok
+nomemm_safe                pass       pass       232        01s      ok
 pause_fifo                 pass       pass       8771       04s      ok
 pause_nlw                  pass       pass       8175       04s      ok
 pause_safe                 pass       pass       3427       03s      ok
 pause_safefifo             pass       pass       3757       02s      ok
 pause_sf                   pass       pass       8175       04s      ok
 pause_wf                   pass       pass       8175       04s      ok
-pkt_obs                    pass       pass       14776      03s      ok
+pkt_obs                    pass       pass       14776      04s      ok
 pkt_safe                   pass       pass       14776      04s      ok
 pktf_obs                   pass       pass       16824      04s      ok
 pktf_safe                  pass       pass       16824      04s      ok
@@ -310,7 +312,7 @@ room_fixed                 pass       pass       17278      04s      ok
 room_obs                   pass       pass       19233      03s      ok
 room_safe                  pass       pass       17278      03s      ok
 rw_fixed                   pass       pass       150986     20s      ok
-rw_obs                     pass       pass       217506     27s      ok
+rw_obs                     pass       pass       217506     23s      ok
 rw_safe                    pass       pass       150986     14s      ok
 rw_small_fixed             pass       pass       30120      06s      ok
 rw_small_witness_small     violation  violation  5          01s      ok
@@ -435,7 +437,7 @@ vmsf_obs                   pass       pass       528155     44s      ok
 vmsf_safe                  pass       pass       253440     21s      ok
 vmsf_small_fixed           pass       pass       134720     15s      ok
 wq_enabled                 pass       running    -          -        MISMATCH
-wq_obs                     pass       pass       99090      14s      ok
+wq_obs                     pass       pass       99090      10s      ok
 wq_safe                    pass       pass       28016      05s      ok
 wq_witness_lossclaimed     violation  violation  1718       02s      ok
 wq_witness_lossfault       violation  violation  8926       04s      ok

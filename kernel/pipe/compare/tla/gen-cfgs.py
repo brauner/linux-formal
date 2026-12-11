@@ -418,6 +418,12 @@ CLAYOUTS = {
              "-ENOMEM); a write() of 1 unit; a read() of 1 unit until EOF; 2 slots",
         slots=2, tasks=dict(w1=dict(R("w", 3), nm=True), w2=R("w", 1),
                             r1=R("r", 1, ops=0))),
+    "nomemm": dict(
+        desc="two write()s of 1 unit by one task, the second merges into the first's "
+             "buffer; its allocations may fail (gives up on -ENOMEM) and its memory may "
+             "need a page fault; FIONREAD once, which holds the read end and takes "
+             "nothing; 2 slots",
+        slots=2, tasks=dict(w1=dict(R("w", 1, ops=2, flt="slow"), nm=True), n1=R("n", 0))),
 }
 MLAYOUTS.update(CLAYOUTS)
 
@@ -666,7 +672,7 @@ def w_configs(mod):
 def c_configs():
     """Row 29."""
     out = {}
-    for lay in ["cerr", "nomem"]:
+    for lay in ["cerr", "nomem", "nomemm"]:
         base = dict(layout=lay, sw=FIXED, fifo=None)
         out[lay + "_safe"] = dict(base, invs=SHARED_INVS, props=[], spec=None, deadlock=True,
                                   expect="pass: the invariants, no deadlock")

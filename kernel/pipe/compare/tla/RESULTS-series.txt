@@ -249,8 +249,10 @@ nbrd_data                  violation  violation  130        00s      ok
 nbrd_fixed                 pass       pass       3490       01s      ok
 nbrd_obs                   pass       pass       7118       03s      ok
 nbrd_safe                  pass       pass       3490       01s      ok
-nomem_obs                  pass       pass       3108       02s      ok
-nomem_safe                 pass       pass       3108       02s      ok
+nomem_obs                  pass       pass       5231       03s      ok
+nomem_safe                 pass       pass       5231       03s      ok
+nomemm_obs                 pass       pass       437        01s      ok
+nomemm_safe                pass       pass       323        01s      ok
 pause_fifo                 pass       pass       6043       02s      ok
 pause_nlw                  pass       pass       5694       03s      ok
 pause_safe                 pass       pass       2233       01s      ok
@@ -284,7 +286,7 @@ room_obs                   pass       pass       6011       02s      ok
 room_safe                  pass       pass       5832       01s      ok
 rw_copylocked              violation  violation  13         00s      ok
 rw_fixed                   pass       pass       410565     44s      ok
-rw_obs                     pass       pass       605845     01min14s ok
+rw_obs                     pass       pass       605845     55s      ok
 rw_safe                    pass       pass       410565     26s      ok
 rw_witness_batch           violation  violation  95         00s      ok
 rw_witness_done            violation  violation  269612     28s      ok
@@ -400,7 +402,7 @@ vmsf_fixed                 pass       pass       72567      06s      ok
 vmsf_obs                   pass       pass       139162     12s      ok
 vmsf_safe                  pass       pass       72567      06s      ok
 wq_enabled                 pass       running    -          -        MISMATCH
-wq_obs                     pass       pass       77399      13s      ok
+wq_obs                     pass       pass       77399      11s      ok
 wq_safe                    pass       pass       21641      05s      ok
 wq_witness_lossclaimed     violation  violation  1310       02s      ok
 wq_witness_lossfault       violation  violation  4681       03s      ok

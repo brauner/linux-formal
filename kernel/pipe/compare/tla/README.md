@@ -74,10 +74,14 @@ and reaches the new paths too (its witnesses).
 A splice source whose role has `ce` may hand out a page cache buffer
 whose ->confirm() fails (`CBuf`): a read() that gets to it returns -EIO,
 or what it read before, and the buffer stays; the batch of a read that
-faults stops before it. A writer whose role has `nm` may find its first
-page allocation of a call failing (`WNomem`): -ENOMEM. Both give up on
-the error. A failure later in a call, which returns a short count, isn't
-modelled. `cerr`, `nomem`.
+faults stops before it. A writer whose role has `nm` may not get the
+first new page of a call (`NmState`): only a write that needs one, after
+the merge of its first len % PAGE_SIZE units into the last buffer, which
+needs no page in mainline; it returns what the merge wrote or -ENOMEM.
+In the series' fault path and in the design the merge units go into a
+page of their own first, which may not be had either (`W_FCopy`). A
+writer gives up on -ENOMEM, a reader on -EIO. Later allocations of a
+call aren't modelled. `cerr`, `nomem`, `nomemm`.
 
 ## Packets and empty buffers
 

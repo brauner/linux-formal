@@ -28,7 +28,7 @@ calmwv_safe                pass       pass       2999       02s      ok
 calmwv_safefifo            pass       pass       3521       02s      ok
 calmwv_sf                  pass       pass       5314       03s      ok
 calmwv_wf                  pass       pass       5314       04s      ok
-cerr_obs                   pass       pass       4537       03s      ok
+cerr_obs                   pass       pass       4537       02s      ok
 cerr_safe                  pass       pass       4537       03s      ok
 drain_enabled              pass       pass       2189       34s      ok
 drain_obs                  pass       pass       3755       02s      ok
@@ -160,7 +160,7 @@ lrw_alone_w2               compare    violation  5054       02s      -
 lrw_done_r1                compare    violation  5054       02s      -
 lrw_done_w1                compare    violation  5054       02s      -
 lrw_done_w2                compare    violation  5054       02s      -
-lrw_live                   pass       pass       5054       04s      ok
+lrw_live                   pass       pass       5054       03s      ok
 lshort_alone_f1            compare    violation  4294       02s      -
 lshort_alone_r1            compare    violation  4294       02s      -
 lshort_alone_v1            compare    violation  4294       02s      -
@@ -213,8 +213,10 @@ mix_obs                    pass       pass       138585     20s      ok
 mix_safe                   pass       pass       70011      09s      ok
 nbrd_obs                   pass       pass       4765       02s      ok
 nbrd_safe                  pass       pass       2456       01s      ok
-nomem_obs                  pass       pass       3108       02s      ok
-nomem_safe                 pass       pass       3108       02s      ok
+nomem_obs                  pass       pass       5231       02s      ok
+nomem_safe                 pass       pass       5231       03s      ok
+nomemm_obs                 pass       pass       219        01s      ok
+nomemm_safe                pass       pass       169        01s      ok
 pause_fifo                 pass       pass       3099       03s      ok
 pause_nlw                  pass       pass       2662       03s      ok
 pause_safe                 pass       pass       1622       02s      ok
@@ -234,7 +236,7 @@ resize_safe                pass       pass       905        01s      ok
 resizec_obs                pass       pass       14892      03s      ok
 resizenb_obs               pass       pass       905        01s      ok
 room_obs                   pass       pass       4558       02s      ok
-rw_obs                     pass       pass       11574      04s      ok
+rw_obs                     pass       pass       11574      03s      ok
 rw_safe                    pass       pass       11031      03s      ok
 short_obs                  pass       pass       2521       02s      ok
 sigfl_obs                  pass       pass       7612       02s      ok
