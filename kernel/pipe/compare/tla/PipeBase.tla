@@ -128,10 +128,11 @@ RTake(s) ==
         chars == Min(Len(buf.d), s.l.len)
         taken == SubSeq(buf.d, 1, chars)
         rest == SubSeq(buf.d, chars + 1, Len(buf.d))
-        gone == rest = <<>>
+        gone == buf.k \/ rest = <<>>
         pp1 == [s.p EXCEPT !.ring = IF gone THEN Tail(@)
                                     ELSE [@ EXCEPT ![1] = [@ EXCEPT !.d = rest]]]
-    IN [s EXCEPT !.p = pp1, !.rem = @ \o taken, !.l.ret = @ + chars, !.l.len = @ - chars,
+    IN [s EXCEPT !.p = pp1, !.rem = @ \o taken, !.drop = @ \o (IF buf.k THEN rest ELSE <<>>),
+                 !.l.ret = @ + chars, !.l.len = IF buf.k THEN 0 ELSE @ - chars,
                  !.l.wwr = @ \/ (gone /\ Full(s.p))]
 
 RECURSIVE RLoop(_, _)
@@ -477,7 +478,9 @@ F_Read(t) ==
     /\ LET left == IF Role[t].loop THEN Role[t].n ELSE Role[t].src - L[t].sav
            most == Min(Min(L[t].len, L[t].vmax), left)
        IN \E k \in (IF most = 0 THEN {0} ELSE IF Role[t].sock THEN 1..most ELSE {most}) :
-          L' = [L EXCEPT ![t].stg = [i \in 1..k |-> <<Unit(t, L[t].sav + i)>>],
+          \E z \in (IF Role[t].zb /\ k + 1 <= L[t].vmax THEN BOOLEAN ELSE {FALSE}) :
+          L' = [L EXCEPT ![t].stg = (IF z THEN <<<<>>>> ELSE <<>>)
+                                    \o [i \in 1..k |-> <<Unit(t, L[t].sav + i)>>],
                          ![t].sav = IF Role[t].loop THEN @ ELSE @ + k,
                          ![t].ret = k]
     /\ Go(t, "f_link")

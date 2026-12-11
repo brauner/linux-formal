@@ -127,7 +127,12 @@ Units(t, from, n) == [i \in 1..n |-> Unit(t, from + i)]
 (* (PAGE_SIZE - offset - len) and PIPE_BUF_FLAG_CAN_MERGE.  max_usage      *)
 (* plus reserved is the size of the pipe.                                 *)
 (***************************************************************************)
-Buf(d, m) == [d |-> d, sp |-> PG - Len(d), m |-> m]
+\* k: a packet (PIPE_BUF_FLAG_PACKET, rows 1 and 30 of the coverage): a
+\* write() of a task whose role has pkt (a write end opened O_DIRECT) makes
+\* one packet per page, which nothing merges into, and a read() takes one
+\* packet whole and ends, whatever of it didn't fit is gone.
+Buf(d, m) == [d |-> d, sp |-> PG - Len(d), m |-> m, k |-> FALSE]
+PBuf(d) == [d |-> d, sp |-> PG - Len(d), m |-> FALSE, k |-> TRUE]
 Flat(r) == Cat([i \in DOMAIN r |-> r[i].d])
 
 Empty(pp) == pp.ring = <<>>
@@ -269,7 +274,7 @@ Init ==
 (* go into s.l.post and are done by Post.                                  *)
 (***************************************************************************)
 S0(t) == [t |-> t, p |-> p, l |-> L[t], now |-> {}, app |-> <<>>,
-          rem |-> <<>>, bad |-> {}, nxt |-> pc[t]]
+          rem |-> <<>>, drop |-> <<>>, bad |-> {}, nxt |-> pc[t]]
 
 \* Go on to nxt with the pipe lock held (a mutex only).
 Hold(s, nxt) == [s EXCEPT !.nxt = nxt]
@@ -372,10 +377,11 @@ Commit(t, s) ==
        /\ ev' = wk.ev
        /\ sg' = wk.sg
        /\ h' = [h EXCEPT !.ins = IF Track THEN @ \o s.app ELSE @,
-                         !.con = IF Track THEN @ \o s.rem ELSE @,
+                         !.con = IF Track THEN @ \o s.rem \o s.drop ELSE @,
                          !.bad = @ \cup s.bad]
 
-AddBuf(s, d, m) == [s EXCEPT !.p.ring = Append(@, Buf(d, m)), !.app = @ \o d]
+AddBuf(s, d, m) == [s EXCEPT !.p.ring = Append(@, IF Role[s.t].pkt THEN PBuf(d) ELSE Buf(d, m)),
+                             !.app = @ \o d]
 MergeLast(s, d) ==
     LET n == Len(s.p.ring)
     IN [s EXCEPT !.p.ring[n] = [@ EXCEPT !.d = @ \o d, !.sp = @ - Len(d)],
@@ -386,29 +392,36 @@ MergeLast(s, d) ==
 (***************************************************************************)
 \* The batch of pipe_copy_tail_fault(): from buffer i on, tot units.
 RECURSIVE Batch(_, _, _)
+\* A packet at the tail goes alone, a packet or an empty buffer behind the
+\* first one ends the batch (pipe_copy_tail_fault(), fs/pipe.c:579-617 at
+\* 0d883480335a).
 Batch(r, tot, i) ==
-    IF i > Len(r) \/ tot = 0 \/ i > PIPE_DEF_BUFFERS THEN <<>>
+    IF i > Len(r) \/ tot = 0 \/ i > PIPE_DEF_BUFFERS \/ (i > 1 /\ (r[i].k \/ r[i].d = <<>>))
+    THEN <<>>
     ELSE LET k == Min(Len(r[i].d), tot)
-         IN <<SubSeq(r[i].d, 1, k)>> \o Batch(r, tot - k, i + 1)
+         IN <<SubSeq(r[i].d, 1, k)>> \o (IF r[i].k THEN <<>> ELSE Batch(r, tot - k, i + 1))
 
 \* Take the units of segs out of the tail after a batch: they must be the
 \* ones that were claimed.  Returns the pipe, the units, failed checks and
 \* whether writers have to be woken.
 RECURSIVE TakeSegs(_, _)
 TakeSegs(pp, segs) ==
-    IF segs = <<>> THEN [p |-> pp, units |-> <<>>, bad |-> {}, wake |-> FALSE]
-    ELSE IF Empty(pp) THEN [p |-> pp, units |-> <<>>, bad |-> {"claim-gone"}, wake |-> FALSE]
+    IF segs = <<>> THEN [p |-> pp, units |-> <<>>, bad |-> {}, wake |-> FALSE, drop |-> <<>>,
+                         pkt |-> FALSE]
+    ELSE IF Empty(pp) THEN [p |-> pp, units |-> <<>>, bad |-> {"claim-gone"}, wake |-> FALSE,
+                            drop |-> <<>>, pkt |-> FALSE]
     ELSE LET seg == Head(segs)
              buf == pp.ring[1]
              c == Min(Len(seg), Len(buf.d))
              taken == SubSeq(buf.d, 1, c)
              rest == SubSeq(buf.d, c + 1, Len(buf.d))
-             gone == rest = <<>>
+             gone == buf.k \/ rest = <<>>
              pp1 == [pp EXCEPT !.ring = IF gone THEN Tail(@)
                                         ELSE [@ EXCEPT ![1] = [@ EXCEPT !.d = rest]]]
              mr == IF gone /\ Full(pp) THEN MadeRoom(pp1) ELSE [p |-> pp1, wake |-> FALSE]
              more == TakeSegs(mr.p, Tail(segs))
          IN [p |-> more.p, units |-> taken \o more.units,
+             drop |-> (IF buf.k THEN rest ELSE <<>>) \o more.drop, pkt |-> buf.k \/ more.pkt,
              bad |-> (IF taken # seg THEN {"claim-mismatch"} ELSE {})
                      \cup (IF ~gone /\ Tail(segs) # <<>> THEN {"batch-left"} ELSE {})
                      \cup more.bad,

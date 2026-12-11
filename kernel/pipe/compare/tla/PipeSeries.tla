@@ -208,7 +208,7 @@ RLoop(s, fk) ==
     IN IF ~Empty(pp) /\ pp.clm = 0 THEN
         LET buf == pp.ring[1]
             chars == Min(Len(buf.d), l.len)
-        IN IF l.flt \/ fk = 0 THEN
+        IN IF (l.flt \/ fk = 0) /\ chars > 0 THEN
               \* The copy came up short: a batch without the lock.
               LET tot == IF l.flt THEN l.len ELSE Min(Len(Flat(pp.ring)), l.len)
                   segs == Batch(pp.ring, tot, 1)
@@ -222,13 +222,15 @@ RLoop(s, fk) ==
            ELSE
               LET taken == SubSeq(buf.d, 1, chars)
                   rest == SubSeq(buf.d, chars + 1, Len(buf.d))
-                  gone == rest = <<>>
+                  gone == buf.k \/ rest = <<>>
                   pp1 == [pp EXCEPT !.ring = IF gone THEN Tail(@)
                                              ELSE [@ EXCEPT ![1] = [@ EXCEPT !.d = rest]]]
                   mr == IF gone /\ Full(pp) THEN MadeRoom(pp1)
                         ELSE [p |-> pp1, wake |-> FALSE]
                   s1 == [s EXCEPT !.p = mr.p, !.rem = @ \o taken, !.l.ret = @ + chars,
-                                  !.l.len = @ - chars, !.l.wwr = @ \/ mr.wake]
+                                  !.drop = @ \o (IF buf.k THEN rest ELSE <<>>),
+                                  !.l.len = IF buf.k THEN 0 ELSE @ - chars,
+                                  !.l.wwr = @ \/ mr.wake]
               IN IF s1.l.len = 0 THEN ROut(s1)
                  ELSE IF ~Empty(s1.p) THEN RLoop(s1, fk - 1)
                  ELSE REmpty(s1)
@@ -244,8 +246,9 @@ RFRelock(s) ==
         n == Len(Cat(SubSeq(s.l.snap, 1, s.l.cpd)))
         stop == s.l.cpd < Len(s.l.snap)
         s1 == [s EXCEPT !.p = tk.p, !.rem = @ \o tk.units, !.bad = @ \cup tk.bad,
+                        !.drop = @ \o tk.drop,
                         !.now = @ \cup (IF told THEN {"uncl"} ELSE {}),
-                        !.l.ret = @ + n, !.l.len = @ - n,
+                        !.l.ret = @ + n, !.l.len = IF tk.pkt THEN 0 ELSE @ - n,
                         !.l.wwr = @ \/ tk.wake, !.l.snap = <<>>, !.l.cpd = 0]
     IN IF stop THEN ROut([s1 EXCEPT !.l.err = IF s1.l.ret = 0 THEN "EFAULT" ELSE @])
        ELSE IF s1.l.len = 0 \/ Empty(s1.p) THEN ROut(s1)
@@ -718,7 +721,9 @@ F_Read(t) ==
            cap == IF FIX_RESERVE THEN L[t].rsv ELSE Role[t].n
            most == Min(Min(L[t].len, cap), left)
        IN \E k \in (IF most = 0 THEN {0} ELSE IF Role[t].sock THEN 1..most ELSE {most}) :
-          L' = [L EXCEPT ![t].stg = [i \in 1..k |-> <<Unit(t, L[t].sav + i)>>],
+          \E z \in (IF Role[t].zb /\ k + 1 <= cap THEN BOOLEAN ELSE {FALSE}) :
+          L' = [L EXCEPT ![t].stg = (IF z THEN <<<<>>>> ELSE <<>>)
+                                    \o [i \in 1..k |-> <<Unit(t, L[t].sav + i)>>],
                          ![t].sav = IF Role[t].loop THEN @ ELSE @ + k,
                          ![t].ret = k]
     /\ Go(t, "f_link")

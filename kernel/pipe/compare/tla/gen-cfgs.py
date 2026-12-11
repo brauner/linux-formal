@@ -65,10 +65,13 @@ def write_mc(d, mod, name, lay):
     first = True
     for t, r in tasks.items():
         lines.append("    %s t = \"%s\" -> %s" % ("CASE" if first else "  []", t,
-                                                    uio.role(r)[:-1] + ", sig |-> %s, hs |-> %s, oe |-> %s]"
+                                                    uio.role(r)[:-1]
+                                                    + ", sig |-> %s, hs |-> %s, oe |-> %s, pkt |-> %s, zb |-> %s]"
                                                     % (tla_val(r.get("sig", False)),
                                                        tla_val(r.get("hs", False)),
-                                                       tla_val(r.get("oe", "none")))))
+                                                       tla_val(r.get("oe", "none")),
+                                                       tla_val(r.get("pkt", False)),
+                                                       tla_val(r.get("zb", False)))))
         first = False
     lines[-1] += "]"
     lines.append("UnfairDef == {%s}" % ", ".join('"%s"' % u for u in lay.get("unfair", ["kill"])))
@@ -153,6 +156,12 @@ def main():
                 n += 1
         # the comparison: the same configurations for every model
         for name, c in cmp_configs().items():
+            write_cfg(d, mod, name, c, dict(EXTRA, OBS=c.get("obs", False),
+                                            ALONE=c.get("alone", "none")))
+            used.add(c["layout"])
+            n += 1
+        # rows 1 and 30: packets, empty buffers
+        for name, c in p_configs().items():
             write_cfg(d, mod, name, c, dict(EXTRA, OBS=c.get("obs", False),
                                             ALONE=c.get("alone", "none")))
             used.add(c["layout"])
@@ -350,6 +359,38 @@ OLAYOUTS = {
 }
 MLAYOUTS.update(OLAYOUTS)
 
+# Rows 1 and 30: packets, and a splice source that hands out an empty buffer.
+def P(r):
+    return dict(r, pkt=True)
+def Z(r):
+    return dict(r, zb=True)
+PLAYOUTS = {
+    "pkt": dict(
+        desc="packet mode: a write() of 3 units (two packets) and a write() of 1 unit "
+             "into a pipe opened O_DIRECT; a read() of 1 unit until EOF, which takes a "
+             "packet whole; 2 slots",
+        slots=2, tasks=dict(w1=P(R("w", 3)), w2=P(R("w", 1)), r1=R("r", 1, ops=0))),
+    "pktf": dict(
+        desc="packet mode: a write() of 3 units, a write() of 1 unit; a read() of 2 units "
+             "until EOF that may fault (the batch of a packet is the packet); 2 slots",
+        slots=2, tasks=dict(w1=P(R("w", 3)), w2=P(R("w", 1)),
+                            r1=R("r", 2, ops=0, flt="slow"))),
+    "zb": dict(
+        desc="two splice()s of 1 unit into the pipe from a socket that may hand out an "
+             "empty buffer as well; a write() of 1 unit; a read() of 2 units until EOF that "
+             "may fault; 3 slots",
+        slots=3, tasks=dict(f1=Z(R("f", 1, ops=2, src=2, sock=True)), w1=R("w", 1),
+                            r1=R("r", 2, ops=0, flt="slow"))),
+    "lzb": dict(
+        desc="liveness: a splice() of 1 unit from a socket that may hand out an empty "
+             "buffer; an O_NONBLOCK read() of 1 unit until EOF that waits with EPOLLET; "
+             "3 slots",
+        slots=3, track=False, unfair=uio.ENV,
+        tasks=dict(f1=Z(R("f", 1, src=1, sock=True)),
+                   r1=R("r", 1, ops=0, nb=True, ew="epoll"))),
+}
+MLAYOUTS.update(PLAYOUTS)
+
 SLEEPER = {"starve": "w1", "starve3": "w1", "starver": "w1", "starvea": "w1",
            "starvev": "v1", "starvet": "t1", "starvef": "w1"}
 CALM = {"calmw": ["w1", "r1"], "calmv": ["v1", "r1"], "calmt": ["t1", "r1"],
@@ -496,6 +537,25 @@ def o_configs():
                                  alone="o1",
                                  expect="compare: whether a stall of the others keeps the "
                                         "open from ending")
+    return out
+
+
+def p_configs():
+    """Rows 1 and 30."""
+    out = {}
+    for lay in ["pkt", "pktf", "zb"]:
+        base = dict(layout=lay, sw=FIXED, fifo=None)
+        out[lay + "_safe"] = dict(base, invs=SHARED_INVS, props=[], spec=None, deadlock=True,
+                                  expect="pass: the invariants, no deadlock")
+        out[lay + "_obs"] = dict(base, invs=["TypeOK"], props=[], spec=None, deadlock=False,
+                                 obs=True, expect="pass: prints the outcomes")
+    out["lzb_live"] = dict(layout="lzb", sw=FIXED, fifo=None, invs=["TypeOK"],
+                           props=["NoLostWakeup"], spec="LiveSpec", deadlock=False,
+                           expect="pass: comparison")
+    out["lzb_alone_r1"] = dict(layout="lzb", sw=FIXED, fifo=None, invs=["TypeOK"],
+                               props=["Done_r1"], spec="LiveSpecSF", deadlock=False, alone="r1",
+                               expect="compare: whether a stall of the others keeps the task "
+                                      "from ending")
     return out
 
 

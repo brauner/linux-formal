@@ -229,8 +229,10 @@ R2a(s) ==
                                              !.cflt = (NB_CLAIMED = "spin")]
                ELSE tk.p
     IN Unlock([s EXCEPT !.p = pp1, !.rem = @ \o tk.units, !.bad = @ \cup tk.bad,
+                        !.drop = @ \o tk.drop,
                         !.now = @ \cup (IF told THEN {"uncl"} ELSE {}),
-                        !.l.ret = @ + n, !.l.len = @ - n, !.l.snap = rest, !.l.cpd = 0,
+                        !.l.ret = @ + n, !.l.len = IF tk.pkt THEN 0 ELSE @ - n,
+                        !.l.snap = rest, !.l.cpd = 0,
                         !.l.wwr = IF pay THEN FALSE ELSE owed],
               IF pay THEN {"wr1", "sigw"} ELSE {}, "r_fcopy")
 
@@ -244,8 +246,9 @@ RFRelock(s) ==
         n == Len(Cat(SubSeq(s.l.snap, 1, s.l.cpd)))
         stop == s.l.cpd < Len(s.l.snap)
         s1 == [s EXCEPT !.p = tk.p, !.rem = @ \o tk.units, !.bad = @ \cup tk.bad,
+                        !.drop = @ \o tk.drop,
                         !.now = @ \cup (IF told THEN {"uncl"} ELSE {}),
-                        !.l.ret = @ + n, !.l.len = @ - n,
+                        !.l.ret = @ + n, !.l.len = IF tk.pkt THEN 0 ELSE @ - n,
                         !.l.wwr = @ \/ tk.wake, !.l.snap = <<>>, !.l.cpd = 0]
     IN IF stop THEN ROut([s1 EXCEPT !.l.err = IF s1.l.ret = 0 THEN "EFAULT" ELSE @])
        ELSE IF s1.l.len = 0 \/ Empty(s1.p) THEN ROut(s1)
@@ -723,7 +726,9 @@ F_Read(t) ==
            cap == IF FIX_RESERVE THEN L[t].rsv ELSE Role[t].n
            most == Min(Min(L[t].len, cap), left)
        IN \E k \in (IF most = 0 THEN {0} ELSE IF Role[t].sock THEN 1..most ELSE {most}) :
-          L' = [L EXCEPT ![t].stg = [i \in 1..k |-> <<Unit(t, L[t].sav + i)>>],
+          \E z \in (IF Role[t].zb /\ k + 1 <= cap THEN BOOLEAN ELSE {FALSE}) :
+          L' = [L EXCEPT ![t].stg = (IF z THEN <<<<>>>> ELSE <<>>)
+                                    \o [i \in 1..k |-> <<Unit(t, L[t].sav + i)>>],
                          ![t].sav = IF Role[t].loop THEN @ ELSE @ + k,
                          ![t].ret = k]
     /\ Go(t, "f_link")

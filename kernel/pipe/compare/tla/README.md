@@ -45,6 +45,18 @@ fairness, so that only a holder that never lets go keeps someone out, not
 an unlucky schedule of an unfair mutex. kernel/pipe/mainline's
 configurations run with all three.
 
+## Packets and empty buffers
+
+A write() of a task whose role has `pkt` (a write end opened O_DIRECT)
+makes one packet per page (`PBuf`, never merged into); a read() takes
+the packet at the tail whole, what didn't fit is gone (`drop`, counted
+as taken out for `Integrity` but not as read), and ends; the batch of a
+read that faults is a packet alone, and stops at a packet or an empty
+buffer behind its first one (`Batch`, pipe_copy_tail_fault()). A splice
+source whose role has `zb` may hand out an empty buffer as well, which a
+read takes out without a byte and goes on; nothing faults on it. `pkt`,
+`pktf`, `zb`, `lzb`.
+
 ## open() of a FIFO
 
 A task of kind `o` opens the end `oe` (rd, wr, rdwr) of a FIFO it
