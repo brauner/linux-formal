@@ -219,7 +219,7 @@ L0 == [op |-> 0, nx |-> 0, src |-> <<>>, opu |-> <<>>, len |-> 0,
        snap |-> <<>>, cpd |-> 0, rsv |-> 0, stg |-> <<>>, sav |-> 0,
        post |-> {}, after |-> "", nwk |-> FALSE, nsp |-> 0, io |-> 0,
        vp |-> <<>>, vmax |-> 0, retry |-> "",
-       tu |-> -1, tm |-> -1, kill |-> FALSE,
+       tu |-> -1, tm |-> -1, kill |-> FALSE, sig |-> FALSE,
        stk |-> <<>>, cpd0 |-> 0, got |-> <<>>]
 
 \* Where an operation starts.
@@ -265,7 +265,32 @@ S0(t) == [t |-> t, p |-> p, l |-> L[t], now |-> {}, app |-> <<>>,
 Hold(s, nxt) == [s EXCEPT !.nxt = nxt]
 
 \* Go to "post" for the wakeups after the unlock, then to after.
-Unlock(s, W, after) == [s EXCEPT !.l.post = W, !.l.after = after, !.nxt = "post"]
+\* Non-fatal signals (row 28 of the coverage).  A task with Role.sig takes
+\* signals whose handler doesn't ask for SA_RESTART.  Where the code looks
+\* at signal_pending() with the pipe locked before it waits for room
+\* (anon_pipe_write(), wait_for_space(), opipe_prep()), a pending signal
+\* ends the call there: with what it has done, or -EINTR.  The waits for
+\* data look at it in wait_event_interruptible*() (Wait); the waits that
+\* return -ERESTARTNOINTR (pipe_wait_unclaimed(), pipe_wait_unreserved()) go
+\* on as if nothing happened.
+SigWaitPcs == {"w_wait", "f_wait", "v_wait", "t_wait"}
+RestartPcs == {"z_wcl", "z_wrs", "r_wcl"}
+SigRet(w) == CASE w = "w_wait" -> "w_ret" [] w = "f_wait" -> "f_ret"
+                [] w = "v_wait" -> "v_ret" [] OTHER -> "t_ret"
+Unlock(s, W, after) ==
+    IF after \in SigWaitPcs /\ s.l.sig
+    THEN [s EXCEPT !.l.post = W, !.l.after = SigRet(after), !.nxt = "post",
+                   !.l.err = IF s.l.ret > 0 THEN "" ELSE "EINTR",
+                   !.p.rw = IF s.l.cnt THEN @ - 1 ELSE @, !.l.cnt = FALSE]
+    ELSE [s EXCEPT !.l.post = W, !.l.after = after, !.nxt = "post"]
+
+\* The signal: it wakes the task from a wait in the kernel.
+SigEnv(t) ==
+    /\ Role[t].sig /\ ~L[t].sig /\ pc[t] \notin {"done", "fin"}
+    /\ L' = [L EXCEPT ![t].sig = TRUE]
+    /\ q' = DeqAll(q, t)
+    /\ UNCHANGED <<pc, p, ev, sg, h>>
+CanSig(t) == Role[t].sig /\ ~L[t].sig /\ pc[t] \notin {"done", "fin"}
 
 Commit(t, s) ==
     LET wk == Wakes(q, ev, sg, s.p, s.now)
@@ -357,8 +382,14 @@ Wait(t, qn, ex, ok, pp, okpc, intrpc) ==
     /\ p' = pp
     /\ IF ok THEN Go(t, okpc) /\ UNCHANGED q
        ELSE IF L[t].kill THEN Go(t, intrpc) /\ UNCHANGED q
+       ELSE IF L[t].sig /\ pc[t] \in RestartPcs THEN q' = Enq(q, qn, t, ex) /\ UNCHANGED pc
+       ELSE IF L[t].sig THEN Go(t, intrpc) /\ UNCHANGED q
        ELSE q' = Enq(q, qn, t, ex) /\ UNCHANGED pc
-    /\ UNCHANGED <<L, ev, sg, h>>
+    \* a wait that restarts the system call for a signal goes on: the
+    \* handler has run and userspace sees nothing of it
+    /\ L' = IF ~ok /\ ~L[t].kill /\ L[t].sig /\ pc[t] \in RestartPcs
+             THEN [L EXCEPT ![t].sig = FALSE] ELSE L
+    /\ UNCHANGED <<ev, sg, h>>
 
 \* wait_event*(pipe->wr_wait, pipe_writable(pipe)), whose return value
 \* everybody ignores.  With Torn the two loads of pipe_writable() are two
@@ -382,7 +413,7 @@ RoomWait2(t, waitpc, okpc) ==
         m == IF L[t].tm >= 0 THEN L[t].tm ELSE p.maxu
         ok == u < m \/ p.readers = 0
     IN /\ L' = [L EXCEPT ![t].tu = -1, ![t].tm = -1]
-       /\ IF ok \/ L[t].kill THEN q' = DeqAll(q, t) /\ Go(t, okpc)
+       /\ IF ok \/ L[t].kill \/ L[t].sig THEN q' = DeqAll(q, t) /\ Go(t, okpc)
           ELSE UNCHANGED q /\ Go(t, waitpc)
        /\ UNCHANGED <<p, ev, sg, h>>
 
@@ -522,7 +553,8 @@ ObsRec(t) ==
 \* start of a call, so that only someone else's page fault, I/O or source
 \* can stall for ever, not a task that stops making calls.
 FairEnv(t, K) ==
-    {k \in K : (k \notin Unfair) \/ (t = ALONE /\ k # "kill") \/ (ALONE # "none" /\ k = "begin")}
+    {k \in K \ {"sig"} : (k \notin Unfair) \/ (t = ALONE /\ k # "kill")
+                          \/ (ALONE # "none" /\ k = "begin")}
 
 RetPcs == {"w_ret", "r_ret", "d_ret", "f_ret", "v_ret", "t_ret", "z_ret"}
 \* What epoll_wait() (EPOLLET), poll() or SIGIO told a caller that doesn't

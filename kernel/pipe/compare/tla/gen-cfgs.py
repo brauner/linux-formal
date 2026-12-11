@@ -60,7 +60,9 @@ def write_mc(d, mod, name, lay):
              "RoleDef == [t \\in TasksDef |->"]
     first = True
     for t, r in tasks.items():
-        lines.append("    %s t = \"%s\" -> %s" % ("CASE" if first else "  []", t, uio.role(r)))
+        lines.append("    %s t = \"%s\" -> %s" % ("CASE" if first else "  []", t,
+                                                    uio.role(r)[:-1] + ", sig |-> %s]"
+                                                    % tla_val(r.get("sig", False))))
         first = False
     lines[-1] += "]"
     lines.append("UnfairDef == {%s}" % ", ".join('"%s"' % u for u in lay.get("unfair", ["kill"])))
@@ -147,6 +149,11 @@ def main():
                                             ALONE=c.get("alone", "none")))
             used.add(c["layout"])
             n += 1
+        # row 28: signals
+        for name, c in sig_configs().items():
+            write_cfg(d, mod, name, c, dict(EXTRA, OBS=c.get("obs", False)))
+            used.add(c["layout"])
+            n += 1
         # kernel/pipe/mainline's configurations
         for name, c in mainline_configs(model).items():
             write_cfg(d, mod, name, c, dict(EXTRA, LOCK_FIFO=c["lock_fifo"]))
@@ -192,6 +199,36 @@ MLAYOUTS = {
         slots=2, track=False, unfair=["kill"],
         tasks=dict(f1=R("f", 2, sock=True, ops=2), r1=R("r", 1, ops=0), w1=R("w", 1))),
 }
+# Row 28 of the coverage: non-fatal signals without SA_RESTART.
+def S(r):
+    return dict(r, sig=True)
+SIGLAYOUTS = {
+    "sigrd": dict(
+        desc="a write() of 3 units; a read() of 1 unit that may fault, once; a read() of 2 "
+             "units until EOF that takes signals without SA_RESTART and reads again after "
+             "-EINTR; 2 slots",
+        slots=2, tasks=dict(w1=R("w", 3), r1=R("r", 1, ops=1, flt="slow"),
+                            r2=S(R("r", 2, ops=0)))),
+    "sigwr": dict(
+        desc="two splice()s of 1 unit into the pipe from a socket with 1 unit, the second "
+             "gets EOF; a write() of 2 units that takes signals; a read() of 1 unit until "
+             "EOF; 2 slots",
+        slots=2, tasks=dict(f1=R("f", 1, ops=2, src=1, sock=True), w1=S(R("w", 2)),
+                            r1=R("r", 1, ops=0))),
+    "sigsp": dict(
+        desc="a write() of 3 units; a read() of 1 unit that may fault, once; a splice() of "
+             "2 units out of the pipe until EOF that takes signals; 2 slots",
+        slots=2, tasks=dict(w1=R("w", 3), r1=R("r", 1, ops=1, flt="slow"),
+                            d1=S(R("d", 2, ops=0)))),
+    "sigfl": dict(
+        desc="a splice() of 2 units into the pipe from a file with 2 units that takes "
+             "signals; a write() of 2 units that may fault; a read() of 1 unit until EOF; "
+             "2 slots",
+        slots=2, tasks=dict(f1=S(R("f", 2, src=2)), w1=R("w", 2, flt="slow"),
+                            r1=R("r", 1, ops=0))),
+}
+MLAYOUTS.update(SIGLAYOUTS)
+
 SLEEPER = {"starve": "w1", "starve3": "w1", "starver": "w1", "starvea": "w1",
            "starvev": "v1", "starvet": "t1", "starvef": "w1"}
 CALM = {"calmw": ["w1", "r1"], "calmv": ["v1", "r1"], "calmt": ["t1", "r1"],
@@ -248,6 +285,20 @@ def mainline_configs(model):
                 ("starvev_witness_donev1", "NeverDone_v1", "vmsplice() gets through", False),
                 ("starvet_witness_donet1", "NeverDone_t1", "tee() gets through", False)]:
             add(name, fifo, invs=[inv], expect="violation: witness, %s (mainline: %s)" % (what, name))
+    return out
+
+
+def sig_configs():
+    """Row 28: the invariants, the outcomes and NoLostWakeup of the layouts
+    with signals, for every model."""
+    out = {}
+    for lay in SIGLAYOUTS:
+        base = dict(layout=lay, sw=FIXED, fifo=None)
+        out[lay + "_safe"] = dict(base, invs=SHARED_INVS, props=[], spec=None,
+                                  deadlock=True, expect="pass: the invariants, no deadlock")
+        out[lay + "_obs"] = dict(base, invs=["TypeOK"], props=[], spec=None,
+                                 deadlock=False, obs=True,
+                                 expect="pass: prints the outcomes")
     return out
 
 

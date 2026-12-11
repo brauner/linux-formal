@@ -274,7 +274,9 @@ DHas(s) ==
         ELSE IF s0.l.kill THEN DDone([s0 EXCEPT !.l.err = "ERESTARTSYS"])
         ELSE \* pipe_wait_readable(), the writers are told first
              [s0 EXCEPT !.now = @ \cup (IF s0.l.nwk THEN {"wr1", "sigw"} ELSE {}),
-                        !.l.nwk = FALSE, !.l.post = {}, !.l.after = "d_wait", !.nxt = "post"]
+                        !.l.nwk = FALSE, !.l.post = {},
+                        !.l.after = IF s.l.sig THEN "d_ret" ELSE "d_wait",
+                        !.l.err = IF s.l.sig THEN "EINTR" ELSE @, !.nxt = "post"]
 
 \* splice_from_pipe_next() from the top: a pending signal ends it first.
 DNext(s) == IF s.l.kill THEN DDone([s EXCEPT !.l.err = "ERESTARTSYS"]) ELSE DHas(s)
@@ -544,7 +546,7 @@ W_Ret(t) ==
                  ELSE IF l.src # <<>> THEN "w_lock"        \* -ERESTARTSYS: restart
                  ELSE NextOp(t)
        IN /\ Go(t, go)
-          /\ L' = [L EXCEPT ![t].got = <<>>, ![t].ret = 0, ![t].err = "", ![t].split = FALSE,
+          /\ L' = [L EXCEPT ![t].got = <<>>, ![t].sig = FALSE, ![t].ret = 0, ![t].err = "", ![t].split = FALSE,
                             ![t].flt = FALSE, ![t].wn = FALSE, ![t].mrev = FALSE,
                             ![t].retry = "w_lock"]
     /\ UNCHANGED <<p, q, ev, sg>>
@@ -575,7 +577,8 @@ R_Wait(t) ==
 \* wait_event_interruptible_exclusive() was interrupted: -ERESTARTSYS.
 R_Intr(t) ==
     /\ At(t, "r_intr")
-    /\ L' = [L EXCEPT ![t].err = "ERESTARTSYS"]
+    /\ L' = [L EXCEPT ![t].err = IF L[t].kill THEN "ERESTARTSYS" ELSE "EINTR",
+                       ![t].sig = FALSE]
     /\ Go(t, "r_ret")
     /\ UNCHANGED <<p, q, ev, sg, h>>
 
@@ -603,11 +606,11 @@ R_Ret(t) ==
            eof == l.ret = 0 /\ l.err = ""
            go == IF l.kill THEN "fin"
                  ELSE IF l.err = "EAGAIN" THEN EdgePc(t)
-                 ELSE IF l.err = "ERESTARTSYS" THEN "r_lock"
+                 ELSE IF l.err \in {"ERESTARTSYS", "EINTR"} THEN "r_lock"
                  ELSE IF eof /\ Role[t].ops = 0 THEN "fin"
                  ELSE NextOp(t)
        IN /\ Go(t, go)
-          /\ L' = [L EXCEPT ![t].got = <<>>, ![t].ret = 0, ![t].err = "", ![t].flt = FALSE,
+          /\ L' = [L EXCEPT ![t].got = <<>>, ![t].sig = FALSE, ![t].ret = 0, ![t].err = "", ![t].flt = FALSE,
                             ![t].len = IF go = "r_lock" \/ go \in {"e_wait", "e_poll", "e_sig"}
                                        THEN Role[t].n ELSE 0]
     /\ UNCHANGED <<p, q, ev, sg, h>>
@@ -652,11 +655,11 @@ D_Ret(t) ==
            go == IF l.kill THEN "fin"
                  ELSE IF l.err = "EAGAIN" THEN EdgePc(t)
                  \* ->write_iter() failed: the caller tries again
-                 ELSE IF l.err \in {"ERESTARTSYS", "EIO"} THEN "d_lock"
+                 ELSE IF l.err \in {"ERESTARTSYS", "EIO", "EINTR"} THEN "d_lock"
                  ELSE IF eof /\ Role[t].ops = 0 THEN "fin"
                  ELSE NextOp(t)
        IN /\ Go(t, go)
-          /\ L' = [L EXCEPT ![t].got = <<>>, ![t].err = "", ![t].nsp = 0, ![t].len = Role[t].n,
+          /\ L' = [L EXCEPT ![t].got = <<>>, ![t].sig = FALSE, ![t].err = "", ![t].nsp = 0, ![t].len = Role[t].n,
                             ![t].nwk = FALSE]
     /\ UNCHANGED <<p, q, ev, sg, h>>
 
@@ -707,13 +710,13 @@ F_Ret(t) ==
            go == IF l.kill THEN "fin"
                  ELSE IF l.err = "EPIPE" THEN "fin"
                  ELSE IF l.err = "EAGAIN" THEN EdgePc(t)
-                 ELSE IF l.err = "ERESTARTSYS" THEN "f_lock"
+                 ELSE IF l.err \in {"ERESTARTSYS", "EINTR"} THEN "f_lock"
                  \* a short count while the source has more: the pipe is full
                  ELSE IF l.ret > 0 /\ l.ret < l.len /\ Role[t].nb
                          /\ (Role[t].loop \/ l.sav < Role[t].src) THEN EdgePc(t)
                  ELSE NextOp(t)
        IN /\ Go(t, go)
-          /\ L' = [L EXCEPT ![t].got = <<>>, ![t].err = "", ![t].ret = 0, ![t].retry = "f_lock"]
+          /\ L' = [L EXCEPT ![t].got = <<>>, ![t].sig = FALSE, ![t].err = "", ![t].ret = 0, ![t].retry = "f_lock"]
     /\ UNCHANGED <<p, q, ev, sg, h>>
 
 \* ---- vmsplice() to the pipe ---------------------------------------------
@@ -769,7 +772,7 @@ V_Ret(t) ==
                  ELSE IF l.src # <<>> THEN "v_lock"
                  ELSE NextOp(t)
        IN /\ Go(t, go)
-          /\ L' = [L EXCEPT ![t].got = <<>>, ![t].err = "", ![t].ret = 0, ![t].opu = l.src,
+          /\ L' = [L EXCEPT ![t].got = <<>>, ![t].sig = FALSE, ![t].err = "", ![t].ret = 0, ![t].opu = l.src,
                             ![t].retry = "v_lock"]
     /\ UNCHANGED <<p, q, ev, sg>>
 
@@ -822,11 +825,11 @@ T_Ret(t) ==
            go == IF l.kill THEN "fin"
                  ELSE IF l.err = "EPIPE" THEN "fin"
                  ELSE IF l.err = "EAGAIN" THEN EdgePc(t)
-                 ELSE IF l.err = "ERESTARTSYS" THEN "t_prep"
+                 ELSE IF l.err \in {"ERESTARTSYS", "EINTR"} THEN "t_prep"
                  ELSE IF l.len > 0 /\ Role[t].nb THEN EdgePc(t)
                  ELSE NextOp(t)
        IN /\ Go(t, go)
-          /\ L' = [L EXCEPT ![t].got = <<>>, ![t].err = "", ![t].ret = 0, ![t].retry = "t_prep"]
+          /\ L' = [L EXCEPT ![t].got = <<>>, ![t].sig = FALSE, ![t].err = "", ![t].ret = 0, ![t].retry = "t_prep"]
     /\ UNCHANGED <<p, q, ev, sg, h>>
 
 \* ---- F_SETPIPE_SZ -------------------------------------------------------
@@ -860,7 +863,7 @@ Z_Ret(t) ==
                  ELSE IF l.err = "EBUSY" /\ Role[t].nb THEN EdgePc(t)
                  ELSE NextOp(t)
        IN /\ Go(t, go)
-          /\ L' = [L EXCEPT ![t].got = <<>>, ![t].err = "", ![t].retry = "z_lock"]
+          /\ L' = [L EXCEPT ![t].got = <<>>, ![t].sig = FALSE, ![t].err = "", ![t].retry = "z_lock"]
     /\ UNCHANGED <<p, q, ev, sg, h>>
 
 \* ---- waiting without blocking: epoll, poll() and SIGIO -------------------
@@ -971,8 +974,9 @@ EnvStep(t, kind) ==
       [] kind = "io"    -> D_IO(t)
       [] kind = "src"   -> F_Read(t)
       [] kind = "kill"  -> Kill(t)
+      [] kind = "sig"   -> SigEnv(t)
 
-EnvKinds == {"begin", "fault", "io", "src", "kill"}
+EnvKinds == {"begin", "fault", "io", "src", "kill", "sig"}
 
 Finished == /\ \A t \in Tasks : pc[t] = "done"
             /\ UNCHANGED vars
@@ -1020,6 +1024,7 @@ CanEnv(t, k) ==
       [] k = "fault" -> pc[t] \in {"w_fcopy", "r_fcopy", "v_get"}
       [] k = "io"    -> pc[t] = "d_io"
       [] k = "src"   -> pc[t] = "f_read"
+      [] k = "sig"   -> CanSig(t)
       [] k = "kill"  -> Role[t].kill /\ ~L[t].kill /\ pc[t] # "done"
 
 \* CanStep() and CanEnv() say when the actions are enabled: checked in the

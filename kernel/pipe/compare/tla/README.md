@@ -45,6 +45,30 @@ fairness, so that only a holder that never lets go keeps someone out, not
 an unlucky schedule of an unfair mutex. kernel/pipe/mainline's
 configurations run with all three.
 
+## Signals that aren't fatal
+
+A task whose role has `sig` takes signals whose handler doesn't ask for
+SA_RESTART (`SigEnv`, an environment step that may or may not happen).
+The signal wakes the task from a wait in the kernel, and the call ends
+where the code looks at it:
+
+- read(), and splice() out of the pipe, in the wait for data
+  (wait_event_interruptible*(), splice_from_pipe_next()): -EINTR, as a
+  read that waits has read nothing yet;
+- write(), splice() and vmsplice() into the pipe, and tee(), with the pipe
+  locked before they wait for room (anon_pipe_write(), wait_for_space(),
+  opipe_prep()): what they have done, or -EINTR;
+- the waits for a claim or a reservation to go
+  (pipe_wait_unclaimed(), pipe_wait_unreserved(), the series and the
+  design): -ERESTARTNOINTR, the call is restarted and goes on waiting;
+- the pipe mutex of mainline (mutex_lock()) and the killable lock of the
+  series: not at all.
+
+A task that got -EINTR calls again. With SA_RESTART userspace would see
+nothing but the counts of calls that had done something, so the models
+show the case that tells the waits apart. The layouts `sigrd`, `sigwr`,
+`sigsp` and `sigfl` have `_safe` and `_obs` configurations.
+
 ## The projection
 
 `obs[t].s`: every call of t that returns a count to userspace, with the
