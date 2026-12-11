@@ -88,8 +88,8 @@ it.
   pipe_release()".
 - **M5, sleeps with the mutex held that the series keeps.** A task that
   sleeps with the pipe mutex held in an allocation, ->confirm() of a page
-  cache buffer, ->release() (lock_sock() of an SMC socket) or
-  cond_resched() keeps every other task that wants the mutex waiting, in
+  cache buffer or ->release() (lock_sock() of an SMC socket), and in
+  mainline also in cond_resched(), keeps every other task that wants the mutex waiting, in
   mainline and in the series alike (`lhsw`, `lhsr`: the same `_alone_`
   verdicts in both, evidence by blame.py: the others at their lock steps,
   the sleeper at `hs`). Not a difference between mainline and the series:
@@ -185,6 +185,27 @@ it.
   went to sleep on an empty pipe never asks and C1 stays
   (evidence/turn/lclaim_alone_d1-seriesg2.txt, -seriesg1.txt).
   Intended by the fix; no other verdict and no outcome changes.
+
+The series under check is now the folded series (`series/`, with the
+fixes of T1 and T2); rows keyed `base-series` or `series-design` that
+were written before it describe the series before the fixes, whose runs
+are now `seriespre/` (`base-seriespre`, `series-seriespre`).
+
+- **C2, an io_uring read starves next to a claimer that retries at
+  once.** io_uring reads a pipe with IOCB_NOWAIT, arms a poll on -EAGAIN
+  and retries when woken; a non-blocking reader never asks for a turn,
+  so a splice() whose ->write_iter() keeps failing and that is retried
+  at once can claim the tail again before every retry. Mainline's read
+  takes the mutex with mutex_lock() for IOCB_NOWAIT too and gets a turn
+  between the retries. Layout `iourc` (`iourc_c1` passes in mainline,
+  fails in the series before and after the fixes and in the design);
+  evidence/turn/iourc_c1-series.txt. Open.
+- **E2, E1 stays for aio and io-wq.** aio_rw_done() and
+  io_fixup_restart_res() turn every restart code into -EINTR, so an aio
+  read (or io_uring's blocking read in io-wq, cancelled) next to a
+  claimed tail completes with -EINTR where mainline waited on the mutex.
+  Layout `aiord` (`aiord_e1`); a property only, `aiord_obs` has no
+  difference; evidence/turn/aiord_e1-series.txt. Open.
 
 ## Pre-existing, in all three models
 
@@ -454,6 +475,94 @@ it.
 | `tee:base-seriesg1a` | as `tee:base-series` | the variant keeps the series' change |
 | `tee:base-seriesg2` | as `tee:base-series` | the variant keeps the series' change |
 | `tee:base-seriesg2a` | as `tee:base-series` | the variant keeps the series' change |
+| `aiord:base-design` | open (E2) | E1 stays for aio and io-wq: their restart codes complete the read with -EINTR next to a claimed tail; a property only (evidence/turn/aiord_e1-series.txt) |
+| `aiord:base-series` | open (E2) | E1 stays for aio and io-wq: their restart codes complete the read with -EINTR next to a claimed tail; a property only (evidence/turn/aiord_e1-series.txt) |
+| `aiord:base-seriesg1` | open (E2) | E1 stays for aio and io-wq: their restart codes complete the read with -EINTR next to a claimed tail; a property only (evidence/turn/aiord_e1-series.txt) |
+| `aiord:base-seriesg1a` | open (E2) | E1 stays for aio and io-wq: their restart codes complete the read with -EINTR next to a claimed tail; a property only (evidence/turn/aiord_e1-series.txt) |
+| `aiord:base-seriesg1ai` | open (E2) | E1 stays for aio and io-wq: their restart codes complete the read with -EINTR next to a claimed tail; a property only (evidence/turn/aiord_e1-series.txt) |
+| `aiord:base-seriesg2` | open (E2) | E1 stays for aio and io-wq: their restart codes complete the read with -EINTR next to a claimed tail; a property only (evidence/turn/aiord_e1-series.txt) |
+| `aiord:base-seriesg2a` | open (E2) | E1 stays for aio and io-wq: their restart codes complete the read with -EINTR next to a claimed tail; a property only (evidence/turn/aiord_e1-series.txt) |
+| `aiord:base-seriesg2ac` | open (E2) | E1 stays for aio and io-wq: their restart codes complete the read with -EINTR next to a claimed tail; a property only (evidence/turn/aiord_e1-series.txt) |
+| `aiord:base-seriesg2ai` | open (E2) | E1 stays for aio and io-wq: their restart codes complete the read with -EINTR next to a claimed tail; a property only (evidence/turn/aiord_e1-series.txt) |
+| `aiord:base-seriespre` | as `aiord:base-series` before the fixes were folded | the series before the fixes |
+| `aiord:series-seriesg1ax` | artifact | with `"x"` the property looks at the wait's last look, not at the step that turns the restart of an aio read into -EINTR |
+| `aiord:series-seriesg2ax` | artifact | with `"x"` the property looks at the wait's last look, not at the step that turns the restart of an aio read into -EINTR |
+| `big:base-seriespre` | as `big:base-series` before the fixes were folded | the series before the fixes |
+| `edge:base-seriespre` | as `edge:base-series` before the fixes were folded | the series before the fixes |
+| `efault:base-seriespre` | as `efault:base-series` before the fixes were folded | the series before the fixes |
+| `eturn:base-seriespre` | as `eturn:base-series` before the fixes were folded | the series before the fixes |
+| `eturn:series-design` | T1 | E1 (also for tee() and splice() between pipes) without the fix; the folded series has it |
+| `eturn:series-seriesg2ac` | T1, the rule on pipe_claimed() after the wait | -EINTR with data once a claim ended (not the folded rule) |
+| `eturn:series-seriespre` | T1 | E1 (also for tee() and splice() between pipes) without the fix; the folded series has it |
+| `fill:base-seriespre` | as `fill:base-series` before the fixes were folded | the series before the fixes |
+| `fshort:base-seriespre` | as `fshort:base-series` before the fixes were folded | the series before the fixes |
+| `iourc:base-design` | open (C2) | an io_uring read starves next to a splice() that keeps failing and is retried at once (evidence/turn/iourc_c1-series.txt) |
+| `iourc:base-series` | open (C2) | an io_uring read starves next to a splice() that keeps failing and is retried at once (evidence/turn/iourc_c1-series.txt) |
+| `iourc:base-seriespre` | as `iourc:base-series` before the fixes were folded | the series before the fixes |
+| `kill:base-seriespre` | as `kill:base-series` before the fixes were folded | the series before the fixes |
+| `lclaim:base-seriespre` | as `lclaim:base-series` before the fixes were folded | the series before the fixes |
+| `lclaim:series-seriesg1` | T2 | `lclaim_alone_d1`: lclaim_alone_d1: series pass, seriesg1 violation |
+| `lclaim:series-seriesg2` | T2 | `lclaim_alone_d1`: lclaim_alone_d1: series pass, seriesg2 violation |
+| `lclaim:series-seriespre` | T2 | `lclaim_alone_d1`: lclaim_alone_d1: series pass, seriespre violation |
+| `lfifo:base-seriespre` | as `lfifo:base-series` before the fixes were folded | the series before the fixes |
+| `lfill:base-seriespre` | as `lfill:base-series` before the fixes were folded | the series before the fixes |
+| `lmix:base-seriespre` | as `lmix:base-series` before the fixes were folded | the series before the fixes |
+| `lnbrd:base-seriespre` | as `lnbrd:base-series` before the fixes were folded | the series before the fixes |
+| `lpass2:base-seriespre` | as `lpass2:base-series` before the fixes were folded | the series before the fixes |
+| `lquery:base-seriespre` | as `lquery:base-series` before the fixes were folded | the series before the fixes |
+| `lrd:base-seriespre` | as `lrd:base-series` before the fixes were folded | the series before the fixes |
+| `lrw:base-seriespre` | as `lrw:base-series` before the fixes were folded | the series before the fixes |
+| `lshort:base-seriespre` | as `lshort:base-series` before the fixes were folded | the series before the fixes |
+| `lsigfrz:base-seriespre` | as `lsigfrz:base-series` before the fixes were folded | the series before the fixes |
+| `lteefrz:base-design` | by design (M4) | a stop or freeze of a splice() to another pipe waits in mainline behind the holder of the mutex in a page fault |
+| `lteefrz:base-series` | by design (M4) | a stop or freeze of a splice() to another pipe waits in mainline behind the holder of the mutex in a page fault |
+| `lteefrz:base-seriesg1` | by design (M4) | a stop or freeze of a splice() to another pipe waits in mainline behind the holder of the mutex in a page fault |
+| `lteefrz:base-seriesg1a` | by design (M4) | a stop or freeze of a splice() to another pipe waits in mainline behind the holder of the mutex in a page fault |
+| `lteefrz:base-seriesg1ai` | by design (M4) | a stop or freeze of a splice() to another pipe waits in mainline behind the holder of the mutex in a page fault |
+| `lteefrz:base-seriesg1ax` | by design (M4) | a stop or freeze of a splice() to another pipe waits in mainline behind the holder of the mutex in a page fault |
+| `lteefrz:base-seriesg2` | by design (M4) | a stop or freeze of a splice() to another pipe waits in mainline behind the holder of the mutex in a page fault |
+| `lteefrz:base-seriesg2a` | by design (M4) | a stop or freeze of a splice() to another pipe waits in mainline behind the holder of the mutex in a page fault |
+| `lteefrz:base-seriesg2ac` | by design (M4) | a stop or freeze of a splice() to another pipe waits in mainline behind the holder of the mutex in a page fault |
+| `lteefrz:base-seriesg2ai` | by design (M4) | a stop or freeze of a splice() to another pipe waits in mainline behind the holder of the mutex in a page fault |
+| `lteefrz:base-seriesg2ax` | by design (M4) | a stop or freeze of a splice() to another pipe waits in mainline behind the holder of the mutex in a page fault |
+| `lteefrz:base-seriespre` | as `lteefrz:base-series` before the fixes were folded | the series before the fixes |
+| `ltorn:base-seriespre` | as `ltorn:base-series` before the fixes were folded | the series before the fixes |
+| `lvmsr:base-seriespre` | as `lvmsr:base-series` before the fixes were folded | the series before the fixes |
+| `nomemm:base-seriespre` | as `nomemm:base-series` before the fixes were folded | the series before the fixes |
+| `p2pc:base-design` | open (C1) | C1 for tee() and splice() between pipes in the design; the folded series fixes it (T2) (evidence/turn/teec_c1-seriespre.txt) |
+| `p2pc:base-seriespre` | as `p2pc:base-series` before the fixes were folded | the series before the fixes |
+| `p2pc:series-design` | T2 | C1 for tee() and splice() between pipes in the design; the folded series fixes it (T2) (evidence/turn/teec_c1-seriespre.txt) |
+| `p2pc:series-seriespre` | T2 | C1 for tee() and splice() between pipes in the series before the fixes; the folded series fixes it (T2) (evidence/turn/teec_c1-seriespre.txt) |
+| `poll:base-seriespre` | as `poll:base-series` before the fixes were folded | the series before the fixes |
+| `pollfirst:base-seriespre` | as `pollfirst:base-series` before the fixes were folded | the series before the fixes |
+| `resizenb:base-seriespre` | as `resizenb:base-series` before the fixes were folded | the series before the fixes |
+| `rw:base-seriespre` | as `rw:base-series` before the fixes were folded | the series before the fixes |
+| `short:base-seriespre` | as `short:base-series` before the fixes were folded | the series before the fixes |
+| `sigfl:base-seriespre` | as `sigfl:base-series` before the fixes were folded | the series before the fixes |
+| `sigfrz:base-seriespre` | as `sigfrz:base-series` before the fixes were folded | the series before the fixes |
+| `sigfrz:series-design` | T1 | E1 (also for tee() and splice() between pipes) without the fix; the folded series has it |
+| `sigfrz:series-seriespre` | T1 | E1 (also for tee() and splice() between pipes) without the fix; the folded series has it |
+| `sighand:base-seriespre` | as `sighand:base-series` before the fixes were folded | the series before the fixes |
+| `sighand:series-design` | T1 | E1 (also for tee() and splice() between pipes) without the fix; the folded series has it |
+| `sighand:series-seriespre` | T1 | E1 (also for tee() and splice() between pipes) without the fix; the folded series has it |
+| `sigio:base-seriespre` | as `sigio:base-series` before the fixes were folded | the series before the fixes |
+| `sigrd:base-seriespre` | as `sigrd:base-series` before the fixes were folded | the series before the fixes |
+| `sigrd:series-design` | T1 | E1 (also for tee() and splice() between pipes) without the fix; the folded series has it |
+| `sigrd:series-seriespre` | T1 | E1 (also for tee() and splice() between pipes) without the fix; the folded series has it |
+| `sigwr:base-seriespre` | as `sigwr:base-series` before the fixes were folded | the series before the fixes |
+| `tee:base-seriespre` | as `tee:base-series` before the fixes were folded | the series before the fixes |
+| `teec:base-design` | open (C1) | C1 for tee() and splice() between pipes in the design; the folded series fixes it (T2) (evidence/turn/teec_c1-seriespre.txt) |
+| `teec:base-seriespre` | as `teec:base-series` before the fixes were folded | the series before the fixes |
+| `teec:series-design` | T2 | C1 for tee() and splice() between pipes in the design; the folded series fixes it (T2) (evidence/turn/teec_c1-seriespre.txt) |
+| `teec:series-seriespre` | T2 | C1 for tee() and splice() between pipes in the series before the fixes; the folded series fixes it (T2) (evidence/turn/teec_c1-seriespre.txt) |
+| `teefrz:base-design` | open (E1) | E1 (also for tee() and splice() between pipes) without the fix; the folded series has it |
+| `teefrz:base-seriespre` | as `teefrz:base-series` before the fixes were folded | the series before the fixes |
+| `teefrz:series-design` | T1 | E1 (also for tee() and splice() between pipes) without the fix; the folded series has it |
+| `teefrz:series-seriespre` | T1 | E1 (also for tee() and splice() between pipes) without the fix; the folded series has it |
+| `teesig:base-design` | open (E1) | E1 (also for tee() and splice() between pipes) without the fix; the folded series has it |
+| `teesig:base-seriespre` | as `teesig:base-series` before the fixes were folded | the series before the fixes |
+| `teesig:series-design` | T1 | E1 (also for tee() and splice() between pipes) without the fix; the folded series has it |
+| `teesig:series-seriespre` | T1 | E1 (also for tee() and splice() between pipes) without the fix; the folded series has it |
 | `lclaim:series-design` | - | (no difference: C1 is in both) |
 | `lrw:series-design` | open (D2) | `lrw_alone_w1`: the series passes, the design fails. Two writes that start on an empty pipe both reserve in the design (W1); the write of 3 units can't merge its first unit into the buffer of the write of 1 unit, which wasn't there when it reserved, so it needs one slot more than in the series, and a read() that claimed the other slot and sits in its page fault keeps it waiting (trace: the design's lasso, w1 at `w_wait`, r1 at `r_fcopy`). In the series the 3-unit write merges and is done without the reader |
 | `fill:series-design` | by design (D1) | the order of a splice's and a write's data relative to the reads (fill-1, fill-2 of evidence/series-design) |

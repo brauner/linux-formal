@@ -11,7 +11,8 @@ checked.
 Tree: work.pipe.mutex.legible at a5847e22f0ed. The memory model is the
 one of vfs/master 55b53566aca7, which the series doesn't touch. Every
 test quotes the code it encodes with the line numbers of a5847e22f0ed.
-The tests were first written for work.pipe.mutex at 1410865e2680; since
+The tests were first written for work.pipe.mutex at 1410865e2680 (legacy
+now, frozen at 4534f264f9b1, the same tree re-signed); since
 then the end of a claim and the end of a reservation wake up with the
 pipe locked, room_waiters is an atomic_t that is changed with the pipe
 locked instead of under the lock of pipe->wr_wait, and

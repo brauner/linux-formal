@@ -1,5 +1,8 @@
 # TLC 2.19, jens, 2 workers and an 8g heap per configuration, 2026-12-11
 config                     expected   result     states     time     check
+aiord_e1                   compare    violation  569        01s      -
+aiord_obs                  pass       pass       18403      04s      ok
+aiord_safe                 pass       pass       9874       03s      ok
 big_fixed                  pass       pass       57023      12s      ok
 big_obs                    pass       pass       57023      11s      ok
 big_safe                   pass       pass       57023      11s      ok
@@ -199,7 +202,7 @@ lshort_done_r1             compare    violation  5291       04s      -
 lshort_done_v1             compare    violation  5730       05s      -
 lshort_fixed               pass       pass       7043       06s      ok
 lshort_live                pass       pass       7043       06s      ok
-lsigfrz_served             compare    pass       106248     35s      -
+lsigfrz_served             compare    pass       106248     36s      -
 lspl_alone_f1              compare    pass       25961      09s      -
 lspl_alone_r1              compare    violation  8610       04s      -
 lspl_alone_w0              compare    violation  10419      04s      -
@@ -216,6 +219,7 @@ ltee_done_r1               compare    violation  4554       04s      -
 ltee_done_t1               compare    violation  7889       04s      -
 ltee_fixed                 pass       pass       15664      11s      ok
 ltee_live                  pass       pass       15664      11s      ok
+lteefrz_served             compare    pass       32172      12s      -
 ltorn_alone_r1             compare    violation  320919     01min04s -
 ltorn_alone_w0             compare    violation  320867     01min04s -
 ltorn_alone_w1             compare    pass       1149852    07min13s -
@@ -395,6 +399,12 @@ starvev_wf                 violation  violation  45324      12s      ok
 tee_fixed                  pass       pass       7054       04s      ok
 tee_obs                    pass       pass       8901       04s      ok
 tee_safe                   pass       pass       7054       04s      ok
+teefrz_e1                  compare    pass       10377      04s      -
+teefrz_obs                 pass       pass       12027      04s      ok
+teefrz_safe                pass       pass       10377      04s      ok
+teesig_e1                  compare    pass       34634      06s      -
+teesig_obs                 pass       pass       50302      08s      ok
+teesig_safe                pass       pass       34634      06s      ok
 two_fixed                  pass       pass       2463       03s      ok
 two_obs                    pass       pass       2763       03s      ok
 two_safe                   pass       pass       2463       02s      ok

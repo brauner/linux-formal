@@ -1,5 +1,8 @@
 # TLC 2.19, jens, 2 workers and an 8g heap per configuration, 2026-12-11
 config                     expected   result     states     time     check
+aiord_e1                   compare    violation  752        02s      -
+aiord_obs                  pass       pass       17796      04s      ok
+aiord_safe                 pass       pass       9071       03s      ok
 big_fixed                  pass       pass       18949      04s      ok
 big_obs                    pass       pass       18949      04s      ok
 big_safe                   pass       pass       18949      02s      ok
@@ -79,6 +82,8 @@ getsz_obs                  pass       pass       1845       01s      ok
 getsz_safe                 pass       pass       1845       02s      ok
 hsw_obs                    pass       pass       5132       03s      ok
 hsw_safe                   pass       pass       5132       03s      ok
+iourc_c1                   compare    violation  10518      04s      -
+iourc_live                 pass       pass       12171      07s      ok
 kill_fixed                 pass       pass       148653     16s      ok
 kill_obs                   pass       pass       233377     22s      ok
 kill_safe                  pass       pass       148653     10s      ok
@@ -213,7 +218,7 @@ lshort_done_r1             compare    violation  10274      02s      -
 lshort_done_v1             compare    violation  10274      03s      -
 lshort_fixed               pass       pass       10274      06s      ok
 lshort_live                pass       pass       10274      06s      ok
-lsigfrz_served             compare    pass       64064      13s      -
+lsigfrz_served             compare    pass       64064      23s      -
 lspl_alone_f1              compare    pass       80710      18s      -
 lspl_alone_r1              compare    violation  18653      04s      -
 lspl_alone_w0              compare    violation  21886      04s      -
@@ -230,6 +235,7 @@ ltee_done_r1               compare    violation  18438      03s      -
 ltee_done_t1               compare    violation  20318      03s      -
 ltee_fixed                 pass       pass       21634      09s      ok
 ltee_live                  pass       pass       21634      10s      ok
+lteefrz_served             compare    pass       31358      13s      -
 ltorn_alone_r1             compare    violation  347694     01min05s -
 ltorn_alone_w0             compare    violation  382106     01min04s -
 ltorn_alone_w1             compare    pass       2114930    15min58s -
@@ -284,6 +290,8 @@ nomem_obs                  pass       pass       22752      05s      ok
 nomem_safe                 pass       pass       22752      04s      ok
 nomemm_obs                 pass       pass       304        01s      ok
 nomemm_safe                pass       pass       232        01s      ok
+p2pc_c1                    compare    violation  9481       04s      -
+p2pc_live                  pass       pass       11738      06s      ok
 pause_fifo                 pass       pass       8771       04s      ok
 pause_nlw                  pass       pass       8175       04s      ok
 pause_safe                 pass       pass       3427       03s      ok
@@ -440,6 +448,14 @@ tee_enabled                pass       pass       9664       06min37s ok
 tee_fixed                  pass       pass       9664       03s      ok
 tee_obs                    pass       pass       12216      02s      ok
 tee_safe                   pass       pass       9664       02s      ok
+teec_c1                    compare    violation  11616      04s      -
+teec_live                  pass       pass       13058      06s      ok
+teefrz_e1                  compare    violation  707        01s      -
+teefrz_obs                 pass       pass       10712      04s      ok
+teefrz_safe                pass       pass       9742       03s      ok
+teesig_e1                  compare    violation  1265       02s      -
+teesig_obs                 pass       pass       40934      08s      ok
+teesig_safe                pass       pass       26988      06s      ok
 two_enabled                pass       pass       3155       02h37min ok
 two_fixed                  pass       pass       3155       02s      ok
 two_obs                    pass       pass       3377       02s      ok

@@ -6,7 +6,8 @@ the branch work.pipe.mutex.legible.
 
 Tree: work.pipe.mutex.legible at a5847e22f0ed (code tip f28d08989b35) on
 vfs/master 55b53566aca7. The model was first written for work.pipe.mutex
-at 1410865e2680 (code tip 47ca7faf87c7); what changed since is in
+at 1410865e2680 (code tip 47ca7faf87c7), a branch that is legacy now, frozen
+at 4534f264f9b1 (the same tree, re-signed); what changed since is in
 [`tla/README.md`](tla/README.md).
 
 | Method | Directory | What it covers |

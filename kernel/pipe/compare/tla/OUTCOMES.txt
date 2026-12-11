@@ -1,4 +1,11 @@
 ######## base
+== aiord: 6 outcomes
+  r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.1} done | r2: r=2{w1.2 w1.3} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.1} done | r2: r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.3} done | r2: r=2{w1.1 w1.2} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.3} done | r2: r=2{w1.1 w1.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
 == big: 2 outcomes
   r1: r=1{w1.1} r=1{w1.2} r=1{w1.3} r=1{w1.4} r=1{w2.1} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | w2: w=1{w2.1} done
   r1: r=1{w2.1} r=1{w1.1} r=1{w1.2} r=1{w1.3} r=1{w1.4} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | w2: w=1{w2.1} done
@@ -530,6 +537,20 @@
   f1: f=1 done | r1: r=1{f1.1} r=1{t1.1} r=1{t1.2} r=0 done | t1: t=1 t=1 [epoll:out] done
   f1: f=1 done | r1: r=1{f1.1} r=1{t1.1} r=1{t1.2} r=0 done | t1: t=2 done
   f1: f=1 done | r1: r=1{t1.1} r=1{t1.2} r=1{f1.1} r=0 done | t1: t=2 done
+== teefrz: 3 outcomes
+  k1: k=1{w1.1} k=1{w1.2} done | r1: r=1{w1.3} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} k=1{w1.3} done | r1: r=1{w1.2} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} k=1{w1.3} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+== teesig: 9 outcomes
+  k1: [k!EINTR] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} [k!EINTR] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} k=1{w1.1} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} k=1{w1.2} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} [k!EINTR] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} k=1{w1.2} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
 == two: 3 outcomes
   r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
   r1: r=1{w1.1} done | r2: r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
@@ -661,6 +682,13 @@
   f1: f=1 f=1 done | r1: r=2{f1.1 w1.1} r=1{f1.2} r=0 done | w1: w=1{w1.1} done
   f1: f=1 f=1 done | r1: r=2{w1.1 f1.1} r=1{f1.2} r=0 done | w1: w=1{w1.1} done
 ######## series
+== aiord: 6 outcomes
+  r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.1} done | r2: r=2{w1.2 w1.3} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.1} done | r2: r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.3} done | r2: r=2{w1.1 w1.2} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.3} done | r2: r=2{w1.1 w1.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
 == big: 3 outcomes
   r1: r=1{w1.1} r=1{w1.2} r=1{w1.3} r=1{w1.4} r=1{w2.1} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | w2: w=1{w2.1} done
   r1: r=1{w1.1} r=1{w1.2} r=1{w2.1} r=1{w1.3} r=1{w1.4} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | w2: w=1{w2.1} done
@@ -1306,6 +1334,20 @@
   f1: f=1 done | r1: r=1{f1.1} r=1{t1.1} r=1{t1.2} r=0 done | t1: t=2 [epoll:out t!EAGAIN] done
   f1: f=1 done | r1: r=1{f1.1} r=1{t1.1} r=1{t1.2} r=0 done | t1: t=2 done
   f1: f=1 done | r1: r=1{t1.1} r=1{t1.2} r=1{f1.1} r=0 done | t1: t=2 done
+== teefrz: 3 outcomes
+  k1: k=1{w1.1} k=1{w1.2} done | r1: r=1{w1.3} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} k=1{w1.3} done | r1: r=1{w1.2} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} k=1{w1.3} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+== teesig: 9 outcomes
+  k1: [k!EINTR] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} [k!EINTR] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} k=1{w1.1} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} k=1{w1.2} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} [k!EINTR] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} k=1{w1.2} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
 == two: 3 outcomes
   r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
   r1: r=1{w1.1} done | r2: r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
@@ -1437,6 +1479,13 @@
   f1: f=1 f=1 done | r1: r=2{f1.1 w1.1} r=1{f1.2} r=0 done | w1: w=1{w1.1} done
   f1: f=1 f=1 done | r1: r=2{w1.1 f1.1} r=1{f1.2} r=0 done | w1: w=1{w1.1} done
 ######## design
+== aiord: 6 outcomes
+  r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.1} done | r2: r=2{w1.2 w1.3} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.1} done | r2: r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.3} done | r2: r=2{w1.1 w1.2} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.3} done | r2: r=2{w1.1 w1.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
 == big: 3 outcomes
   r1: r=1{w1.1} r=1{w1.2} r=1{w1.3} r=1{w1.4} r=1{w2.1} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | w2: w=1{w2.1} done
   r1: r=1{w1.1} r=1{w1.2} r=1{w2.1} r=1{w1.3} r=1{w1.4} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | w2: w=1{w2.1} done
@@ -2090,6 +2139,20 @@
   f1: f=1 done | r1: r=1{f1.1} r=1{t1.1} r=1{t1.2} r=0 done | t1: t=2 [epoll:out t!EAGAIN] done
   f1: f=1 done | r1: r=1{f1.1} r=1{t1.1} r=1{t1.2} r=0 done | t1: t=2 done
   f1: f=1 done | r1: r=1{t1.1} r=1{t1.2} r=1{f1.1} r=0 done | t1: t=2 done
+== teefrz: 3 outcomes
+  k1: k=1{w1.1} k=1{w1.2} done | r1: r=1{w1.3} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} k=1{w1.3} done | r1: r=1{w1.2} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} k=1{w1.3} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+== teesig: 9 outcomes
+  k1: [k!EINTR] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} [k!EINTR] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} k=1{w1.1} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} k=1{w1.2} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} [k!EINTR] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} k=1{w1.2} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
 == two: 3 outcomes
   r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
   r1: r=1{w1.1} done | r2: r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
@@ -2098,6 +2161,803 @@
   r1: r=1{v1.1} r=1{v1.2} r=1{v1.3} r=1{v1.4} r=1{w1.1} r=0 done | v1: v=2{v1.1 v1.2} v=2{v1.3 v1.4} [epoll:out] done | w1: w=1{w1.1} done
   r1: r=1{v1.1} r=1{v1.2} r=1{v1.3} r=1{v1.4} r=1{w1.1} r=0 done | v1: v=4{v1.1 v1.2 v1.3 v1.4} done | w1: w=1{w1.1} done
   r1: r=1{v1.1} r=1{v1.2} r=1{w1.1} r=1{v1.3} r=1{v1.4} r=0 done | v1: v=2{v1.1 v1.2} v=2{v1.3 v1.4} [epoll:out] done | w1: w=1{w1.1} done
+  r1: r=1{w1.1} r=1{v1.1} r=1{v1.2} r=1{v1.3} r=1{v1.4} r=0 done | v1: v=2{v1.1 v1.2} v=2{v1.3 v1.4} [epoll:out] done | w1: w=1{w1.1} done
+  r1: r=1{w1.1} r=1{v1.1} r=1{v1.2} r=1{v1.3} r=1{v1.4} r=0 done | v1: v=4{v1.1 v1.2 v1.3 v1.4} done | w1: w=1{w1.1} done
+== vmsf: 60 outcomes
+  r1: r=1{w1.1} r=1{w1.2} r=2{v1.1 v1.2} r=1{v1.3} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} [v!EFAULT] done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=1{w1.1} r=1{w1.2} r=2{v1.1 v1.2} r=1{v1.3} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=1{w1.1} r=1{w1.2} r=2{v1.1 v1.2} r=1{v1.3} r=0 done | v1: v=3{v1.1 v1.2 v1.3} [v!EFAULT] done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=1{w1.1} r=1{w1.2} r=2{v1.1 v1.2} r=1{v1.3} r=0 done | v1: v=3{v1.1 v1.2 v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=1{w1.1} r=2{v1.1 v1.2} r=1{v1.3} r=1{w1.2} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} [v!EFAULT] done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=1{w1.1} r=2{v1.1 v1.2} r=1{v1.3} r=1{w1.2} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=1{w1.1} r=2{v1.1 v1.2} r=1{v1.3} r=1{w1.2} r=0 done | v1: v=3{v1.1 v1.2 v1.3} [v!EFAULT] done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=1{w1.1} r=2{v1.1 v1.2} r=1{v1.3} r=1{w1.2} r=0 done | v1: v=3{v1.1 v1.2 v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=1{w1.1} r=2{v1.1 v1.2} r=1{w1.2} r=1{v1.3} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} [v!EFAULT] done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=1{w1.1} r=2{v1.1 v1.2} r=1{w1.2} r=1{v1.3} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=1{w1.1} r=2{v1.1 v1.2} r=2{v1.3 w1.2} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} [v!EFAULT] done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=1{w1.1} r=2{v1.1 v1.2} r=2{v1.3 w1.2} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=1{w1.1} r=2{v1.1 v1.2} r=2{v1.3 w1.2} r=0 done | v1: v=3{v1.1 v1.2 v1.3} [v!EFAULT] done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=1{w1.1} r=2{v1.1 v1.2} r=2{v1.3 w1.2} r=0 done | v1: v=3{v1.1 v1.2 v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=1{w1.1} r=2{v1.1 v1.2} r=2{w1.2 v1.3} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} [v!EFAULT] done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=1{w1.1} r=2{v1.1 v1.2} r=2{w1.2 v1.3} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=1{w1.1} r=2{w1.2 v1.1} r=1{v1.2} r=1{v1.3} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} [v!EFAULT] done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=1{w1.1} r=2{w1.2 v1.1} r=1{v1.2} r=1{v1.3} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=1{w1.1} r=2{w1.2 v1.1} r=2{v1.2 v1.3} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} [v!EFAULT] done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=1{w1.1} r=2{w1.2 v1.1} r=2{v1.2 v1.3} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=2{v1.1 v1.2} r=1{v1.3} r=1{w1.1} r=1{w1.2} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} [v!EFAULT] done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=2{v1.1 v1.2} r=1{v1.3} r=1{w1.1} r=1{w1.2} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=2{v1.1 v1.2} r=1{v1.3} r=1{w1.1} r=1{w1.2} r=0 done | v1: v=3{v1.1 v1.2 v1.3} [v!EFAULT] done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=2{v1.1 v1.2} r=1{v1.3} r=1{w1.1} r=1{w1.2} r=0 done | v1: v=3{v1.1 v1.2 v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=2{v1.1 v1.2} r=1{v1.3} r=2{w1.1 w1.2} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} [v!EFAULT] done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=2{v1.1 v1.2} r=1{v1.3} r=2{w1.1 w1.2} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=2{v1.1 v1.2} r=1{v1.3} r=2{w1.1 w1.2} r=0 done | v1: v=3{v1.1 v1.2 v1.3} [v!EFAULT] done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=2{v1.1 v1.2} r=1{v1.3} r=2{w1.1 w1.2} r=0 done | v1: v=3{v1.1 v1.2 v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=2{v1.1 v1.2} r=1{w1.1} r=1{v1.3} r=1{w1.2} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} [v!EFAULT] done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=2{v1.1 v1.2} r=1{w1.1} r=1{v1.3} r=1{w1.2} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=2{v1.1 v1.2} r=1{w1.1} r=1{w1.2} r=1{v1.3} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} [v!EFAULT] done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=2{v1.1 v1.2} r=1{w1.1} r=1{w1.2} r=1{v1.3} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=2{v1.1 v1.2} r=1{w1.1} r=2{v1.3 w1.2} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} [v!EFAULT] done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=2{v1.1 v1.2} r=1{w1.1} r=2{v1.3 w1.2} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=2{v1.1 v1.2} r=1{w1.1} r=2{w1.2 v1.3} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} [v!EFAULT] done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=2{v1.1 v1.2} r=1{w1.1} r=2{w1.2 v1.3} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=2{v1.1 v1.2} r=2{v1.3 w1.1} r=1{w1.2} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} [v!EFAULT] done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=2{v1.1 v1.2} r=2{v1.3 w1.1} r=1{w1.2} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=2{v1.1 v1.2} r=2{v1.3 w1.1} r=1{w1.2} r=0 done | v1: v=3{v1.1 v1.2 v1.3} [v!EFAULT] done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=2{v1.1 v1.2} r=2{v1.3 w1.1} r=1{w1.2} r=0 done | v1: v=3{v1.1 v1.2 v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=2{v1.1 v1.2} r=2{w1.1 v1.3} r=1{w1.2} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} [v!EFAULT] done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=2{v1.1 v1.2} r=2{w1.1 v1.3} r=1{w1.2} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=2{v1.1 v1.2} r=2{w1.1 w1.2} r=1{v1.3} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} [v!EFAULT] done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=2{v1.1 v1.2} r=2{w1.1 w1.2} r=1{v1.3} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=2{w1.1 v1.1} r=1{v1.2} r=1{v1.3} r=1{w1.2} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} [v!EFAULT] done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=2{w1.1 v1.1} r=1{v1.2} r=1{v1.3} r=1{w1.2} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=2{w1.1 v1.1} r=1{v1.2} r=1{w1.2} r=1{v1.3} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} [v!EFAULT] done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=2{w1.1 v1.1} r=1{v1.2} r=1{w1.2} r=1{v1.3} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=2{w1.1 v1.1} r=1{v1.2} r=2{v1.3 w1.2} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} [v!EFAULT] done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=2{w1.1 v1.1} r=1{v1.2} r=2{v1.3 w1.2} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=2{w1.1 v1.1} r=1{v1.2} r=2{w1.2 v1.3} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} [v!EFAULT] done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=2{w1.1 v1.1} r=1{v1.2} r=2{w1.2 v1.3} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=2{w1.1 v1.1} r=2{v1.2 v1.3} r=1{w1.2} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} [v!EFAULT] done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=2{w1.1 v1.1} r=2{v1.2 v1.3} r=1{w1.2} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=2{w1.1 v1.1} r=2{v1.2 w1.2} r=1{v1.3} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} [v!EFAULT] done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=2{w1.1 v1.1} r=2{v1.2 w1.2} r=1{v1.3} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=2{w1.1 w1.2} r=2{v1.1 v1.2} r=1{v1.3} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} [v!EFAULT] done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=2{w1.1 w1.2} r=2{v1.1 v1.2} r=1{v1.3} r=0 done | v1: v=2{v1.1 v1.2} v=1{v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=2{w1.1 w1.2} r=2{v1.1 v1.2} r=1{v1.3} r=0 done | v1: v=3{v1.1 v1.2 v1.3} [v!EFAULT] done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=2{w1.1 w1.2} r=2{v1.1 v1.2} r=1{v1.3} r=0 done | v1: v=3{v1.1 v1.2 v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
+== wq: 44 outcomes
+  r1: r=0 [r!EFAULT] done | r2: r=1{y1.1} r=1{y1.2} r=1{loss.0} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=0 [r!EFAULT] done | r2: r=1{y1.1} r=1{y1.2} r=1{y1.3} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=0 done | r2: r=1{y1.1} r=1{y1.2} r=1{loss.0} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=0 done | r2: r=1{y1.1} r=1{y1.2} r=1{y1.3} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{loss.0} r=0 [r!EFAULT] done | r2: r=1{y1.1} r=1{y1.2} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{loss.0} r=0 done | r2: r=1{y1.1} r=1{y1.2} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.1} r=0 [r!EFAULT] done | r2: r=1{y1.2} r=1{loss.0} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.1} r=0 [r!EFAULT] done | r2: r=1{y1.2} r=1{y1.3} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.1} r=0 done | r2: r=1{y1.2} r=1{loss.0} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.1} r=0 done | r2: r=1{y1.2} r=1{y1.3} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.1} r=1{loss.0} r=0 [r!EFAULT] done | r2: r=1{y1.2} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.1} r=1{loss.0} r=0 done | r2: r=1{y1.2} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.1} r=1{y1.2} r=0 [r!EFAULT] done | r2: r=1{loss.0} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.1} r=1{y1.2} r=0 [r!EFAULT] done | r2: r=1{y1.3} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.1} r=1{y1.2} r=0 done | r2: r=1{loss.0} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.1} r=1{y1.2} r=0 done | r2: r=1{y1.3} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.1} r=1{y1.2} r=1{loss.0} r=0 [r!EFAULT] done | r2: r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.1} r=1{y1.2} r=1{loss.0} r=0 done | r2: r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.1} r=1{y1.2} r=1{y1.3} r=0 [r!EFAULT] done | r2: r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.1} r=1{y1.2} r=1{y1.3} r=0 done | r2: r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.1} r=1{y1.3} r=0 [r!EFAULT] done | r2: r=1{y1.2} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.1} r=1{y1.3} r=0 done | r2: r=1{y1.2} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.1} r=2{y1.2 y1.3} r=0 [r!EFAULT] done | r2: r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.1} r=2{y1.2 y1.3} r=0 done | r2: r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.2} r=0 [r!EFAULT] done | r2: r=1{y1.1} r=1{loss.0} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.2} r=0 [r!EFAULT] done | r2: r=1{y1.1} r=1{y1.3} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.2} r=0 done | r2: r=1{y1.1} r=1{loss.0} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.2} r=0 done | r2: r=1{y1.1} r=1{y1.3} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.2} r=1{loss.0} r=0 [r!EFAULT] done | r2: r=1{y1.1} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.2} r=1{loss.0} r=0 done | r2: r=1{y1.1} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=1{y1.2} r=1{y1.3} r=0 [r!EFAULT] done | r2: r=1{y1.1} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.2} r=1{y1.3} r=0 done | r2: r=1{y1.1} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.3} r=0 [r!EFAULT] done | r2: r=1{y1.1} r=1{y1.2} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=1{y1.3} r=0 done | r2: r=1{y1.1} r=1{y1.2} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=2{y1.1 y1.2} r=0 [r!EFAULT] done | r2: r=1{loss.0} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=2{y1.1 y1.2} r=0 [r!EFAULT] done | r2: r=1{y1.3} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=2{y1.1 y1.2} r=0 done | r2: r=1{loss.0} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=2{y1.1 y1.2} r=0 done | r2: r=1{y1.3} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=2{y1.1 y1.2} r=1{loss.0} r=0 [r!EFAULT] done | r2: r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=2{y1.1 y1.2} r=1{loss.0} r=0 done | r2: r=0 done | y1: y=1{y1.1} y=1{y1.2} y=0 done
+  r1: r=2{y1.1 y1.2} r=1{y1.3} r=0 [r!EFAULT] done | r2: r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=2{y1.1 y1.2} r=1{y1.3} r=0 done | r2: r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=2{y1.2 y1.3} r=0 [r!EFAULT] done | r2: r=1{y1.1} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+  r1: r=2{y1.2 y1.3} r=0 done | r2: r=1{y1.1} r=0 done | y1: y=1{y1.1} y=1{y1.2} y=1{y1.3} done
+== wqnb: 5 outcomes
+  r1: [r!ENOBUFS] done | r2: r=2{y1.1 y1.2} r=1{loss.0} r=0 done | y1: y=2{y1.1 y1.2} y=0 done
+  r1: [r!ENOBUFS] done | r2: r=2{y1.1 y1.2} r=2{y1.3 y1.4} r=0 done | y1: y=2{y1.1 y1.2} y=2{y1.3 y1.4} done
+  r1: r=0 done | r2: r=2{y1.1 y1.2} r=1{loss.0} r=0 done | y1: y=2{y1.1 y1.2} y=0 done
+  r1: r=0 done | r2: r=2{y1.1 y1.2} r=2{y1.3 y1.4} r=0 done | y1: y=2{y1.1 y1.2} y=2{y1.3 y1.4} done
+  r1: r=1{loss.0} r=0 done | r2: r=2{y1.1 y1.2} r=0 done | y1: y=2{y1.1 y1.2} y=0 done
+== zb: 9 outcomes
+  f1: f=1 f=1 done | r1: r=1{f1.1} r=1{f1.2} r=1{w1.1} r=0 done | w1: w=1{w1.1} done
+  f1: f=1 f=1 done | r1: r=1{f1.1} r=1{w1.1} r=1{f1.2} r=0 done | w1: w=1{w1.1} done
+  f1: f=1 f=1 done | r1: r=1{f1.1} r=2{f1.2 w1.1} r=0 done | w1: w=1{w1.1} done
+  f1: f=1 f=1 done | r1: r=1{f1.1} r=2{w1.1 f1.2} r=0 done | w1: w=1{w1.1} done
+  f1: f=1 f=1 done | r1: r=1{w1.1} r=1{f1.1} r=1{f1.2} r=0 done | w1: w=1{w1.1} done
+  f1: f=1 f=1 done | r1: r=1{w1.1} r=2{f1.1 f1.2} r=0 done | w1: w=1{w1.1} done
+  f1: f=1 f=1 done | r1: r=2{f1.1 f1.2} r=1{w1.1} r=0 done | w1: w=1{w1.1} done
+  f1: f=1 f=1 done | r1: r=2{f1.1 w1.1} r=1{f1.2} r=0 done | w1: w=1{w1.1} done
+  f1: f=1 f=1 done | r1: r=2{w1.1 f1.1} r=1{f1.2} r=0 done | w1: w=1{w1.1} done
+######## seriespre
+== aiord: 6 outcomes
+  r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.1} done | r2: r=2{w1.2 w1.3} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.1} done | r2: r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.3} done | r2: r=2{w1.1 w1.2} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.3} done | r2: r=2{w1.1 w1.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+== big: 3 outcomes
+  r1: r=1{w1.1} r=1{w1.2} r=1{w1.3} r=1{w1.4} r=1{w2.1} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | w2: w=1{w2.1} done
+  r1: r=1{w1.1} r=1{w1.2} r=1{w2.1} r=1{w1.3} r=1{w1.4} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | w2: w=1{w2.1} done
+  r1: r=1{w2.1} r=1{w1.1} r=1{w1.2} r=1{w1.3} r=1{w1.4} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | w2: w=1{w2.1} done
+== cerr: 6 outcomes
+  f1: f=2 done | r1: [r!EIO] done | w1: [w!EPIPE] done
+  f1: f=2 done | r1: [r!EIO] done | w1: w=1{w1.1} done
+  f1: f=2 done | r1: r=1{w1.1} [r!EIO] done | w1: w=1{w1.1} done
+  f1: f=2 done | r1: r=1{w1.1} r=2{f1.1 f1.2} r=0 done | w1: w=1{w1.1} done
+  f1: f=2 done | r1: r=2{f1.1 f1.2} r=1{w1.1} r=0 done | w1: w=1{w1.1} done
+  f1: f=2 done | r1: r=2{w1.1 f1.1} r=1{f1.2} r=0 done | w1: w=1{w1.1} done
+== drain: 8 outcomes
+  d1: d=0 [d!EIO] done | r1: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  d1: d=0 done | r1: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  d1: d=0{w1.1 w1.2} [d!EIO] done | r1: r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  d1: d=0{w1.1 w1.2} done | r1: r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  d1: d=0{w1.1} [d!EIO] done | r1: r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  d1: d=0{w1.1} done | r1: r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  d1: d=0{w1.3} [d!EIO] done | r1: r=2{w1.1 w1.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  d1: d=0{w1.3} done | r1: r=2{w1.1 w1.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+== edge: 3 outcomes
+  f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [epoll:out w!EAGAIN] done
+  f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
+  f1: f=1 f=0 done | r1: r=1{w1.1} r=1{w1.2} r=1{f1.1} r=0 done | w1: w=2{w1.1 w1.2} done
+== efault: 144 outcomes
+  r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=1{w1.1} w=2{w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=1{w1.1} w=2{w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=1{w1.1} w=2{w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=1{w1.1} w=2{w1.2 w1.3} done | w2: w=1{w2.1} done
+  r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=1{w1.1} w=2{w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=1{w1.1} w=2{w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=1{w1.1} w=2{w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=1{w1.1} w=2{w1.2 w1.3} done | w2: w=1{w2.1} done
+  r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=1{w1.1} w=2{w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=1{w1.1} w=2{w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=1{w1.1} w=2{w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=1{w1.1} w=2{w1.2 w1.3} done | w2: w=1{w2.1} done
+  r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} done
+  r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=1{w1.1} w=2{w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=1{w1.1} w=2{w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=1{w1.1} w=2{w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=1{w1.1} w=2{w1.2 w1.3} done | w2: w=1{w2.1} done
+  r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} done
+  r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  r1: r=2{w1.1 w1.2} r=1{w1.3} r=1{w2.1} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w1.1 w1.2} r=1{w1.3} r=1{w2.1} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  r1: r=2{w1.1 w1.2} r=1{w1.3} r=1{w2.1} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w1.1 w1.2} r=1{w1.3} r=1{w2.1} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} done
+  r1: r=2{w1.1 w1.2} r=1{w1.3} r=1{w2.1} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w1.1 w1.2} r=1{w1.3} r=1{w2.1} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  r1: r=2{w1.1 w1.2} r=1{w1.3} r=1{w2.1} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w1.1 w1.2} r=1{w1.3} r=1{w2.1} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  r1: r=2{w1.1 w1.2} r=1{w1.3} r=1{w2.1} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w1.1 w1.2} r=1{w1.3} r=1{w2.1} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  r1: r=2{w1.1 w1.2} r=1{w1.3} r=1{w2.1} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w1.1 w1.2} r=1{w1.3} r=1{w2.1} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} done
+  r1: r=2{w1.1 w1.2} r=1{w1.3} r=1{w2.1} r=0 done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w1.1 w1.2} r=1{w1.3} r=1{w2.1} r=0 done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  r1: r=2{w1.1 w1.2} r=1{w1.3} r=1{w2.1} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w1.1 w1.2} r=1{w1.3} r=1{w2.1} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  r1: r=2{w1.1 w1.2} r=1{w2.1} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w1.1 w1.2} r=1{w2.1} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  r1: r=2{w1.1 w1.2} r=1{w2.1} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w1.1 w1.2} r=1{w2.1} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} done
+  r1: r=2{w1.1 w1.2} r=1{w2.1} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w1.1 w1.2} r=1{w2.1} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  r1: r=2{w1.1 w1.2} r=1{w2.1} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w1.1 w1.2} r=1{w2.1} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  r1: r=2{w1.1 w1.2} r=1{w2.1} r=1{w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w1.1 w1.2} r=1{w2.1} r=1{w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  r1: r=2{w1.1 w1.2} r=1{w2.1} r=1{w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w1.1 w1.2} r=1{w2.1} r=1{w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} done
+  r1: r=2{w1.1 w1.2} r=1{w2.1} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w1.1 w1.2} r=1{w2.1} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  r1: r=2{w1.1 w1.2} r=1{w2.1} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w1.1 w1.2} r=1{w2.1} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  r1: r=2{w1.1 w1.2} r=2{w1.3 w2.1} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w1.1 w1.2} r=2{w1.3 w2.1} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  r1: r=2{w1.1 w1.2} r=2{w1.3 w2.1} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w1.1 w1.2} r=2{w1.3 w2.1} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} done
+  r1: r=2{w1.1 w1.2} r=2{w1.3 w2.1} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w1.1 w1.2} r=2{w1.3 w2.1} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  r1: r=2{w1.1 w1.2} r=2{w1.3 w2.1} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w1.1 w1.2} r=2{w1.3 w2.1} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  r1: r=2{w1.1 w1.2} r=2{w1.3 w2.1} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w1.1 w1.2} r=2{w1.3 w2.1} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  r1: r=2{w1.1 w1.2} r=2{w1.3 w2.1} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w1.1 w1.2} r=2{w1.3 w2.1} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} done
+  r1: r=2{w1.1 w1.2} r=2{w1.3 w2.1} r=0 done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w1.1 w1.2} r=2{w1.3 w2.1} r=0 done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  r1: r=2{w1.1 w1.2} r=2{w1.3 w2.1} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w1.1 w1.2} r=2{w1.3 w2.1} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  r1: r=2{w1.1 w1.2} r=2{w2.1 w1.3} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w1.1 w1.2} r=2{w2.1 w1.3} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  r1: r=2{w1.1 w1.2} r=2{w2.1 w1.3} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w1.1 w1.2} r=2{w2.1 w1.3} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} done
+  r1: r=2{w1.1 w1.2} r=2{w2.1 w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w1.1 w1.2} r=2{w2.1 w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  r1: r=2{w1.1 w1.2} r=2{w2.1 w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w1.1 w1.2} r=2{w2.1 w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  r1: r=2{w1.1 w1.2} r=2{w2.1 w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w1.1 w1.2} r=2{w2.1 w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  r1: r=2{w1.1 w1.2} r=2{w2.1 w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w1.1 w1.2} r=2{w2.1 w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} done
+  r1: r=2{w1.1 w1.2} r=2{w2.1 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w1.1 w1.2} r=2{w2.1 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  r1: r=2{w1.1 w1.2} r=2{w2.1 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w1.1 w1.2} r=2{w2.1 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} done
+  r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} done
+  r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=1{w1.1} w=2{w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=1{w1.1} w=2{w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=1{w1.1} w=2{w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=1{w1.1} w=2{w1.2 w1.3} done | w2: w=1{w2.1} done
+  r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} done
+  r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=1{w1.1} w=2{w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=1{w1.1} w=2{w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=1{w1.1} w=2{w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=1{w1.1} w=2{w1.2 w1.3} done | w2: w=1{w2.1} done
+  r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} done
+  r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+== eof: 3 outcomes
+  r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.1} done | r2: r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.3} done | r2: r=2{w1.1 w1.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+== eturn: 44 outcomes
+  d1: d=0 d=0 [d!EIO] done | r1: r=1{w1.1} [r!EINTR] done | w1: w=2{w1.1 w1.2} done
+  d1: d=0 d=0 [d!EIO] done | r1: r=1{w1.1} done | w1: w=2{w1.1 w1.2} done
+  d1: d=0 d=0 [d!EIO] done | r1: r=1{w1.1} r=1{w1.2} [r!EINTR] done | w1: w=2{w1.1 w1.2} done
+  d1: d=0 d=0 [d!EIO] done | r1: r=1{w1.1} r=1{w1.2} done | w1: w=2{w1.1 w1.2} done
+  d1: d=0 d=0 [d!EIO] done | r1: r=1{w1.1} r=1{w1.2} r=0 [r!EINTR] done | w1: w=2{w1.1 w1.2} done
+  d1: d=0 d=0 [d!EIO] done | r1: r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
+  d1: d=0 d=0 done | r1: r=1{w1.1} [r!EINTR] done | w1: w=2{w1.1 w1.2} done
+  d1: d=0 d=0 done | r1: r=1{w1.1} done | w1: w=2{w1.1 w1.2} done
+  d1: d=0 d=0 done | r1: r=1{w1.1} r=1{w1.2} [r!EINTR] done | w1: w=2{w1.1 w1.2} done
+  d1: d=0 d=0 done | r1: r=1{w1.1} r=1{w1.2} done | w1: w=2{w1.1 w1.2} done
+  d1: d=0 d=0 done | r1: r=1{w1.1} r=1{w1.2} r=0 [r!EINTR] done | w1: w=2{w1.1 w1.2} done
+  d1: d=0 d=0 done | r1: r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.1} d=0 [d!EIO] done | r1: [r!EINTR] done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.1} d=0 [d!EIO] done | r1: done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.1} d=0 [d!EIO] done | r1: r=1{w1.2} [r!EINTR] done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.1} d=0 [d!EIO] done | r1: r=1{w1.2} done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.1} d=0 [d!EIO] done | r1: r=1{w1.2} r=0 [r!EINTR] done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.1} d=0 [d!EIO] done | r1: r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.1} d=0 done | r1: [r!EINTR] done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.1} d=0 done | r1: done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.1} d=0 done | r1: r=1{w1.2} [r!EINTR] done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.1} d=0 done | r1: r=1{w1.2} done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.1} d=0 done | r1: r=1{w1.2} r=0 [r!EINTR] done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.1} d=0 done | r1: r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.1} d=0{w1.2} [d!EIO] done | r1: [r!EINTR] done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.1} d=0{w1.2} [d!EIO] done | r1: done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.1} d=0{w1.2} [d!EIO] done | r1: r=0 [r!EINTR] done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.1} d=0{w1.2} [d!EIO] done | r1: r=0 done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.1} d=0{w1.2} done | r1: [r!EINTR] done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.1} d=0{w1.2} done | r1: done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.1} d=0{w1.2} done | r1: r=0 [r!EINTR] done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.1} d=0{w1.2} done | r1: r=0 done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.2} d=0 [d!EIO] done | r1: [r!EINTR] done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.2} d=0 [d!EIO] done | r1: done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.2} d=0 [d!EIO] done | r1: r=1{w1.1} [r!EINTR] done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.2} d=0 [d!EIO] done | r1: r=1{w1.1} done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.2} d=0 [d!EIO] done | r1: r=1{w1.1} r=0 [r!EINTR] done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.2} d=0 [d!EIO] done | r1: r=1{w1.1} r=0 done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.2} d=0 done | r1: [r!EINTR] done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.2} d=0 done | r1: done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.2} d=0 done | r1: r=1{w1.1} [r!EINTR] done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.2} d=0 done | r1: r=1{w1.1} done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.2} d=0 done | r1: r=1{w1.1} r=0 [r!EINTR] done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.2} d=0 done | r1: r=1{w1.1} r=0 done | w1: w=2{w1.1 w1.2} done
+== eturnz: 4 outcomes
+  d1: d=0{w1.1} d=0{w1.2} [d!EIO] done | w1: w=2{w1.1 w1.2} done | z1: done
+  d1: d=0{w1.1} d=0{w1.2} [d!EIO] done | w1: w=2{w1.1 w1.2} done | z1: z=0 done
+  d1: d=0{w1.1} d=0{w1.2} done | w1: w=2{w1.1 w1.2} done | z1: done
+  d1: d=0{w1.1} d=0{w1.2} done | w1: w=2{w1.1 w1.2} done | z1: z=0 done
+== fifo: 1 outcomes
+  o1: o=1 done | o2: o=1 done
+== fifonb: 2 outcomes
+  o1: [o!ENXIO] done | o2: o=1 done
+  o1: o=1 done | o2: o=1 done
+== fill: 11 outcomes
+  f1: f=1 done | r1: r=1{w1.1} r=1{f1.1} r=1{w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
+  f1: f=1 done | r1: r=1{w1.1} r=1{w1.2} r=1{f1.1} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
+  f1: f=1 done | r1: r=1{w1.1} r=2{f1.1 w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
+  f1: f=1 done | r1: r=1{w1.1} r=2{w1.2 f1.1} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
+  f1: f=1 done | r1: r=2{w1.1 f1.1} r=1{w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
+  f1: f=1 done | r1: r=2{w1.1 w1.2} r=1{f1.1} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
+  f1: f=2 done | r1: r=1{w1.1} r=1{w1.2} r=2{f1.1 f1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
+  f1: f=2 done | r1: r=1{w1.1} r=2{f1.1 f1.2} r=1{w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
+  f1: f=2 done | r1: r=2{f1.1 f1.2} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
+  f1: f=2 done | r1: r=2{f1.1 f1.2} r=2{w1.1 w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
+  f1: f=2 done | r1: r=2{w1.1 w1.2} r=2{f1.1 f1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
+== fionrd: 2 outcomes
+  n1: n=0 done | r1: r=2{w1.1 w1.2} done | w1: w=2{w1.1 w1.2} done
+  n1: n=2 done | r1: r=2{w1.1 w1.2} done | w1: w=2{w1.1 w1.2} done
+== fshort: 3 outcomes
+  f1: f=1 f=1 f=1 [epoll:out] done | f2: f=0 done | r1: r=1{f1.1} r=1{f1.2} r=1{f1.3} r=0 done
+  f1: f=1 f=2 [epoll:out] done | f2: f=0 done | r1: r=1{f1.1} r=1{f1.2} r=1{f1.3} r=0 done
+  f1: f=3 done | f2: f=0 done | r1: r=1{f1.1} r=1{f1.2} r=1{f1.3} r=0 done
+== fusec: 3 outcomes
+  r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done | x1: [x!EINVAL] done
+  r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done | x1: x=2{w1.2 w1.3} done
+  r1: r=1{w1.3} done | w1: w=3{w1.1 w1.2 w1.3} done | x1: x=2{w1.1 w1.2} done
+== getsz: 1 outcomes
+  f1: f=1 f=0 done | g1: g=2 done | r1: r=1{f1.1} r=0 done
+== hsw: 2 outcomes
+  r1: r=1{w1.1} r=1{w1.2} r=1{w2.1} r=0 done | w1: w=2{w1.1 w1.2} done | w2: w=1{w2.1} done
+  r1: r=1{w2.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done | w2: w=1{w2.1} done
+== kill: 108 outcomes
+  f1: [f!EPIPE] done | r1: done | w1: [w!EPIPE] done
+  f1: [f!EPIPE] done | r1: done | w1: done
+  f1: [f!EPIPE] done | r1: done | w1: w=3{w1.1 w1.2 w1.3} done
+  f1: [f!EPIPE] done | r1: r=2{w1.1 w1.2} done | w1: done
+  f1: [f!EPIPE] done | r1: r=2{w1.1 w1.2} done | w1: w=3{w1.1 w1.2 w1.3} done
+  f1: [f!EPIPE] done | r1: r=2{w1.1 w1.2} r=1{w1.3} done | w1: done
+  f1: [f!EPIPE] done | r1: r=2{w1.1 w1.2} r=1{w1.3} done | w1: w=3{w1.1 w1.2 w1.3} done
+  f1: done | r1: done | w1: [w!EPIPE] done
+  f1: done | r1: done | w1: done
+  f1: done | r1: done | w1: w=2{w1.1 w1.2} [w!EPIPE] done
+  f1: done | r1: done | w1: w=2{w1.1 w1.2} done
+  f1: done | r1: done | w1: w=3{w1.1 w1.2 w1.3} done
+  f1: done | r1: r=0 done | w1: done
+  f1: done | r1: r=1{f1.1} done | w1: [w!EPIPE] done
+  f1: done | r1: r=1{f1.1} done | w1: done
+  f1: done | r1: r=1{f1.1} done | w1: w=2{w1.1 w1.2} [w!EPIPE] done
+  f1: done | r1: r=1{f1.1} done | w1: w=2{w1.1 w1.2} done
+  f1: done | r1: r=1{f1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  f1: done | r1: r=1{f1.1} r=0 done | w1: done
+  f1: done | r1: r=1{f1.1} r=2{w1.1 w1.2} done | w1: done
+  f1: done | r1: r=1{f1.1} r=2{w1.1 w1.2} done | w1: w=2{w1.1 w1.2} [w!EPIPE] done
+  f1: done | r1: r=1{f1.1} r=2{w1.1 w1.2} done | w1: w=2{w1.1 w1.2} done
+  f1: done | r1: r=1{f1.1} r=2{w1.1 w1.2} done | w1: w=3{w1.1 w1.2 w1.3} done
+  f1: done | r1: r=1{f1.1} r=2{w1.1 w1.2} r=0 done | w1: done
+  f1: done | r1: r=1{f1.1} r=2{w1.1 w1.2} r=1{w1.3} done | w1: done
+  f1: done | r1: r=1{f1.1} r=2{w1.1 w1.2} r=1{w1.3} done | w1: w=3{w1.1 w1.2 w1.3} done
+  f1: done | r1: r=1{f1.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: done
+  f1: done | r1: r=1{f1.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  f1: done | r1: r=2{f1.1 w1.1} done | w1: done
+  f1: done | r1: r=2{f1.1 w1.1} done | w1: w=2{w1.1 w1.2} [w!EPIPE] done
+  f1: done | r1: r=2{f1.1 w1.1} done | w1: w=2{w1.1 w1.2} done
+  f1: done | r1: r=2{f1.1 w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  f1: done | r1: r=2{f1.1 w1.1} r=1{w1.2} done | w1: done
+  f1: done | r1: r=2{f1.1 w1.1} r=1{w1.2} done | w1: w=2{w1.1 w1.2} [w!EPIPE] done
+  f1: done | r1: r=2{f1.1 w1.1} r=1{w1.2} done | w1: w=2{w1.1 w1.2} done
+  f1: done | r1: r=2{f1.1 w1.1} r=1{w1.2} done | w1: w=3{w1.1 w1.2 w1.3} done
+  f1: done | r1: r=2{f1.1 w1.1} r=1{w1.2} r=0 done | w1: done
+  f1: done | r1: r=2{f1.1 w1.1} r=1{w1.2} r=1{w1.3} done | w1: done
+  f1: done | r1: r=2{f1.1 w1.1} r=1{w1.2} r=1{w1.3} done | w1: w=3{w1.1 w1.2 w1.3} done
+  f1: done | r1: r=2{f1.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: done
+  f1: done | r1: r=2{f1.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  f1: done | r1: r=2{f1.1 w1.1} r=2{w1.2 w1.3} done | w1: done
+  f1: done | r1: r=2{f1.1 w1.1} r=2{w1.2 w1.3} done | w1: w=3{w1.1 w1.2 w1.3} done
+  f1: done | r1: r=2{f1.1 w1.1} r=2{w1.2 w1.3} r=0 done | w1: done
+  f1: done | r1: r=2{f1.1 w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  f1: done | r1: r=2{w1.1 w1.2} done | w1: done
+  f1: done | r1: r=2{w1.1 w1.2} done | w1: w=3{w1.1 w1.2 w1.3} done
+  f1: done | r1: r=2{w1.1 w1.2} r=1{w1.3} done | w1: done
+  f1: done | r1: r=2{w1.1 w1.2} r=1{w1.3} done | w1: w=3{w1.1 w1.2 w1.3} done
+  f1: done | r1: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: done
+  f1: done | r1: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  f1: done | r1: r=2{w1.1 w1.2} r=1{w1.3} r=1{f1.1} done | w1: done
+  f1: done | r1: r=2{w1.1 w1.2} r=1{w1.3} r=1{f1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  f1: done | r1: r=2{w1.1 w1.2} r=1{w1.3} r=1{f1.1} r=0 done | w1: done
+  f1: done | r1: r=2{w1.1 w1.2} r=1{w1.3} r=1{f1.1} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  f1: done | r1: r=2{w1.1 w1.2} r=2{w1.3 f1.1} done | w1: done
+  f1: done | r1: r=2{w1.1 w1.2} r=2{w1.3 f1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  f1: done | r1: r=2{w1.1 w1.2} r=2{w1.3 f1.1} r=0 done | w1: done
+  f1: done | r1: r=2{w1.1 w1.2} r=2{w1.3 f1.1} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  f1: f=1 done | r1: done | w1: [w!EPIPE] done
+  f1: f=1 done | r1: done | w1: done
+  f1: f=1 done | r1: done | w1: w=2{w1.1 w1.2} [w!EPIPE] done
+  f1: f=1 done | r1: done | w1: w=2{w1.1 w1.2} done
+  f1: f=1 done | r1: done | w1: w=3{w1.1 w1.2 w1.3} done
+  f1: f=1 done | r1: r=1{f1.1} done | w1: [w!EPIPE] done
+  f1: f=1 done | r1: r=1{f1.1} done | w1: done
+  f1: f=1 done | r1: r=1{f1.1} done | w1: w=2{w1.1 w1.2} [w!EPIPE] done
+  f1: f=1 done | r1: r=1{f1.1} done | w1: w=2{w1.1 w1.2} done
+  f1: f=1 done | r1: r=1{f1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  f1: f=1 done | r1: r=1{f1.1} r=0 done | w1: done
+  f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} done | w1: done
+  f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} done | w1: w=2{w1.1 w1.2} [w!EPIPE] done
+  f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} done | w1: w=2{w1.1 w1.2} done
+  f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} done | w1: w=3{w1.1 w1.2 w1.3} done
+  f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} r=0 done | w1: done
+  f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} r=1{w1.3} done | w1: done
+  f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} r=1{w1.3} done | w1: w=3{w1.1 w1.2 w1.3} done
+  f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: done
+  f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  f1: f=1 done | r1: r=2{f1.1 w1.1} done | w1: done
+  f1: f=1 done | r1: r=2{f1.1 w1.1} done | w1: w=2{w1.1 w1.2} [w!EPIPE] done
+  f1: f=1 done | r1: r=2{f1.1 w1.1} done | w1: w=2{w1.1 w1.2} done
+  f1: f=1 done | r1: r=2{f1.1 w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  f1: f=1 done | r1: r=2{f1.1 w1.1} r=1{w1.2} done | w1: done
+  f1: f=1 done | r1: r=2{f1.1 w1.1} r=1{w1.2} done | w1: w=2{w1.1 w1.2} [w!EPIPE] done
+  f1: f=1 done | r1: r=2{f1.1 w1.1} r=1{w1.2} done | w1: w=2{w1.1 w1.2} done
+  f1: f=1 done | r1: r=2{f1.1 w1.1} r=1{w1.2} done | w1: w=3{w1.1 w1.2 w1.3} done
+  f1: f=1 done | r1: r=2{f1.1 w1.1} r=1{w1.2} r=0 done | w1: done
+  f1: f=1 done | r1: r=2{f1.1 w1.1} r=1{w1.2} r=1{w1.3} done | w1: done
+  f1: f=1 done | r1: r=2{f1.1 w1.1} r=1{w1.2} r=1{w1.3} done | w1: w=3{w1.1 w1.2 w1.3} done
+  f1: f=1 done | r1: r=2{f1.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: done
+  f1: f=1 done | r1: r=2{f1.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  f1: f=1 done | r1: r=2{f1.1 w1.1} r=2{w1.2 w1.3} done | w1: done
+  f1: f=1 done | r1: r=2{f1.1 w1.1} r=2{w1.2 w1.3} done | w1: w=3{w1.1 w1.2 w1.3} done
+  f1: f=1 done | r1: r=2{f1.1 w1.1} r=2{w1.2 w1.3} r=0 done | w1: done
+  f1: f=1 done | r1: r=2{f1.1 w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  f1: f=1 done | r1: r=2{w1.1 w1.2} done | w1: done
+  f1: f=1 done | r1: r=2{w1.1 w1.2} done | w1: w=3{w1.1 w1.2 w1.3} done
+  f1: f=1 done | r1: r=2{w1.1 w1.2} r=1{w1.3} done | w1: done
+  f1: f=1 done | r1: r=2{w1.1 w1.2} r=1{w1.3} done | w1: w=3{w1.1 w1.2 w1.3} done
+  f1: f=1 done | r1: r=2{w1.1 w1.2} r=1{w1.3} r=1{f1.1} done | w1: done
+  f1: f=1 done | r1: r=2{w1.1 w1.2} r=1{w1.3} r=1{f1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  f1: f=1 done | r1: r=2{w1.1 w1.2} r=1{w1.3} r=1{f1.1} r=0 done | w1: done
+  f1: f=1 done | r1: r=2{w1.1 w1.2} r=1{w1.3} r=1{f1.1} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  f1: f=1 done | r1: r=2{w1.1 w1.2} r=2{w1.3 f1.1} done | w1: done
+  f1: f=1 done | r1: r=2{w1.1 w1.2} r=2{w1.3 f1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  f1: f=1 done | r1: r=2{w1.1 w1.2} r=2{w1.3 f1.1} r=0 done | w1: done
+  f1: f=1 done | r1: r=2{w1.1 w1.2} r=2{w1.3 f1.1} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+== killd: 52 outcomes
+  d1: [d!EIO] done | w1: done | z1: done
+  d1: [d!EIO] done | w1: done | z1: z=0 done
+  d1: [d!EIO] done | w1: w=2{w1.1 w1.2} done | z1: done
+  d1: [d!EIO] done | w1: w=2{w1.1 w1.2} done | z1: z=0 done
+  d1: d=0 done | w1: done | z1: done
+  d1: d=0 done | w1: done | z1: z=0 done
+  d1: d=0{w1.1 w1.2} [d!EIO] done | w1: done | z1: done
+  d1: d=0{w1.1 w1.2} [d!EIO] done | w1: done | z1: z=0 done
+  d1: d=0{w1.1 w1.2} [d!EIO] done | w1: w=2{w1.1 w1.2} done | z1: done
+  d1: d=0{w1.1 w1.2} [d!EIO] done | w1: w=2{w1.1 w1.2} done | z1: z=0 done
+  d1: d=0{w1.1 w1.2} d=0 [d!EIO] done | w1: done | z1: done
+  d1: d=0{w1.1 w1.2} d=0 [d!EIO] done | w1: done | z1: z=0 done
+  d1: d=0{w1.1 w1.2} d=0 [d!EIO] done | w1: w=2{w1.1 w1.2} done | z1: done
+  d1: d=0{w1.1 w1.2} d=0 [d!EIO] done | w1: w=2{w1.1 w1.2} done | z1: z=0 done
+  d1: d=0{w1.1 w1.2} d=0 done | w1: done | z1: done
+  d1: d=0{w1.1 w1.2} d=0 done | w1: done | z1: z=0 done
+  d1: d=0{w1.1 w1.2} d=0 done | w1: w=2{w1.1 w1.2} done | z1: done
+  d1: d=0{w1.1 w1.2} d=0 done | w1: w=2{w1.1 w1.2} done | z1: z=0 done
+  d1: d=0{w1.1 w1.2} done | w1: done | z1: done
+  d1: d=0{w1.1 w1.2} done | w1: done | z1: z=0 done
+  d1: d=0{w1.1 w1.2} done | w1: w=2{w1.1 w1.2} done | z1: done
+  d1: d=0{w1.1 w1.2} done | w1: w=2{w1.1 w1.2} done | z1: z=0 done
+  d1: d=0{w1.1} [d!EIO] done | w1: done | z1: done
+  d1: d=0{w1.1} [d!EIO] done | w1: done | z1: z=0 done
+  d1: d=0{w1.1} [d!EIO] done | w1: w=2{w1.1 w1.2} done | z1: done
+  d1: d=0{w1.1} [d!EIO] done | w1: w=2{w1.1 w1.2} done | z1: z=0 done
+  d1: d=0{w1.1} d=0{w1.2} [d!EIO] done | w1: done | z1: done
+  d1: d=0{w1.1} d=0{w1.2} [d!EIO] done | w1: done | z1: z=0 done
+  d1: d=0{w1.1} d=0{w1.2} [d!EIO] done | w1: w=2{w1.1 w1.2} done | z1: done
+  d1: d=0{w1.1} d=0{w1.2} [d!EIO] done | w1: w=2{w1.1 w1.2} done | z1: z=0 done
+  d1: d=0{w1.1} d=0{w1.2} d=0 [d!EIO] done | w1: done | z1: done
+  d1: d=0{w1.1} d=0{w1.2} d=0 [d!EIO] done | w1: done | z1: z=0 done
+  d1: d=0{w1.1} d=0{w1.2} d=0 [d!EIO] done | w1: w=2{w1.1 w1.2} done | z1: done
+  d1: d=0{w1.1} d=0{w1.2} d=0 [d!EIO] done | w1: w=2{w1.1 w1.2} done | z1: z=0 done
+  d1: d=0{w1.1} d=0{w1.2} d=0 done | w1: done | z1: done
+  d1: d=0{w1.1} d=0{w1.2} d=0 done | w1: done | z1: z=0 done
+  d1: d=0{w1.1} d=0{w1.2} d=0 done | w1: w=2{w1.1 w1.2} done | z1: done
+  d1: d=0{w1.1} d=0{w1.2} d=0 done | w1: w=2{w1.1 w1.2} done | z1: z=0 done
+  d1: d=0{w1.1} d=0{w1.2} done | w1: done | z1: done
+  d1: d=0{w1.1} d=0{w1.2} done | w1: done | z1: z=0 done
+  d1: d=0{w1.1} d=0{w1.2} done | w1: w=2{w1.1 w1.2} done | z1: done
+  d1: d=0{w1.1} d=0{w1.2} done | w1: w=2{w1.1 w1.2} done | z1: z=0 done
+  d1: d=0{w1.1} done | w1: done | z1: done
+  d1: d=0{w1.1} done | w1: done | z1: z=0 done
+  d1: d=0{w1.1} done | w1: w=2{w1.1 w1.2} done | z1: done
+  d1: d=0{w1.1} done | w1: w=2{w1.1 w1.2} done | z1: z=0 done
+  d1: done | w1: [w!EPIPE] done | z1: done
+  d1: done | w1: [w!EPIPE] done | z1: z=0 done
+  d1: done | w1: done | z1: done
+  d1: done | w1: done | z1: z=0 done
+  d1: done | w1: w=2{w1.1 w1.2} done | z1: done
+  d1: done | w1: w=2{w1.1 w1.2} done | z1: z=0 done
+== killw: 15 outcomes
+  r1: done | w1: [w!EPIPE] done
+  r1: done | w1: done
+  r1: done | w1: w=2{w1.1 w1.2} [w!EPIPE] done
+  r1: done | w1: w=2{w1.1 w1.2} done
+  r1: done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=0 done | w1: done
+  r1: r=2{w1.1 w1.2} done | w1: done
+  r1: r=2{w1.1 w1.2} done | w1: w=2{w1.1 w1.2} [w!EPIPE] done
+  r1: r=2{w1.1 w1.2} done | w1: w=2{w1.1 w1.2} done
+  r1: r=2{w1.1 w1.2} done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=2{w1.1 w1.2} r=0 done | w1: done
+  r1: r=2{w1.1 w1.2} r=1{w1.3} done | w1: done
+  r1: r=2{w1.1 w1.2} r=1{w1.3} done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: done
+  r1: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+== mix: 20 outcomes
+  d1: d=0 [d!EIO] done | f1: f=1 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
+  d1: d=0 [d!EIO] done | f1: f=1 done | r1: r=1{w1.1} r=1{w1.2} r=1{f1.1} r=0 done | w1: w=2{w1.1 w1.2} done
+  d1: d=0 done | f1: f=1 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
+  d1: d=0 done | f1: f=1 done | r1: r=1{w1.1} r=1{w1.2} r=1{f1.1} r=0 done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{f1.1 w1.1} [d!EIO] done | f1: f=1 done | r1: r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{f1.1 w1.1} done | f1: f=1 done | r1: r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{f1.1} [d!EIO] done | f1: f=1 done | r1: r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{f1.1} done | f1: f=1 done | r1: r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.1 w1.2} [d!EIO] done | f1: f=1 done | r1: r=1{f1.1} r=0 done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.1 w1.2} done | f1: f=1 done | r1: r=1{f1.1} r=0 done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.1} [d!EIO] done | f1: f=1 done | r1: r=1{f1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.1} [d!EIO] done | f1: f=1 done | r1: r=1{w1.2} r=1{f1.1} r=0 done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.1} done | f1: f=1 done | r1: r=1{f1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.1} done | f1: f=1 done | r1: r=1{w1.2} r=1{f1.1} r=0 done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.2 f1.1} [d!EIO] done | f1: f=1 done | r1: r=1{w1.1} r=0 done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.2 f1.1} done | f1: f=1 done | r1: r=1{w1.1} r=0 done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.2} [d!EIO] done | f1: f=1 done | r1: r=1{f1.1} r=1{w1.1} r=0 done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.2} [d!EIO] done | f1: f=1 done | r1: r=1{w1.1} r=1{f1.1} r=0 done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.2} done | f1: f=1 done | r1: r=1{f1.1} r=1{w1.1} r=0 done | w1: w=2{w1.1 w1.2} done
+  d1: d=0{w1.2} done | f1: f=1 done | r1: r=1{w1.1} r=1{f1.1} r=0 done | w1: w=2{w1.1 w1.2} done
+== nbrd: 16 outcomes
+  r1: r=0 done | r2: r=2{w1.1 w1.2} r=2{w1.3 w1.4} r=0 [epoll:hup epoll:in r!EAGAIN] done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done
+  r1: r=0 done | r2: r=2{w1.1 w1.2} r=2{w1.3 w1.4} r=0 [epoll:hup r!EAGAIN] done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done
+  r1: r=0 done | r2: r=2{w1.1 w1.2} r=2{w1.3 w1.4} r=0 [epoll:in r!EAGAIN] done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done
+  r1: r=0 done | r2: r=2{w1.1 w1.2} r=2{w1.3 w1.4} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done
+  r1: r=2{w1.1 w1.2} r=0 done | r2: r=2{w1.3 w1.4} r=0 [epoll:hup epoll:in r!EAGAIN] done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done
+  r1: r=2{w1.1 w1.2} r=0 done | r2: r=2{w1.3 w1.4} r=0 [epoll:hup r!EAGAIN] done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done
+  r1: r=2{w1.1 w1.2} r=0 done | r2: r=2{w1.3 w1.4} r=0 [epoll:in r!EAGAIN] done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done
+  r1: r=2{w1.1 w1.2} r=0 done | r2: r=2{w1.3 w1.4} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done
+  r1: r=2{w1.1 w1.2} r=2{w1.3 w1.4} r=0 done | r2: r=0 [epoll:hup epoll:in r!EAGAIN] done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done
+  r1: r=2{w1.1 w1.2} r=2{w1.3 w1.4} r=0 done | r2: r=0 [epoll:hup r!EAGAIN] done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done
+  r1: r=2{w1.1 w1.2} r=2{w1.3 w1.4} r=0 done | r2: r=0 [epoll:in r!EAGAIN] done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done
+  r1: r=2{w1.1 w1.2} r=2{w1.3 w1.4} r=0 done | r2: r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done
+  r1: r=2{w1.3 w1.4} r=0 done | r2: r=2{w1.1 w1.2} r=0 [epoll:hup epoll:in r!EAGAIN] done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done
+  r1: r=2{w1.3 w1.4} r=0 done | r2: r=2{w1.1 w1.2} r=0 [epoll:hup r!EAGAIN] done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done
+  r1: r=2{w1.3 w1.4} r=0 done | r2: r=2{w1.1 w1.2} r=0 [epoll:in r!EAGAIN] done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done
+  r1: r=2{w1.3 w1.4} r=0 done | r2: r=2{w1.1 w1.2} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done
+== nomem: 5 outcomes
+  r1: r=1{w1.1} r=1{w1.2} r=1{w1.3} r=1{w2.1} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  r1: r=1{w2.1} r=0 done | w1: [w!ENOMEM] done | w2: w=1{w2.1} done
+  r1: r=1{w2.1} r=1{w1.1} r=0 done | w1: w=1{w1.1} [w!ENOMEM] done | w2: w=1{w2.1} done
+  r1: r=1{w2.1} r=1{w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: w=1{w1.1} w=2{w1.2 w1.3} done | w2: w=1{w2.1} done
+  r1: r=1{w2.1} r=1{w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+== nomemm: 9 outcomes
+  n1: n=0 done | w1: [w!ENOMEM] done
+  n1: n=0 done | w1: [w!EPIPE] done
+  n1: n=0 done | w1: w=1{w1.1} [w!ENOMEM] done
+  n1: n=0 done | w1: w=1{w1.1} [w!EPIPE] done
+  n1: n=0 done | w1: w=1{w1.1} w=1{w1.2} done
+  n1: n=1 done | w1: w=1{w1.1} [w!ENOMEM] done
+  n1: n=1 done | w1: w=1{w1.1} [w!EPIPE] done
+  n1: n=1 done | w1: w=1{w1.1} w=1{w1.2} done
+  n1: n=2 done | w1: w=1{w1.1} w=1{w1.2} done
+== pkt: 2 outcomes
+  r1: r=1{w1.1} r=1{w1.3} r=1{w2.1} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  r1: r=1{w2.1} r=1{w1.1} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+== pktf: 2 outcomes
+  r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  r1: r=2{w1.1 w1.2} r=1{w1.3} r=1{w2.1} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+== poll: 3 outcomes
+  f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [poll:out w!EAGAIN] done
+  f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
+  f1: f=1 f=0 done | r1: r=1{w1.1} r=1{w1.2} r=1{f1.1} r=0 done | w1: w=2{w1.1 w1.2} done
+== pollfirst: 3 outcomes
+  f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [pollfirst:out w!EAGAIN] done
+  f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [pollfirst:out] done
+  f1: f=1 f=0 done | r1: r=1{w1.1} r=1{w1.2} r=1{f1.1} r=0 done | w1: w=2{w1.1 w1.2} [pollfirst:out] done
+== resize: 1 outcomes
+  f1: f=1 done | r1: r=1{f1.1} r=0 done | z1: z=0 done
+== resizec: 20 outcomes
+  d1: d=0{w1.1 w1.2} d=0{w1.3 w1.4} d=0 [d!EIO] done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | z1: [z!EBUSY] done
+  d1: d=0{w1.1 w1.2} d=0{w1.3 w1.4} d=0 [d!EIO] done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | z1: z=0 done
+  d1: d=0{w1.1 w1.2} d=0{w1.3 w1.4} d=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | z1: [z!EBUSY] done
+  d1: d=0{w1.1 w1.2} d=0{w1.3 w1.4} d=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | z1: z=0 done
+  d1: d=0{w1.1 w1.2} d=0{w1.3} d=0{w1.4} d=0 [d!EIO] done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | z1: [z!EBUSY] done
+  d1: d=0{w1.1 w1.2} d=0{w1.3} d=0{w1.4} d=0 [d!EIO] done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | z1: z=0 done
+  d1: d=0{w1.1 w1.2} d=0{w1.3} d=0{w1.4} d=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | z1: [z!EBUSY] done
+  d1: d=0{w1.1 w1.2} d=0{w1.3} d=0{w1.4} d=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | z1: z=0 done
+  d1: d=0{w1.1} d=0{w1.2 w1.3} d=0{w1.4} d=0 [d!EIO] done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | z1: [z!EBUSY] done
+  d1: d=0{w1.1} d=0{w1.2 w1.3} d=0{w1.4} d=0 [d!EIO] done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | z1: z=0 done
+  d1: d=0{w1.1} d=0{w1.2 w1.3} d=0{w1.4} d=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | z1: [z!EBUSY] done
+  d1: d=0{w1.1} d=0{w1.2 w1.3} d=0{w1.4} d=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | z1: z=0 done
+  d1: d=0{w1.1} d=0{w1.2} d=0{w1.3 w1.4} d=0 [d!EIO] done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | z1: [z!EBUSY] done
+  d1: d=0{w1.1} d=0{w1.2} d=0{w1.3 w1.4} d=0 [d!EIO] done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | z1: z=0 done
+  d1: d=0{w1.1} d=0{w1.2} d=0{w1.3 w1.4} d=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | z1: [z!EBUSY] done
+  d1: d=0{w1.1} d=0{w1.2} d=0{w1.3 w1.4} d=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | z1: z=0 done
+  d1: d=0{w1.1} d=0{w1.2} d=0{w1.3} d=0{w1.4} d=0 [d!EIO] done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | z1: [z!EBUSY] done
+  d1: d=0{w1.1} d=0{w1.2} d=0{w1.3} d=0{w1.4} d=0 [d!EIO] done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | z1: z=0 done
+  d1: d=0{w1.1} d=0{w1.2} d=0{w1.3} d=0{w1.4} d=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | z1: [z!EBUSY] done
+  d1: d=0{w1.1} d=0{w1.2} d=0{w1.3} d=0{w1.4} d=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | z1: z=0 done
+== resizenb: 2 outcomes
+  f1: f=1 done | r1: r=1{f1.1} r=0 done | z1: z=0 [epoll:out z!EBUSY] done
+  f1: f=1 done | r1: r=1{f1.1} r=0 done | z1: z=0 done
+== room: 6 outcomes
+  f1: f=1 done | r1: r=1{f1.1} r=4{w1.1 w1.2 w1.3 w1.4} r=1{w1.5} r=0 done | w1: w=5{w1.1 w1.2 w1.3 w1.4 w1.5} done
+  f1: f=1 done | r1: r=3{f1.1 w1.1 w1.2} r=3{w1.3 w1.4 w1.5} r=0 done | w1: w=5{w1.1 w1.2 w1.3 w1.4 w1.5} done
+  f1: f=1 done | r1: r=4{w1.1 w1.2 w1.3 w1.4} r=1{f1.1} r=1{w1.5} r=0 done | w1: w=5{w1.1 w1.2 w1.3 w1.4 w1.5} done
+  f1: f=1 done | r1: r=4{w1.1 w1.2 w1.3 w1.4} r=1{w1.5} r=1{f1.1} r=0 done | w1: w=5{w1.1 w1.2 w1.3 w1.4 w1.5} done
+  f1: f=1 done | r1: r=4{w1.1 w1.2 w1.3 w1.4} r=2{f1.1 w1.5} r=0 done | w1: w=5{w1.1 w1.2 w1.3 w1.4 w1.5} done
+  f1: f=1 done | r1: r=4{w1.1 w1.2 w1.3 w1.4} r=2{w1.5 f1.1} r=0 done | w1: w=5{w1.1 w1.2 w1.3 w1.4 w1.5} done
+== rw: 31 outcomes
+  r1: r=1{w2.1} r=1{w1.1} r=1{w2.2} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=1{w2.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  r1: r=1{w2.1} r=1{w1.1} r=2{w2.2 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  r1: r=1{w2.1} r=1{w2.2} r=1{w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  r1: r=1{w2.1} r=1{w2.2} r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=1{w2.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w2.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  r1: r=1{w2.1} r=2{w1.1 w1.2} r=2{w1.3 w2.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  r1: r=1{w2.1} r=2{w1.1 w1.2} r=2{w2.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  r1: r=1{w2.1} r=2{w1.1 w2.2} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  r1: r=1{w2.1} r=2{w2.2 w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  r1: r=1{w2.1} r=2{w2.2 w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  r1: r=2{w1.1 w1.2} r=1{w1.3} r=1{w2.1} r=1{w2.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  r1: r=2{w1.1 w1.2} r=1{w1.3} r=2{w2.1 w2.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  r1: r=2{w1.1 w1.2} r=1{w2.1} r=1{w1.3} r=1{w2.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  r1: r=2{w1.1 w1.2} r=1{w2.1} r=1{w2.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  r1: r=2{w1.1 w1.2} r=1{w2.1} r=2{w1.3 w2.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  r1: r=2{w1.1 w1.2} r=1{w2.1} r=2{w2.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  r1: r=2{w1.1 w1.2} r=2{w1.3 w2.1} r=1{w2.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  r1: r=2{w1.1 w1.2} r=2{w2.1 w1.3} r=1{w2.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  r1: r=2{w1.1 w1.2} r=2{w2.1 w2.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=1{w2.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w2.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  r1: r=2{w2.1 w1.1} r=1{w1.2} r=2{w1.3 w2.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  r1: r=2{w2.1 w1.1} r=1{w1.2} r=2{w2.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  r1: r=2{w2.1 w1.1} r=1{w2.2} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=1{w2.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  r1: r=2{w2.1 w1.1} r=2{w1.2 w2.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  r1: r=2{w2.1 w1.1} r=2{w2.2 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  r1: r=2{w2.1 w2.2} r=1{w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  r1: r=2{w2.1 w2.2} r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+== short: 2 outcomes
+  f1: f=0 done | r1: r=1{v1.1} r=1{v1.2} r=1{v1.3} r=1{v1.4} r=0 done | v1: v=2{v1.1 v1.2} v=2{v1.3 v1.4} [epoll:out] done
+  f1: f=0 done | r1: r=1{v1.1} r=1{v1.2} r=1{v1.3} r=1{v1.4} r=0 done | v1: v=4{v1.1 v1.2 v1.3 v1.4} done
+== sigfl: 4 outcomes
+  f1: f=1 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
+  f1: f=1 done | r1: r=1{w1.1} r=1{w1.2} r=1{f1.1} r=0 done | w1: w=2{w1.1 w1.2} done
+  f1: f=2 done | r1: r=1{f1.1} r=1{f1.2} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
+  f1: f=2 done | r1: r=1{w1.1} r=1{w1.2} r=1{f1.1} r=1{f1.2} r=0 done | w1: w=2{w1.1 w1.2} done
+== sigfrz: 3 outcomes
+  r1: r=0 done | r2: r=1{w1.1} r=1{w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=1{w1.1} done | r2: r=1{w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=1{w1.2} done | r2: r=1{w1.1} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
+== sighand: 6 outcomes
+  r1: r=0 done | r2: r=1{w1.1} r=1{w1.2} r=0 [r!EINTR] done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=0 done | r2: r=1{w1.1} r=1{w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=1{w1.1} done | r2: r=1{w1.2} r=0 [r!EINTR] done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=1{w1.1} done | r2: r=1{w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=1{w1.2} done | r2: r=1{w1.1} r=0 [r!EINTR] done | w1: w=1{w1.1} w=1{w1.2} done
+  r1: r=1{w1.2} done | r2: r=1{w1.1} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
+== sigio: 3 outcomes
+  f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [sigio:out w!EAGAIN] done
+  f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
+  f1: f=1 f=0 done | r1: r=1{w1.1} r=1{w1.2} r=1{f1.1} r=0 done | w1: w=2{w1.1 w1.2} done
+== sigrd: 6 outcomes
+  r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.1} done | r2: r=2{w1.2 w1.3} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.1} done | r2: r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.3} done | r2: r=2{w1.1 w1.2} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.3} done | r2: r=2{w1.1 w1.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+== sigsp: 32 outcomes
+  d1: d=0{w1.1 w1.2} d=0 [d!EINTR d!EIO] done | r1: r=1{w1.3} done | w1: w=3{w1.1 w1.2 w1.3} done
+  d1: d=0{w1.1 w1.2} d=0 [d!EINTR] done | r1: r=1{w1.3} done | w1: w=3{w1.1 w1.2 w1.3} done
+  d1: d=0{w1.1 w1.2} d=0 [d!EIO] done | r1: r=1{w1.3} done | w1: w=3{w1.1 w1.2 w1.3} done
+  d1: d=0{w1.1 w1.2} d=0 done | r1: r=1{w1.3} done | w1: w=3{w1.1 w1.2 w1.3} done
+  d1: d=0{w1.1 w1.2} d=0{w1.3} d=0 [d!EINTR d!EIO] done | r1: r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  d1: d=0{w1.1 w1.2} d=0{w1.3} d=0 [d!EINTR] done | r1: r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  d1: d=0{w1.1 w1.2} d=0{w1.3} d=0 [d!EIO] done | r1: r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  d1: d=0{w1.1 w1.2} d=0{w1.3} d=0 done | r1: r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  d1: d=0{w1.1} d=0{w1.2 w1.3} d=0 [d!EINTR d!EIO] done | r1: r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  d1: d=0{w1.1} d=0{w1.2 w1.3} d=0 [d!EINTR] done | r1: r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  d1: d=0{w1.1} d=0{w1.2 w1.3} d=0 [d!EIO] done | r1: r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  d1: d=0{w1.1} d=0{w1.2 w1.3} d=0 done | r1: r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  d1: d=0{w1.1} d=0{w1.2} d=0 [d!EINTR d!EIO] done | r1: r=1{w1.3} done | w1: w=3{w1.1 w1.2 w1.3} done
+  d1: d=0{w1.1} d=0{w1.2} d=0 [d!EINTR] done | r1: r=1{w1.3} done | w1: w=3{w1.1 w1.2 w1.3} done
+  d1: d=0{w1.1} d=0{w1.2} d=0 [d!EIO] done | r1: r=1{w1.3} done | w1: w=3{w1.1 w1.2 w1.3} done
+  d1: d=0{w1.1} d=0{w1.2} d=0 done | r1: r=1{w1.3} done | w1: w=3{w1.1 w1.2 w1.3} done
+  d1: d=0{w1.1} d=0{w1.2} d=0{w1.3} d=0 [d!EINTR d!EIO] done | r1: r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  d1: d=0{w1.1} d=0{w1.2} d=0{w1.3} d=0 [d!EINTR] done | r1: r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  d1: d=0{w1.1} d=0{w1.2} d=0{w1.3} d=0 [d!EIO] done | r1: r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  d1: d=0{w1.1} d=0{w1.2} d=0{w1.3} d=0 done | r1: r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  d1: d=0{w1.1} d=0{w1.3} d=0 [d!EINTR d!EIO] done | r1: r=1{w1.2} done | w1: w=3{w1.1 w1.2 w1.3} done
+  d1: d=0{w1.1} d=0{w1.3} d=0 [d!EINTR] done | r1: r=1{w1.2} done | w1: w=3{w1.1 w1.2 w1.3} done
+  d1: d=0{w1.1} d=0{w1.3} d=0 [d!EIO] done | r1: r=1{w1.2} done | w1: w=3{w1.1 w1.2 w1.3} done
+  d1: d=0{w1.1} d=0{w1.3} d=0 done | r1: r=1{w1.2} done | w1: w=3{w1.1 w1.2 w1.3} done
+  d1: d=0{w1.2 w1.3} d=0 [d!EINTR d!EIO] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  d1: d=0{w1.2 w1.3} d=0 [d!EINTR] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  d1: d=0{w1.2 w1.3} d=0 [d!EIO] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  d1: d=0{w1.2 w1.3} d=0 done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  d1: d=0{w1.2} d=0{w1.3} d=0 [d!EINTR d!EIO] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  d1: d=0{w1.2} d=0{w1.3} d=0 [d!EINTR] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  d1: d=0{w1.2} d=0{w1.3} d=0 [d!EIO] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  d1: d=0{w1.2} d=0{w1.3} d=0 done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+== sigwr: 3 outcomes
+  f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [w!EINTR] done
+  f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
+  f1: f=1 f=0 done | r1: r=1{w1.1} r=1{w1.2} r=1{f1.1} r=0 done | w1: w=2{w1.1 w1.2} done
+== sock: 4 outcomes
+  f1: f=1 done | r1: r=1{f1.1} r=1{w1.1} r=0 done | w1: w=1{w1.1} done
+  f1: f=1 done | r1: r=1{w1.1} r=1{f1.1} r=0 done | w1: w=1{w1.1} done
+  f1: f=2 done | r1: r=1{f1.1} r=1{f1.2} r=1{w1.1} r=0 done | w1: w=1{w1.1} done
+  f1: f=2 done | r1: r=1{w1.1} r=1{f1.1} r=1{f1.2} r=0 done | w1: w=1{w1.1} done
+== tee: 5 outcomes
+  f1: f=1 done | r1: r=1{f1.1} r=1{t1.1} r=1{t1.2} r=0 done | t1: t=1 t=1 [epoll:out t!EAGAIN] done
+  f1: f=1 done | r1: r=1{f1.1} r=1{t1.1} r=1{t1.2} r=0 done | t1: t=1 t=1 [epoll:out] done
+  f1: f=1 done | r1: r=1{f1.1} r=1{t1.1} r=1{t1.2} r=0 done | t1: t=2 [epoll:out t!EAGAIN] done
+  f1: f=1 done | r1: r=1{f1.1} r=1{t1.1} r=1{t1.2} r=0 done | t1: t=2 done
+  f1: f=1 done | r1: r=1{t1.1} r=1{t1.2} r=1{f1.1} r=0 done | t1: t=2 done
+== teefrz: 3 outcomes
+  k1: k=1{w1.1} k=1{w1.2} done | r1: r=1{w1.3} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} k=1{w1.3} done | r1: r=1{w1.2} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} k=1{w1.3} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+== teesig: 9 outcomes
+  k1: [k!EINTR] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} [k!EINTR] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} k=1{w1.1} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} k=1{w1.2} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} [k!EINTR] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} k=1{w1.2} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+== two: 3 outcomes
+  r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.1} done | r2: r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.3} done | r2: r=2{w1.1 w1.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+== vms: 3 outcomes
+  r1: r=1{v1.1} r=1{v1.2} r=1{v1.3} r=1{v1.4} r=1{w1.1} r=0 done | v1: v=4{v1.1 v1.2 v1.3 v1.4} done | w1: w=1{w1.1} done
   r1: r=1{w1.1} r=1{v1.1} r=1{v1.2} r=1{v1.3} r=1{v1.4} r=0 done | v1: v=2{v1.1 v1.2} v=2{v1.3 v1.4} [epoll:out] done | w1: w=1{w1.1} done
   r1: r=1{w1.1} r=1{v1.1} r=1{v1.2} r=1{v1.3} r=1{v1.4} r=0 done | v1: v=4{v1.1 v1.2 v1.3 v1.4} done | w1: w=1{w1.1} done
 == vmsf: 60 outcomes
@@ -2292,6 +3152,13 @@
   r1: r=2{w1.1 w1.2} r=2{v1.1 v1.2} r=1{v1.3} r=0 done | v1: v=3{v1.1 v1.2 v1.3} [v!EFAULT] done | w1: w=1{w1.1} w=1{w1.2} done
   r1: r=2{w1.1 w1.2} r=2{v1.1 v1.2} r=1{v1.3} r=0 done | v1: v=3{v1.1 v1.2 v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
 ######## seriesg1
+== aiord: 6 outcomes
+  r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.1} done | r2: r=2{w1.2 w1.3} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.1} done | r2: r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.3} done | r2: r=2{w1.1 w1.2} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.3} done | r2: r=2{w1.1 w1.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
 == big: 3 outcomes
   r1: r=1{w1.1} r=1{w1.2} r=1{w1.3} r=1{w1.4} r=1{w2.1} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | w2: w=1{w2.1} done
   r1: r=1{w1.1} r=1{w1.2} r=1{w2.1} r=1{w1.3} r=1{w1.4} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | w2: w=1{w2.1} done
@@ -2937,6 +3804,20 @@
   f1: f=1 done | r1: r=1{f1.1} r=1{t1.1} r=1{t1.2} r=0 done | t1: t=2 [epoll:out t!EAGAIN] done
   f1: f=1 done | r1: r=1{f1.1} r=1{t1.1} r=1{t1.2} r=0 done | t1: t=2 done
   f1: f=1 done | r1: r=1{t1.1} r=1{t1.2} r=1{f1.1} r=0 done | t1: t=2 done
+== teefrz: 3 outcomes
+  k1: k=1{w1.1} k=1{w1.2} done | r1: r=1{w1.3} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} k=1{w1.3} done | r1: r=1{w1.2} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} k=1{w1.3} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+== teesig: 9 outcomes
+  k1: [k!EINTR] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} [k!EINTR] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} k=1{w1.1} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} k=1{w1.2} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} [k!EINTR] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} k=1{w1.2} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
 == two: 3 outcomes
   r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
   r1: r=1{w1.1} done | r2: r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
@@ -3068,6 +3949,13 @@
   f1: f=1 f=1 done | r1: r=2{f1.1 w1.1} r=1{f1.2} r=0 done | w1: w=1{w1.1} done
   f1: f=1 f=1 done | r1: r=2{w1.1 f1.1} r=1{f1.2} r=0 done | w1: w=1{w1.1} done
 ######## seriesg2
+== aiord: 6 outcomes
+  r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.1} done | r2: r=2{w1.2 w1.3} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.1} done | r2: r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.3} done | r2: r=2{w1.1 w1.2} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.3} done | r2: r=2{w1.1 w1.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
 == big: 3 outcomes
   r1: r=1{w1.1} r=1{w1.2} r=1{w1.3} r=1{w1.4} r=1{w2.1} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | w2: w=1{w2.1} done
   r1: r=1{w1.1} r=1{w1.2} r=1{w2.1} r=1{w1.3} r=1{w1.4} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | w2: w=1{w2.1} done
@@ -3713,6 +4601,20 @@
   f1: f=1 done | r1: r=1{f1.1} r=1{t1.1} r=1{t1.2} r=0 done | t1: t=2 [epoll:out t!EAGAIN] done
   f1: f=1 done | r1: r=1{f1.1} r=1{t1.1} r=1{t1.2} r=0 done | t1: t=2 done
   f1: f=1 done | r1: r=1{t1.1} r=1{t1.2} r=1{f1.1} r=0 done | t1: t=2 done
+== teefrz: 3 outcomes
+  k1: k=1{w1.1} k=1{w1.2} done | r1: r=1{w1.3} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} k=1{w1.3} done | r1: r=1{w1.2} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} k=1{w1.3} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+== teesig: 9 outcomes
+  k1: [k!EINTR] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} [k!EINTR] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} k=1{w1.1} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} k=1{w1.2} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} [k!EINTR] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} k=1{w1.2} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
 == two: 3 outcomes
   r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
   r1: r=1{w1.1} done | r2: r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
@@ -3844,6 +4746,13 @@
   f1: f=1 f=1 done | r1: r=2{f1.1 w1.1} r=1{f1.2} r=0 done | w1: w=1{w1.1} done
   f1: f=1 f=1 done | r1: r=2{w1.1 f1.1} r=1{f1.2} r=0 done | w1: w=1{w1.1} done
 ######## seriesg1a
+== aiord: 6 outcomes
+  r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.1} done | r2: r=2{w1.2 w1.3} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.1} done | r2: r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.3} done | r2: r=2{w1.1 w1.2} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.3} done | r2: r=2{w1.1 w1.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
 == big: 3 outcomes
   r1: r=1{w1.1} r=1{w1.2} r=1{w1.3} r=1{w1.4} r=1{w2.1} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | w2: w=1{w2.1} done
   r1: r=1{w1.1} r=1{w1.2} r=1{w2.1} r=1{w1.3} r=1{w1.4} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | w2: w=1{w2.1} done
@@ -4489,6 +5398,20 @@
   f1: f=1 done | r1: r=1{f1.1} r=1{t1.1} r=1{t1.2} r=0 done | t1: t=2 [epoll:out t!EAGAIN] done
   f1: f=1 done | r1: r=1{f1.1} r=1{t1.1} r=1{t1.2} r=0 done | t1: t=2 done
   f1: f=1 done | r1: r=1{t1.1} r=1{t1.2} r=1{f1.1} r=0 done | t1: t=2 done
+== teefrz: 3 outcomes
+  k1: k=1{w1.1} k=1{w1.2} done | r1: r=1{w1.3} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} k=1{w1.3} done | r1: r=1{w1.2} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} k=1{w1.3} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+== teesig: 9 outcomes
+  k1: [k!EINTR] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} [k!EINTR] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} k=1{w1.1} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} k=1{w1.2} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} [k!EINTR] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} k=1{w1.2} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
 == two: 3 outcomes
   r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
   r1: r=1{w1.1} done | r2: r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
@@ -4620,6 +5543,13 @@
   f1: f=1 f=1 done | r1: r=2{f1.1 w1.1} r=1{f1.2} r=0 done | w1: w=1{w1.1} done
   f1: f=1 f=1 done | r1: r=2{w1.1 f1.1} r=1{f1.2} r=0 done | w1: w=1{w1.1} done
 ######## seriesg2a
+== aiord: 6 outcomes
+  r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.1} done | r2: r=2{w1.2 w1.3} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.1} done | r2: r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.3} done | r2: r=2{w1.1 w1.2} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.3} done | r2: r=2{w1.1 w1.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
 == big: 3 outcomes
   r1: r=1{w1.1} r=1{w1.2} r=1{w1.3} r=1{w1.4} r=1{w2.1} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | w2: w=1{w2.1} done
   r1: r=1{w1.1} r=1{w1.2} r=1{w2.1} r=1{w1.3} r=1{w1.4} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | w2: w=1{w2.1} done
@@ -5265,6 +6195,20 @@
   f1: f=1 done | r1: r=1{f1.1} r=1{t1.1} r=1{t1.2} r=0 done | t1: t=2 [epoll:out t!EAGAIN] done
   f1: f=1 done | r1: r=1{f1.1} r=1{t1.1} r=1{t1.2} r=0 done | t1: t=2 done
   f1: f=1 done | r1: r=1{t1.1} r=1{t1.2} r=1{f1.1} r=0 done | t1: t=2 done
+== teefrz: 3 outcomes
+  k1: k=1{w1.1} k=1{w1.2} done | r1: r=1{w1.3} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} k=1{w1.3} done | r1: r=1{w1.2} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} k=1{w1.3} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+== teesig: 9 outcomes
+  k1: [k!EINTR] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} [k!EINTR] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} k=1{w1.1} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} k=1{w1.2} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} [k!EINTR] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} k=1{w1.2} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
 == two: 3 outcomes
   r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
   r1: r=1{w1.1} done | r2: r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
@@ -5396,6 +6340,13 @@
   f1: f=1 f=1 done | r1: r=2{f1.1 w1.1} r=1{f1.2} r=0 done | w1: w=1{w1.1} done
   f1: f=1 f=1 done | r1: r=2{w1.1 f1.1} r=1{f1.2} r=0 done | w1: w=1{w1.1} done
 ######## seriesg1ax
+== aiord: 6 outcomes
+  r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.1} done | r2: r=2{w1.2 w1.3} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.1} done | r2: r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.3} done | r2: r=2{w1.1 w1.2} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.3} done | r2: r=2{w1.1 w1.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
 == eturn: 44 outcomes
   d1: d=0 d=0 [d!EIO] done | r1: r=1{w1.1} [r!EINTR] done | w1: w=2{w1.1 w1.2} done
   d1: d=0 d=0 [d!EIO] done | r1: r=1{w1.1} done | w1: w=2{w1.1 w1.2} done
@@ -5506,7 +6457,28 @@
   f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [w!EINTR] done
   f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
   f1: f=1 f=0 done | r1: r=1{w1.1} r=1{w1.2} r=1{f1.1} r=0 done | w1: w=2{w1.1 w1.2} done
+== teefrz: 3 outcomes
+  k1: k=1{w1.1} k=1{w1.2} done | r1: r=1{w1.3} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} k=1{w1.3} done | r1: r=1{w1.2} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} k=1{w1.3} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+== teesig: 9 outcomes
+  k1: [k!EINTR] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} [k!EINTR] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} k=1{w1.1} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} k=1{w1.2} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} [k!EINTR] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} k=1{w1.2} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
 ######## seriesg2ax
+== aiord: 6 outcomes
+  r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.1} done | r2: r=2{w1.2 w1.3} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.1} done | r2: r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.3} done | r2: r=2{w1.1 w1.2} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.3} done | r2: r=2{w1.1 w1.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
 == eturn: 44 outcomes
   d1: d=0 d=0 [d!EIO] done | r1: r=1{w1.1} [r!EINTR] done | w1: w=2{w1.1 w1.2} done
   d1: d=0 d=0 [d!EIO] done | r1: r=1{w1.1} done | w1: w=2{w1.1 w1.2} done
@@ -5617,7 +6589,28 @@
   f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [w!EINTR] done
   f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
   f1: f=1 f=0 done | r1: r=1{w1.1} r=1{w1.2} r=1{f1.1} r=0 done | w1: w=2{w1.1 w1.2} done
+== teefrz: 3 outcomes
+  k1: k=1{w1.1} k=1{w1.2} done | r1: r=1{w1.3} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} k=1{w1.3} done | r1: r=1{w1.2} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} k=1{w1.3} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+== teesig: 9 outcomes
+  k1: [k!EINTR] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} [k!EINTR] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} k=1{w1.1} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} k=1{w1.2} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} [k!EINTR] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} k=1{w1.2} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
 ######## seriesg2ac
+== aiord: 6 outcomes
+  r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.1} done | r2: r=2{w1.2 w1.3} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.1} done | r2: r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.3} done | r2: r=2{w1.1 w1.2} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.3} done | r2: r=2{w1.1 w1.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
 == eturn: 44 outcomes
   d1: d=0 d=0 [d!EIO] done | r1: r=1{w1.1} [r!EINTR] done | w1: w=2{w1.1 w1.2} done
   d1: d=0 d=0 [d!EIO] done | r1: r=1{w1.1} done | w1: w=2{w1.1 w1.2} done
@@ -5728,7 +6721,28 @@
   f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [w!EINTR] done
   f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
   f1: f=1 f=0 done | r1: r=1{w1.1} r=1{w1.2} r=1{f1.1} r=0 done | w1: w=2{w1.1 w1.2} done
+== teefrz: 3 outcomes
+  k1: k=1{w1.1} k=1{w1.2} done | r1: r=1{w1.3} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} k=1{w1.3} done | r1: r=1{w1.2} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} k=1{w1.3} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+== teesig: 9 outcomes
+  k1: [k!EINTR] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} [k!EINTR] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} k=1{w1.1} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} k=1{w1.2} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} [k!EINTR] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} k=1{w1.2} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
 ######## seriesg1ai
+== aiord: 6 outcomes
+  r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.1} done | r2: r=2{w1.2 w1.3} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.1} done | r2: r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.3} done | r2: r=2{w1.1 w1.2} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.3} done | r2: r=2{w1.1 w1.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
 == eturn: 44 outcomes
   d1: d=0 d=0 [d!EIO] done | r1: r=1{w1.1} [r!EINTR] done | w1: w=2{w1.1 w1.2} done
   d1: d=0 d=0 [d!EIO] done | r1: r=1{w1.1} done | w1: w=2{w1.1 w1.2} done
@@ -5839,7 +6853,28 @@
   f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [w!EINTR] done
   f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
   f1: f=1 f=0 done | r1: r=1{w1.1} r=1{w1.2} r=1{f1.1} r=0 done | w1: w=2{w1.1 w1.2} done
+== teefrz: 3 outcomes
+  k1: k=1{w1.1} k=1{w1.2} done | r1: r=1{w1.3} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} k=1{w1.3} done | r1: r=1{w1.2} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} k=1{w1.3} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+== teesig: 9 outcomes
+  k1: [k!EINTR] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} [k!EINTR] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} k=1{w1.1} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} k=1{w1.2} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} [k!EINTR] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} k=1{w1.2} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
 ######## seriesg2ai
+== aiord: 6 outcomes
+  r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=0 done | r2: r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.1} done | r2: r=2{w1.2 w1.3} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.1} done | r2: r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.3} done | r2: r=2{w1.1 w1.2} r=0 [r!EINTR] done | w1: w=3{w1.1 w1.2 w1.3} done
+  r1: r=1{w1.3} done | r2: r=2{w1.1 w1.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
 == eturn: 44 outcomes
   d1: d=0 d=0 [d!EIO] done | r1: r=1{w1.1} [r!EINTR] done | w1: w=2{w1.1 w1.2} done
   d1: d=0 d=0 [d!EIO] done | r1: r=1{w1.1} done | w1: w=2{w1.1 w1.2} done
@@ -5950,3 +6985,17 @@
   f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [w!EINTR] done
   f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
   f1: f=1 f=0 done | r1: r=1{w1.1} r=1{w1.2} r=1{f1.1} r=0 done | w1: w=2{w1.1 w1.2} done
+== teefrz: 3 outcomes
+  k1: k=1{w1.1} k=1{w1.2} done | r1: r=1{w1.3} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} k=1{w1.3} done | r1: r=1{w1.2} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} k=1{w1.3} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+== teesig: 9 outcomes
+  k1: [k!EINTR] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} [k!EINTR] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} k=1{w1.1} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.1} k=1{w1.2} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} [k!EINTR] done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  k1: k=1{w1.2} k=1{w1.2} done | r1: r=1{w1.1} done | w1: w=3{w1.1 w1.2 w1.3} done

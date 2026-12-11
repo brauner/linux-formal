@@ -5,7 +5,8 @@ question: does a task that sleeps for room get it next to a `splice()` into the
 same pipe in a loop. It is the counterpart of finding F5 of
 `kernel/pipe/unlocked-io`, at the same level of abstraction, with the same
 starvation layouts and the same fairness. It was made against that model as it
-was for work.pipe.mutex at 1410865e2680; the model has since followed the series
+was for work.pipe.mutex at 1410865e2680 (legacy now, frozen at
+4534f264f9b1, the same tree re-signed); the model has since followed the series
 to work.pipe.mutex.legible at 0d5958ff9f4f, with the same starvation layouts.
 
 Mainline here is `55b53566aca7`, the base of the series: `fs/pipe.c`,

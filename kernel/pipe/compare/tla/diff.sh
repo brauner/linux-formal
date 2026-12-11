@@ -3,7 +3,8 @@
 # the runs in base/, series/ and design/ (run.sh first), and of the
 # variants of the series against mainline and the series.
 cd "$(dirname "$0")"
-for pair in "base series" "series design" "base design" "series seriesb2" \
+for pair in "base series" "series design" "base design" "base seriespre" "series seriespre" \
+            "seriespre seriesb2" \
             "base seriesg1" "series seriesg1" "base seriesg2" "series seriesg2" \
             "base seriesg1a" "series seriesg1a" "base seriesg2a" "series seriesg2a" \
             "base seriesg1ax" "series seriesg1ax" "base seriesg2ax" "series seriesg2ax" \

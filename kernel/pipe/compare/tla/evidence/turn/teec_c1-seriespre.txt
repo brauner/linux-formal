@@ -1,0 +1,82 @@
+configuration teec_c1, model seriespre (see classify.md)
+teec_c1: loop from state 26: d1 {d_io,d_lock,d_relock,d_ret,post}; w1 done; k1 {k_ilock,k_lock,k_prep,post}
+** Temporal properties were violated
+** Back to state 26
+  1 Initial     [] max=2 r/w=2/1 rd:- wr:-
+    d1:d_begin k1:k_begin w1:w_begin
+  2 Next        [] max=2 r/w=2/1 rd:- wr:-
+    w1 w_begin->w_lock
+  3 Next        [] max=2 r/w=2/1 rd:- wr:-
+    d1 d_begin->d_lock
+  4 Next        [] max=2 r/w=2/1 rd:- wr:-
+    k1 k_begin->k_prep
+  5 Next        [] max=2 r/w=2/1 rd:- wr:-
+    d1 d_lock->post
+  6 Next        [] max=2 r/w=2/1 rd:- wr:-
+    d1 post->d_wait
+  7 Next        [x x] max=2 r/w=2/1 rd:- wr:-
+    w1 w_lock->post; w1 owes rd1,sigr
+  8 Next        [x x] max=2 r/w=2/1 rd:- wr:-
+    d1 d_wait->d_wrelock
+  9 Next        [x x] max=2 r/w=2/1 rd:- wr:-
+    w1 post->w_ret
+ 10 Next        [x x] max=2 r/w=2/1 rd:- wr:-
+    k1 k_prep->k_lock
+ 11 Next        [x x] max=2 r/w=2/1 rd:- wr:-
+    w1 w_ret->w_begin
+ 12 Next        [x x] max=2 clm=1:d1 r/w=2/1 rd:- wr:-
+    d1 d_wrelock->post
+ 13 Next        [x x] max=2 clm=1:d1 r/w=2/1 rd:- wr:-
+    d1 post->d_io
+ 14 Next        [x x] max=2 clm=1:d1 r/w=2/1 rd:- wr:-
+    d1 d_io->d_relock
+ 15 Next        [x] max=2 clm=1:d1 r/w=2/1 rd:- wr:-
+    d1 d_relock->post
+ 16 Next        [x] max=2 clm=1:d1 cw r/w=2/1 rd:- wr:-
+    k1 k_lock->post
+ 17 Next        [x] max=2 clm=1:d1 cw r/w=2/1 rd:- wr:-
+    d1 post->d_io
+ 18 Next        [x] max=2 clm=1:d1 cw r/w=2/1 rd:- wr:-
+    d1 d_io->d_relock
+ 19 Next        [x] max=2 clm=1:d1 cw r/w=2/1 rd:- wr:-
+    k1 post->k_prep
+ 20 Next        [x] max=2 r/w=2/1 rd:- wr:-
+    d1 d_relock->post
+ 21 Next        [x] max=2 r/w=2/1 rd:- wr:-
+    w1 w_begin->fin
+ 22 Next        [x] max=2 r/w=2/0 rd:- wr:-
+    w1 fin->done
+ 23 Next        [x] max=2 r/w=2/0 rd:- wr:-
+    k1 k_prep->k_lock
+ 24 Next        [x] max=2 r/w=2/0 rd:- wr:-
+    d1 post->d_ret
+ 25 Next        [x] max=2 r/w=2/0 rd:- wr:-
+    d1 d_ret->d_begin
+ 26 Next        [x] max=2 r/w=2/0 rd:- wr:-
+    d1 d_begin->d_lock
+ 27 Next        [x] max=2 clm=1:d1 r/w=2/0 rd:- wr:-
+    d1 d_lock->post
+ 28 Next        [x] max=2 clm=1:d1 cw r/w=2/0 rd:- wr:-
+    k1 k_lock->post
+ 29 Next        [x] max=2 clm=1:d1 cw r/w=2/0 rd:- wr:-
+    d1 post->d_io
+ 30 Next        [x] max=2 clm=1:d1 cw r/w=2/0 rd:- wr:-
+    d1 d_io->d_relock
+ 31 Next        [x] max=2 clm=1:d1 cw r/w=2/0 rd:- wr:-
+    k1 post->k_prep
+ 32 Next        [x] max=2 clm=1:d1 cw r/w=2/0 rd:- wr:-
+    k1 k_prep->k_ilock
+ 33 Next        [x] max=2 clm=1:d1 cw r/w=2/0 rd:- wr:-
+    k1 k_ilock->post
+ 34 Next        [x] max=2 clm=1:d1 cw r/w=2/0 rd:- wr:-
+    k1 post->k_lock
+ 35 Next        [x] max=2 clm=1:d1 cw r/w=2/0 rd:- wr:-
+    k1 k_lock->post
+ 36 Next        [x] max=2 r/w=2/0 rd:- wr:-
+    d1 d_relock->post; d1 err=EIO
+ 37 Next        [x] max=2 r/w=2/0 rd:- wr:-
+    d1 post->d_ret
+ 38 Next        [x] max=2 r/w=2/0 rd:- wr:-
+    k1 post->k_prep
+ 39 Next        [x] max=2 r/w=2/0 rd:- wr:-
+    k1 k_prep->k_lock

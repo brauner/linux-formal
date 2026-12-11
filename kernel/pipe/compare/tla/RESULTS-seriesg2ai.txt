@@ -1,5 +1,8 @@
 # TLC 2.19, jens, 2 workers and an 8g heap per configuration, 2026-12-11
 config                     expected   result     states     time     check
+aiord_e1                   compare    violation  257        01s      -
+aiord_obs                  pass       pass       17733      05s      ok
+aiord_safe                 pass       pass       9099       03s      ok
 eturn_e1                   compare    pass       47652      09s      -
 eturn_enabled              pass       pass       47652      05min42s ok
 eturn_obs                  pass       pass       174674     26s      ok
@@ -8,7 +11,8 @@ eturnz_e1                  compare    pass       5256       03s      -
 eturnz_enabled             pass       pass       5256       37s      ok
 eturnz_obs                 pass       pass       9538       04s      ok
 eturnz_safe                pass       pass       5256       03s      ok
-lsigfrz_served             compare    pass       76684      29s      -
+lsigfrz_served             compare    pass       80148      26s      -
+lteefrz_served             compare    pass       31452      12s      -
 sigfl_obs                  pass       pass       21372      05s      ok
 sigfl_safe                 pass       pass       21372      05s      ok
 sigfrz_e1                  compare    pass       22108      05s      -
@@ -28,3 +32,9 @@ sigsp_obs                  pass       pass       99606      15s      ok
 sigsp_safe                 pass       pass       17545      06s      ok
 sigwr_obs                  pass       pass       32854      06s      ok
 sigwr_safe                 pass       pass       19336      05s      ok
+teefrz_e1                  compare    pass       11177      04s      -
+teefrz_obs                 pass       pass       12827      04s      ok
+teefrz_safe                pass       pass       11177      04s      ok
+teesig_e1                  compare    pass       36434      07s      -
+teesig_obs                 pass       pass       53002      09s      ok
+teesig_safe                pass       pass       36434      06s      ok

@@ -1,4 +1,6 @@
 ######## base vs series
+== aiord
+  aiord_e1: base pass, series violation
 == big
   only series: r1: r=1{w1.1} r=1{w1.2} r=1{w2.1} r=1{w1.3} r=1{w1.4} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | w2: w=1{w2.1} done
 == edge
@@ -68,8 +70,6 @@
   only series: r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
   only series: r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
   only series: r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} done
-== eturn  NEW
-  eturn_e1: base pass, series violation
 == fill
   only series: f1: f=1 done | r1: r=1{w1.1} r=1{f1.1} r=1{w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
   only series: f1: f=1 done | r1: r=1{w1.1} r=1{w1.2} r=1{f1.1} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
@@ -77,6 +77,8 @@
 == fshort
   only series: f1: f=1 f=1 f=1 [epoll:out] done | f2: f=0 done | r1: r=1{f1.1} r=1{f1.2} r=1{f1.3} r=0 done
   only series: f1: f=1 f=2 [epoll:out] done | f2: f=0 done | r1: r=1{f1.1} r=1{f1.2} r=1{f1.3} r=0 done
+== iourc
+  iourc_c1: base pass, series violation
 == kill
   only series: f1: done | r1: r=1{f1.1} done | w1: w=2{w1.1 w1.2} [w!EPIPE] done
   only series: f1: done | r1: r=1{f1.1} done | w1: w=2{w1.1 w1.2} done
@@ -89,7 +91,6 @@
   only series: f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} done | w1: w=2{w1.1 w1.2} done
   only series: f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} r=0 done | w1: done
 == lclaim
-  lclaim_alone_d1: base pass, series violation
   lclaim_alone_w1: base violation, series pass
 == lfifo
   lfifo_alone_o1: base violation, series pass
@@ -112,8 +113,10 @@
 == lshort
   lshort_alone_f1: base violation, series pass
   lshort_alone_v1: base violation, series pass
-== lsigfrz  NEW
+== lsigfrz
   lsigfrz_served: base violation, series pass
+== lteefrz
+  lteefrz_served: base violation, series pass
 == ltorn
   ltorn_alone_w1: base violation, series pass
   ltorn_alone_w2: base violation, series pass
@@ -155,24 +158,24 @@
   only series: f1: f=0 done | r1: r=1{v1.1} r=1{v1.2} r=1{v1.3} r=1{v1.4} r=0 done | v1: v=2{v1.1 v1.2} v=2{v1.3 v1.4} [epoll:out] done
 == sigfl
   only series: f1: f=1 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
-== sigfrz  NEW
-  sigfrz_e1: base pass, series violation
-== sighand  NEW
-  sighand_e1: base pass, series violation
+== sighand
+  sighand_witness_handler: base pass, series violation
 == sigio
   only series: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [sigio:out w!EAGAIN] done
-== sigrd  NEW
-  sigrd_e1: base pass, series violation
 == sigwr
   only series: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [w!EINTR] done
 == tee
   only series: f1: f=1 done | r1: r=1{f1.1} r=1{t1.1} r=1{t1.2} r=0 done | t1: t=1 t=1 [epoll:out t!EAGAIN] done
   only series: f1: f=1 done | r1: r=1{f1.1} r=1{t1.1} r=1{t1.2} r=0 done | t1: t=2 [epoll:out t!EAGAIN] done
 ######## series vs design
+== eturn
+  eturn_e1: series pass, design violation
 == fill
   only design: f1: f=1 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
   only design: f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
   only design: f1: f=1 done | r1: r=2{f1.1 w1.1} r=1{w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
+== lclaim
+  lclaim_alone_d1: series pass, design violation
 == lhsr
   lhsr_alone_r2: series violation, design pass
   lhsr_alone_w1: series violation, design pass
@@ -183,6 +186,8 @@
   lrw_alone_w1: series pass, design violation
 == nomem
   only design: r1: r=1{w1.1} r=1{w1.2} r=1{w2.1} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+== p2pc
+  p2pc_c1: series pass, design violation
 == pkt
   only design: r1: r=1{w1.1} r=1{w2.1} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
 == pktf
@@ -190,10 +195,25 @@
 == room
   only design: f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} r=2{w1.3 w1.4} r=1{w1.5} r=0 done | w1: w=5{w1.1 w1.2 w1.3 w1.4 w1.5} done
   only design: f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} r=3{w1.3 w1.4 w1.5} r=0 done | w1: w=5{w1.1 w1.2 w1.3 w1.4 w1.5} done
+== sigfrz
+  sigfrz_e1: series pass, design violation
+== sighand
+  sighand_e1: series pass, design violation
+  sighand_witness_handler: series violation, design pass
+== sigrd
+  sigrd_e1: series pass, design violation
+== teec
+  teec_c1: series pass, design violation
+== teefrz
+  teefrz_e1: series pass, design violation
+== teesig
+  teesig_e1: series pass, design violation
 == vms
   only design: r1: r=1{v1.1} r=1{v1.2} r=1{v1.3} r=1{v1.4} r=1{w1.1} r=0 done | v1: v=2{v1.1 v1.2} v=2{v1.3 v1.4} [epoll:out] done | w1: w=1{w1.1} done
   only design: r1: r=1{v1.1} r=1{v1.2} r=1{w1.1} r=1{v1.3} r=1{v1.4} r=0 done | v1: v=2{v1.1 v1.2} v=2{v1.3 v1.4} [epoll:out] done | w1: w=1{w1.1} done
 ######## base vs design
+== aiord
+  aiord_e1: base pass, design violation
 == big
   only design: r1: r=1{w1.1} r=1{w1.2} r=1{w2.1} r=1{w1.3} r=1{w1.4} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | w2: w=1{w2.1} done
 == edge
@@ -263,7 +283,7 @@
   only design: r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
   only design: r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
   only design: r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} done
-== eturn  NEW
+== eturn
   eturn_e1: base pass, design violation
 == fill
   only design: f1: f=1 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
@@ -275,6 +295,8 @@
 == fshort
   only design: f1: f=1 f=1 f=1 [epoll:out] done | f2: f=0 done | r1: r=1{f1.1} r=1{f1.2} r=1{f1.3} r=0 done
   only design: f1: f=1 f=2 [epoll:out] done | f2: f=0 done | r1: r=1{f1.1} r=1{f1.2} r=1{f1.3} r=0 done
+== iourc
+  iourc_c1: base pass, design violation
 == kill
   only design: f1: done | r1: r=1{f1.1} done | w1: w=2{w1.1 w1.2} [w!EPIPE] done
   only design: f1: done | r1: r=1{f1.1} done | w1: w=2{w1.1 w1.2} done
@@ -314,8 +336,10 @@
 == lshort
   lshort_alone_f1: base violation, design pass
   lshort_alone_v1: base violation, design pass
-== lsigfrz  NEW
+== lsigfrz
   lsigfrz_served: base violation, design pass
+== lteefrz
+  lteefrz_served: base violation, design pass
 == ltorn
   ltorn_alone_w1: base violation, design pass
   ltorn_alone_w2: base violation, design pass
@@ -326,6 +350,8 @@
 == nomemm
   only design: n1: n=0 done | w1: w=1{w1.1} [w!ENOMEM] done
   only design: n1: n=1 done | w1: w=1{w1.1} [w!ENOMEM] done
+== p2pc
+  p2pc_c1: base pass, design violation
 == pkt
   only design: r1: r=1{w1.1} r=1{w2.1} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
 == pktf
@@ -366,29 +392,241 @@
   only design: f1: f=0 done | r1: r=1{v1.1} r=1{v1.2} r=1{v1.3} r=1{v1.4} r=0 done | v1: v=2{v1.1 v1.2} v=2{v1.3 v1.4} [epoll:out] done
 == sigfl
   only design: f1: f=1 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
-== sigfrz  NEW
+== sigfrz
   sigfrz_e1: base pass, design violation
-== sighand  NEW
+== sighand
   sighand_e1: base pass, design violation
 == sigio
   only design: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [sigio:out w!EAGAIN] done
-== sigrd  NEW
+== sigrd
   sigrd_e1: base pass, design violation
 == sigwr
   only design: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [w!EINTR] done
 == tee
   only design: f1: f=1 done | r1: r=1{f1.1} r=1{t1.1} r=1{t1.2} r=0 done | t1: t=1 t=1 [epoll:out t!EAGAIN] done
   only design: f1: f=1 done | r1: r=1{f1.1} r=1{t1.1} r=1{t1.2} r=0 done | t1: t=2 [epoll:out t!EAGAIN] done
+== teec
+  teec_c1: base pass, design violation
+== teefrz
+  teefrz_e1: base pass, design violation
+== teesig
+  teesig_e1: base pass, design violation
 == vms
   only design: r1: r=1{v1.1} r=1{v1.2} r=1{v1.3} r=1{v1.4} r=1{w1.1} r=0 done | v1: v=2{v1.1 v1.2} v=2{v1.3 v1.4} [epoll:out] done | w1: w=1{w1.1} done
   only design: r1: r=1{v1.1} r=1{v1.2} r=1{w1.1} r=1{v1.3} r=1{v1.4} r=0 done | v1: v=2{v1.1 v1.2} v=2{v1.3 v1.4} [epoll:out] done | w1: w=1{w1.1} done
-######## series vs seriesb2
+######## base vs seriespre
+== aiord
+  aiord_e1: base pass, seriespre violation
+== big
+  only seriespre: r1: r=1{w1.1} r=1{w1.2} r=1{w2.1} r=1{w1.3} r=1{w1.4} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | w2: w=1{w2.1} done
+== edge
+  only seriespre: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [epoll:out w!EAGAIN] done
+== efault
+  only seriespre: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=1{w1.1} w=2{w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriespre: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=1{w1.1} w=2{w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  only seriespre: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=1{w1.1} w=2{w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriespre: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=1{w1.1} w=2{w1.2 w1.3} done | w2: w=1{w2.1} done
+  only seriespre: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriespre: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  only seriespre: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriespre: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  only seriespre: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=1{w1.1} w=2{w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriespre: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=1{w1.1} w=2{w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  only seriespre: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=1{w1.1} w=2{w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriespre: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=1{w1.1} w=2{w1.2 w1.3} done | w2: w=1{w2.1} done
+  only seriespre: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriespre: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  only seriespre: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriespre: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  only seriespre: r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=1{w1.1} w=2{w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriespre: r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=1{w1.1} w=2{w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  only seriespre: r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=1{w1.1} w=2{w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriespre: r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=1{w1.1} w=2{w1.2 w1.3} done | w2: w=1{w2.1} done
+  only seriespre: r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=1{w1.1} w=2{w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriespre: r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=1{w1.1} w=2{w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  only seriespre: r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=1{w1.1} w=2{w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriespre: r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=1{w1.1} w=2{w1.2 w1.3} done | w2: w=1{w2.1} done
+  only seriespre: r1: r=2{w1.1 w1.2} r=1{w2.1} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriespre: r1: r=2{w1.1 w1.2} r=1{w2.1} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  only seriespre: r1: r=2{w1.1 w1.2} r=1{w2.1} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriespre: r1: r=2{w1.1 w1.2} r=1{w2.1} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  only seriespre: r1: r=2{w1.1 w1.2} r=1{w2.1} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriespre: r1: r=2{w1.1 w1.2} r=1{w2.1} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  only seriespre: r1: r=2{w1.1 w1.2} r=1{w2.1} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriespre: r1: r=2{w1.1 w1.2} r=1{w2.1} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  only seriespre: r1: r=2{w1.1 w1.2} r=2{w2.1 w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriespre: r1: r=2{w1.1 w1.2} r=2{w2.1 w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  only seriespre: r1: r=2{w1.1 w1.2} r=2{w2.1 w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriespre: r1: r=2{w1.1 w1.2} r=2{w2.1 w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  only seriespre: r1: r=2{w1.1 w1.2} r=2{w2.1 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriespre: r1: r=2{w1.1 w1.2} r=2{w2.1 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  only seriespre: r1: r=2{w1.1 w1.2} r=2{w2.1 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriespre: r1: r=2{w1.1 w1.2} r=2{w2.1 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  only seriespre: r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriespre: r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  only seriespre: r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriespre: r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} done
+  only seriespre: r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriespre: r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  only seriespre: r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriespre: r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  only seriespre: r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriespre: r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  only seriespre: r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriespre: r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} done
+  only seriespre: r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriespre: r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  only seriespre: r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriespre: r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  only seriespre: r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriespre: r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  only seriespre: r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriespre: r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} done
+  only seriespre: r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriespre: r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  only seriespre: r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriespre: r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} done
+== eturn
+  eturn_e1: base pass, seriespre violation
+== fill
+  only seriespre: f1: f=1 done | r1: r=1{w1.1} r=1{f1.1} r=1{w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
+  only seriespre: f1: f=1 done | r1: r=1{w1.1} r=1{w1.2} r=1{f1.1} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
+  only seriespre: f1: f=1 done | r1: r=1{w1.1} r=2{f1.1 w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
+== fshort
+  only seriespre: f1: f=1 f=1 f=1 [epoll:out] done | f2: f=0 done | r1: r=1{f1.1} r=1{f1.2} r=1{f1.3} r=0 done
+  only seriespre: f1: f=1 f=2 [epoll:out] done | f2: f=0 done | r1: r=1{f1.1} r=1{f1.2} r=1{f1.3} r=0 done
+== iourc
+  iourc_c1: base pass, seriespre violation
+== kill
+  only seriespre: f1: done | r1: r=1{f1.1} done | w1: w=2{w1.1 w1.2} [w!EPIPE] done
+  only seriespre: f1: done | r1: r=1{f1.1} done | w1: w=2{w1.1 w1.2} done
+  only seriespre: f1: done | r1: r=1{f1.1} r=2{w1.1 w1.2} done | w1: w=2{w1.1 w1.2} [w!EPIPE] done
+  only seriespre: f1: done | r1: r=1{f1.1} r=2{w1.1 w1.2} done | w1: w=2{w1.1 w1.2} done
+  only seriespre: f1: done | r1: r=1{f1.1} r=2{w1.1 w1.2} r=0 done | w1: done
+  only seriespre: f1: f=1 done | r1: r=1{f1.1} done | w1: w=2{w1.1 w1.2} [w!EPIPE] done
+  only seriespre: f1: f=1 done | r1: r=1{f1.1} done | w1: w=2{w1.1 w1.2} done
+  only seriespre: f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} done | w1: w=2{w1.1 w1.2} [w!EPIPE] done
+  only seriespre: f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} done | w1: w=2{w1.1 w1.2} done
+  only seriespre: f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} r=0 done | w1: done
+== lclaim
+  lclaim_alone_d1: base pass, seriespre violation
+  lclaim_alone_w1: base violation, seriespre pass
+== lfifo
+  lfifo_alone_o1: base violation, seriespre pass
+== lfill
+  lfill_alone_f1: base violation, seriespre pass
+== lmix
+  lmix_alone_f1: base violation, seriespre pass
+== lnbrd
+  lnbrd_alone_w1: base violation, seriespre pass
+== lpass2
+  lpass2_alone_w1: base violation, seriespre pass
+  lpass2_alone_w2: base violation, seriespre pass
+== lquery
+  lquery_alone_g1: base violation, seriespre pass
+  lquery_alone_n1: base violation, seriespre pass
+== lrd
+  lrd_alone_w1: base violation, seriespre pass
+== lrw
+  lrw_alone_w1: base violation, seriespre pass
+== lshort
+  lshort_alone_f1: base violation, seriespre pass
+  lshort_alone_v1: base violation, seriespre pass
+== lsigfrz
+  lsigfrz_served: base violation, seriespre pass
+== lteefrz
+  lteefrz_served: base violation, seriespre pass
+== ltorn
+  ltorn_alone_w1: base violation, seriespre pass
+  ltorn_alone_w2: base violation, seriespre pass
+== lvmsr
+  lvmsr_alone_w0: base violation, seriespre pass
+== nomemm
+  only seriespre: n1: n=0 done | w1: w=1{w1.1} [w!ENOMEM] done
+  only seriespre: n1: n=1 done | w1: w=1{w1.1} [w!ENOMEM] done
+== p2pc
+  p2pc_c1: base pass, seriespre violation
+== poll
+  only seriespre: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [poll:out w!EAGAIN] done
+== pollfirst
+  only seriespre: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [pollfirst:out w!EAGAIN] done
+== resizenb
+  only seriespre: f1: f=1 done | r1: r=1{f1.1} r=0 done | z1: z=0 [epoll:out z!EBUSY] done
+== rw
+  only seriespre: r1: r=1{w2.1} r=1{w1.1} r=1{w2.2} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  only seriespre: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=1{w2.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  only seriespre: r1: r=1{w2.1} r=1{w1.1} r=2{w2.2 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  only seriespre: r1: r=1{w2.1} r=1{w2.2} r=1{w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  only seriespre: r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w2.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  only seriespre: r1: r=1{w2.1} r=2{w1.1 w1.2} r=2{w2.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  only seriespre: r1: r=1{w2.1} r=2{w1.1 w2.2} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  only seriespre: r1: r=1{w2.1} r=2{w2.2 w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  only seriespre: r1: r=2{w1.1 w1.2} r=1{w2.1} r=1{w1.3} r=1{w2.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  only seriespre: r1: r=2{w1.1 w1.2} r=1{w2.1} r=1{w2.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  only seriespre: r1: r=2{w1.1 w1.2} r=1{w2.1} r=2{w1.3 w2.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  only seriespre: r1: r=2{w1.1 w1.2} r=1{w2.1} r=2{w2.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  only seriespre: r1: r=2{w1.1 w1.2} r=2{w2.1 w1.3} r=1{w2.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  only seriespre: r1: r=2{w1.1 w1.2} r=2{w2.1 w2.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  only seriespre: r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=1{w2.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  only seriespre: r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w2.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  only seriespre: r1: r=2{w2.1 w1.1} r=1{w1.2} r=2{w1.3 w2.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  only seriespre: r1: r=2{w2.1 w1.1} r=1{w1.2} r=2{w2.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  only seriespre: r1: r=2{w2.1 w1.1} r=1{w2.2} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  only seriespre: r1: r=2{w2.1 w1.1} r=2{w1.2 w2.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  only seriespre: r1: r=2{w2.1 w1.1} r=2{w2.2 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  only seriespre: r1: r=2{w2.1 w2.2} r=1{w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+== short
+  only seriespre: f1: f=0 done | r1: r=1{v1.1} r=1{v1.2} r=1{v1.3} r=1{v1.4} r=0 done | v1: v=2{v1.1 v1.2} v=2{v1.3 v1.4} [epoll:out] done
+== sigfl
+  only seriespre: f1: f=1 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
+== sigfrz
+  sigfrz_e1: base pass, seriespre violation
+== sighand
+  sighand_e1: base pass, seriespre violation
+== sigio
+  only seriespre: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [sigio:out w!EAGAIN] done
+== sigrd
+  sigrd_e1: base pass, seriespre violation
+== sigwr
+  only seriespre: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [w!EINTR] done
+== tee
+  only seriespre: f1: f=1 done | r1: r=1{f1.1} r=1{t1.1} r=1{t1.2} r=0 done | t1: t=1 t=1 [epoll:out t!EAGAIN] done
+  only seriespre: f1: f=1 done | r1: r=1{f1.1} r=1{t1.1} r=1{t1.2} r=0 done | t1: t=2 [epoll:out t!EAGAIN] done
+== teec
+  teec_c1: base pass, seriespre violation
+== teefrz
+  teefrz_e1: base pass, seriespre violation
+== teesig
+  teesig_e1: base pass, seriespre violation
+######## series vs seriespre
+== eturn
+  eturn_e1: series pass, seriespre violation
+== lclaim
+  lclaim_alone_d1: series pass, seriespre violation
+== p2pc
+  p2pc_c1: series pass, seriespre violation
+== sigfrz
+  sigfrz_e1: series pass, seriespre violation
+== sighand
+  sighand_e1: series pass, seriespre violation
+  sighand_witness_handler: series violation, seriespre pass
+== sigrd
+  sigrd_e1: series pass, seriespre violation
+== teec
+  teec_c1: series pass, seriespre violation
+== teefrz
+  teefrz_e1: series pass, seriespre violation
+== teesig
+  teesig_e1: series pass, seriespre violation
+######## seriespre vs seriesb2
 ######## base vs seriesg1
-== big  NEW
+== aiord
+  aiord_e1: base pass, seriesg1 violation
+== big
   only seriesg1: r1: r=1{w1.1} r=1{w1.2} r=1{w2.1} r=1{w1.3} r=1{w1.4} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | w2: w=1{w2.1} done
-== edge  NEW
+== edge
   only seriesg1: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [epoll:out w!EAGAIN] done
-== efault  NEW
+== efault
   only seriesg1: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=1{w1.1} w=2{w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
   only seriesg1: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=1{w1.1} w=2{w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
   only seriesg1: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=1{w1.1} w=2{w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
@@ -453,14 +691,14 @@
   only seriesg1: r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
   only seriesg1: r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
   only seriesg1: r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} done
-== fill  NEW
+== fill
   only seriesg1: f1: f=1 done | r1: r=1{w1.1} r=1{f1.1} r=1{w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
   only seriesg1: f1: f=1 done | r1: r=1{w1.1} r=1{w1.2} r=1{f1.1} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
   only seriesg1: f1: f=1 done | r1: r=1{w1.1} r=2{f1.1 w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
-== fshort  NEW
+== fshort
   only seriesg1: f1: f=1 f=1 f=1 [epoll:out] done | f2: f=0 done | r1: r=1{f1.1} r=1{f1.2} r=1{f1.3} r=0 done
   only seriesg1: f1: f=1 f=2 [epoll:out] done | f2: f=0 done | r1: r=1{f1.1} r=1{f1.2} r=1{f1.3} r=0 done
-== kill  NEW
+== kill
   only seriesg1: f1: done | r1: r=1{f1.1} done | w1: w=2{w1.1 w1.2} [w!EPIPE] done
   only seriesg1: f1: done | r1: r=1{f1.1} done | w1: w=2{w1.1 w1.2} done
   only seriesg1: f1: done | r1: r=1{f1.1} r=2{w1.1 w1.2} done | w1: w=2{w1.1 w1.2} [w!EPIPE] done
@@ -471,47 +709,49 @@
   only seriesg1: f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} done | w1: w=2{w1.1 w1.2} [w!EPIPE] done
   only seriesg1: f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} done | w1: w=2{w1.1 w1.2} done
   only seriesg1: f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} r=0 done | w1: done
-== lclaim  NEW
+== lclaim
   lclaim_alone_d1: base pass, seriesg1 violation
   lclaim_alone_w1: base violation, seriesg1 pass
-== lfifo  NEW
+== lfifo
   lfifo_alone_o1: base violation, seriesg1 pass
-== lfill  NEW
+== lfill
   lfill_alone_f1: base violation, seriesg1 pass
-== lmix  NEW
+== lmix
   lmix_alone_f1: base violation, seriesg1 pass
-== lnbrd  NEW
+== lnbrd
   lnbrd_alone_w1: base violation, seriesg1 pass
-== lpass2  NEW
+== lpass2
   lpass2_alone_w1: base violation, seriesg1 pass
   lpass2_alone_w2: base violation, seriesg1 pass
-== lquery  NEW
+== lquery
   lquery_alone_g1: base violation, seriesg1 pass
   lquery_alone_n1: base violation, seriesg1 pass
-== lrd  NEW
+== lrd
   lrd_alone_w1: base violation, seriesg1 pass
-== lrw  NEW
+== lrw
   lrw_alone_w1: base violation, seriesg1 pass
-== lshort  NEW
+== lshort
   lshort_alone_f1: base violation, seriesg1 pass
   lshort_alone_v1: base violation, seriesg1 pass
-== lsigfrz  NEW
+== lsigfrz
   lsigfrz_served: base violation, seriesg1 pass
-== ltorn  NEW
+== lteefrz
+  lteefrz_served: base violation, seriesg1 pass
+== ltorn
   ltorn_alone_w1: base violation, seriesg1 pass
   ltorn_alone_w2: base violation, seriesg1 pass
-== lvmsr  NEW
+== lvmsr
   lvmsr_alone_w0: base violation, seriesg1 pass
-== nomemm  NEW
+== nomemm
   only seriesg1: n1: n=0 done | w1: w=1{w1.1} [w!ENOMEM] done
   only seriesg1: n1: n=1 done | w1: w=1{w1.1} [w!ENOMEM] done
-== poll  NEW
+== poll
   only seriesg1: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [poll:out w!EAGAIN] done
-== pollfirst  NEW
+== pollfirst
   only seriesg1: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [pollfirst:out w!EAGAIN] done
-== resizenb  NEW
+== resizenb
   only seriesg1: f1: f=1 done | r1: r=1{f1.1} r=0 done | z1: z=0 [epoll:out z!EBUSY] done
-== rw  NEW
+== rw
   only seriesg1: r1: r=1{w2.1} r=1{w1.1} r=1{w2.2} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
   only seriesg1: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=1{w2.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
   only seriesg1: r1: r=1{w2.1} r=1{w1.1} r=2{w2.2 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
@@ -534,37 +774,33 @@
   only seriesg1: r1: r=2{w2.1 w1.1} r=2{w1.2 w2.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
   only seriesg1: r1: r=2{w2.1 w1.1} r=2{w2.2 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
   only seriesg1: r1: r=2{w2.1 w2.2} r=1{w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
-== short  NEW
+== short
   only seriesg1: f1: f=0 done | r1: r=1{v1.1} r=1{v1.2} r=1{v1.3} r=1{v1.4} r=0 done | v1: v=2{v1.1 v1.2} v=2{v1.3 v1.4} [epoll:out] done
-== sigfl  NEW
+== sigfl
   only seriesg1: f1: f=1 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
-== sighand  NEW
+== sighand
   sighand_witness_handler: base pass, seriesg1 violation
   sighand_witness_unclaimed: base pass, seriesg1 violation
-== sigio  NEW
+== sigio
   only seriesg1: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [sigio:out w!EAGAIN] done
-== sigwr  NEW
+== sigwr
   only seriesg1: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [w!EINTR] done
-== tee  NEW
+== tee
   only seriesg1: f1: f=1 done | r1: r=1{f1.1} r=1{t1.1} r=1{t1.2} r=0 done | t1: t=1 t=1 [epoll:out t!EAGAIN] done
   only seriesg1: f1: f=1 done | r1: r=1{f1.1} r=1{t1.1} r=1{t1.2} r=0 done | t1: t=2 [epoll:out t!EAGAIN] done
 ######## series vs seriesg1
-== eturn  NEW
-  eturn_e1: series violation, seriesg1 pass
-== sigfrz  NEW
-  sigfrz_e1: series violation, seriesg1 pass
-== sighand  NEW
-  sighand_e1: series violation, seriesg1 pass
-  sighand_witness_handler: series pass, seriesg1 violation
+== lclaim
+  lclaim_alone_d1: series pass, seriesg1 violation
+== sighand
   sighand_witness_unclaimed: series pass, seriesg1 violation
-== sigrd  NEW
-  sigrd_e1: series violation, seriesg1 pass
 ######## base vs seriesg2
-== big  NEW
+== aiord
+  aiord_e1: base pass, seriesg2 violation
+== big
   only seriesg2: r1: r=1{w1.1} r=1{w1.2} r=1{w2.1} r=1{w1.3} r=1{w1.4} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | w2: w=1{w2.1} done
-== edge  NEW
+== edge
   only seriesg2: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [epoll:out w!EAGAIN] done
-== efault  NEW
+== efault
   only seriesg2: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=1{w1.1} w=2{w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
   only seriesg2: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=1{w1.1} w=2{w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
   only seriesg2: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=1{w1.1} w=2{w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
@@ -629,14 +865,14 @@
   only seriesg2: r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
   only seriesg2: r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
   only seriesg2: r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} done
-== fill  NEW
+== fill
   only seriesg2: f1: f=1 done | r1: r=1{w1.1} r=1{f1.1} r=1{w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
   only seriesg2: f1: f=1 done | r1: r=1{w1.1} r=1{w1.2} r=1{f1.1} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
   only seriesg2: f1: f=1 done | r1: r=1{w1.1} r=2{f1.1 w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
-== fshort  NEW
+== fshort
   only seriesg2: f1: f=1 f=1 f=1 [epoll:out] done | f2: f=0 done | r1: r=1{f1.1} r=1{f1.2} r=1{f1.3} r=0 done
   only seriesg2: f1: f=1 f=2 [epoll:out] done | f2: f=0 done | r1: r=1{f1.1} r=1{f1.2} r=1{f1.3} r=0 done
-== kill  NEW
+== kill
   only seriesg2: f1: done | r1: r=1{f1.1} done | w1: w=2{w1.1 w1.2} [w!EPIPE] done
   only seriesg2: f1: done | r1: r=1{f1.1} done | w1: w=2{w1.1 w1.2} done
   only seriesg2: f1: done | r1: r=1{f1.1} r=2{w1.1 w1.2} done | w1: w=2{w1.1 w1.2} [w!EPIPE] done
@@ -647,47 +883,49 @@
   only seriesg2: f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} done | w1: w=2{w1.1 w1.2} [w!EPIPE] done
   only seriesg2: f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} done | w1: w=2{w1.1 w1.2} done
   only seriesg2: f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} r=0 done | w1: done
-== lclaim  NEW
+== lclaim
   lclaim_alone_d1: base pass, seriesg2 violation
   lclaim_alone_w1: base violation, seriesg2 pass
-== lfifo  NEW
+== lfifo
   lfifo_alone_o1: base violation, seriesg2 pass
-== lfill  NEW
+== lfill
   lfill_alone_f1: base violation, seriesg2 pass
-== lmix  NEW
+== lmix
   lmix_alone_f1: base violation, seriesg2 pass
-== lnbrd  NEW
+== lnbrd
   lnbrd_alone_w1: base violation, seriesg2 pass
-== lpass2  NEW
+== lpass2
   lpass2_alone_w1: base violation, seriesg2 pass
   lpass2_alone_w2: base violation, seriesg2 pass
-== lquery  NEW
+== lquery
   lquery_alone_g1: base violation, seriesg2 pass
   lquery_alone_n1: base violation, seriesg2 pass
-== lrd  NEW
+== lrd
   lrd_alone_w1: base violation, seriesg2 pass
-== lrw  NEW
+== lrw
   lrw_alone_w1: base violation, seriesg2 pass
-== lshort  NEW
+== lshort
   lshort_alone_f1: base violation, seriesg2 pass
   lshort_alone_v1: base violation, seriesg2 pass
-== lsigfrz  NEW
+== lsigfrz
   lsigfrz_served: base violation, seriesg2 pass
-== ltorn  NEW
+== lteefrz
+  lteefrz_served: base violation, seriesg2 pass
+== ltorn
   ltorn_alone_w1: base violation, seriesg2 pass
   ltorn_alone_w2: base violation, seriesg2 pass
-== lvmsr  NEW
+== lvmsr
   lvmsr_alone_w0: base violation, seriesg2 pass
-== nomemm  NEW
+== nomemm
   only seriesg2: n1: n=0 done | w1: w=1{w1.1} [w!ENOMEM] done
   only seriesg2: n1: n=1 done | w1: w=1{w1.1} [w!ENOMEM] done
-== poll  NEW
+== poll
   only seriesg2: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [poll:out w!EAGAIN] done
-== pollfirst  NEW
+== pollfirst
   only seriesg2: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [pollfirst:out w!EAGAIN] done
-== resizenb  NEW
+== resizenb
   only seriesg2: f1: f=1 done | r1: r=1{f1.1} r=0 done | z1: z=0 [epoll:out z!EBUSY] done
-== rw  NEW
+== rw
   only seriesg2: r1: r=1{w2.1} r=1{w1.1} r=1{w2.2} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
   only seriesg2: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=1{w2.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
   only seriesg2: r1: r=1{w2.1} r=1{w1.1} r=2{w2.2 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
@@ -710,37 +948,33 @@
   only seriesg2: r1: r=2{w2.1 w1.1} r=2{w1.2 w2.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
   only seriesg2: r1: r=2{w2.1 w1.1} r=2{w2.2 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
   only seriesg2: r1: r=2{w2.1 w2.2} r=1{w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
-== short  NEW
+== short
   only seriesg2: f1: f=0 done | r1: r=1{v1.1} r=1{v1.2} r=1{v1.3} r=1{v1.4} r=0 done | v1: v=2{v1.1 v1.2} v=2{v1.3 v1.4} [epoll:out] done
-== sigfl  NEW
+== sigfl
   only seriesg2: f1: f=1 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
-== sighand  NEW
+== sighand
   sighand_witness_handler: base pass, seriesg2 violation
   sighand_witness_unclaimed: base pass, seriesg2 violation
-== sigio  NEW
+== sigio
   only seriesg2: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [sigio:out w!EAGAIN] done
-== sigwr  NEW
+== sigwr
   only seriesg2: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [w!EINTR] done
-== tee  NEW
+== tee
   only seriesg2: f1: f=1 done | r1: r=1{f1.1} r=1{t1.1} r=1{t1.2} r=0 done | t1: t=1 t=1 [epoll:out t!EAGAIN] done
   only seriesg2: f1: f=1 done | r1: r=1{f1.1} r=1{t1.1} r=1{t1.2} r=0 done | t1: t=2 [epoll:out t!EAGAIN] done
 ######## series vs seriesg2
-== eturn  NEW
-  eturn_e1: series violation, seriesg2 pass
-== sigfrz  NEW
-  sigfrz_e1: series violation, seriesg2 pass
-== sighand  NEW
-  sighand_e1: series violation, seriesg2 pass
-  sighand_witness_handler: series pass, seriesg2 violation
+== lclaim
+  lclaim_alone_d1: series pass, seriesg2 violation
+== sighand
   sighand_witness_unclaimed: series pass, seriesg2 violation
-== sigrd  NEW
-  sigrd_e1: series violation, seriesg2 pass
 ######## base vs seriesg1a
-== big  NEW
+== aiord
+  aiord_e1: base pass, seriesg1a violation
+== big
   only seriesg1a: r1: r=1{w1.1} r=1{w1.2} r=1{w2.1} r=1{w1.3} r=1{w1.4} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | w2: w=1{w2.1} done
-== edge  NEW
+== edge
   only seriesg1a: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [epoll:out w!EAGAIN] done
-== efault  NEW
+== efault
   only seriesg1a: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=1{w1.1} w=2{w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
   only seriesg1a: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=1{w1.1} w=2{w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
   only seriesg1a: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=1{w1.1} w=2{w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
@@ -805,14 +1039,14 @@
   only seriesg1a: r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
   only seriesg1a: r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
   only seriesg1a: r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} done
-== fill  NEW
+== fill
   only seriesg1a: f1: f=1 done | r1: r=1{w1.1} r=1{f1.1} r=1{w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
   only seriesg1a: f1: f=1 done | r1: r=1{w1.1} r=1{w1.2} r=1{f1.1} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
   only seriesg1a: f1: f=1 done | r1: r=1{w1.1} r=2{f1.1 w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
-== fshort  NEW
+== fshort
   only seriesg1a: f1: f=1 f=1 f=1 [epoll:out] done | f2: f=0 done | r1: r=1{f1.1} r=1{f1.2} r=1{f1.3} r=0 done
   only seriesg1a: f1: f=1 f=2 [epoll:out] done | f2: f=0 done | r1: r=1{f1.1} r=1{f1.2} r=1{f1.3} r=0 done
-== kill  NEW
+== kill
   only seriesg1a: f1: done | r1: r=1{f1.1} done | w1: w=2{w1.1 w1.2} [w!EPIPE] done
   only seriesg1a: f1: done | r1: r=1{f1.1} done | w1: w=2{w1.1 w1.2} done
   only seriesg1a: f1: done | r1: r=1{f1.1} r=2{w1.1 w1.2} done | w1: w=2{w1.1 w1.2} [w!EPIPE] done
@@ -823,46 +1057,48 @@
   only seriesg1a: f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} done | w1: w=2{w1.1 w1.2} [w!EPIPE] done
   only seriesg1a: f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} done | w1: w=2{w1.1 w1.2} done
   only seriesg1a: f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} r=0 done | w1: done
-== lclaim  NEW
+== lclaim
   lclaim_alone_w1: base violation, seriesg1a pass
-== lfifo  NEW
+== lfifo
   lfifo_alone_o1: base violation, seriesg1a pass
-== lfill  NEW
+== lfill
   lfill_alone_f1: base violation, seriesg1a pass
-== lmix  NEW
+== lmix
   lmix_alone_f1: base violation, seriesg1a pass
-== lnbrd  NEW
+== lnbrd
   lnbrd_alone_w1: base violation, seriesg1a pass
-== lpass2  NEW
+== lpass2
   lpass2_alone_w1: base violation, seriesg1a pass
   lpass2_alone_w2: base violation, seriesg1a pass
-== lquery  NEW
+== lquery
   lquery_alone_g1: base violation, seriesg1a pass
   lquery_alone_n1: base violation, seriesg1a pass
-== lrd  NEW
+== lrd
   lrd_alone_w1: base violation, seriesg1a pass
-== lrw  NEW
+== lrw
   lrw_alone_w1: base violation, seriesg1a pass
-== lshort  NEW
+== lshort
   lshort_alone_f1: base violation, seriesg1a pass
   lshort_alone_v1: base violation, seriesg1a pass
-== lsigfrz  NEW
+== lsigfrz
   lsigfrz_served: base violation, seriesg1a pass
-== ltorn  NEW
+== lteefrz
+  lteefrz_served: base violation, seriesg1a pass
+== ltorn
   ltorn_alone_w1: base violation, seriesg1a pass
   ltorn_alone_w2: base violation, seriesg1a pass
-== lvmsr  NEW
+== lvmsr
   lvmsr_alone_w0: base violation, seriesg1a pass
-== nomemm  NEW
+== nomemm
   only seriesg1a: n1: n=0 done | w1: w=1{w1.1} [w!ENOMEM] done
   only seriesg1a: n1: n=1 done | w1: w=1{w1.1} [w!ENOMEM] done
-== poll  NEW
+== poll
   only seriesg1a: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [poll:out w!EAGAIN] done
-== pollfirst  NEW
+== pollfirst
   only seriesg1a: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [pollfirst:out w!EAGAIN] done
-== resizenb  NEW
+== resizenb
   only seriesg1a: f1: f=1 done | r1: r=1{f1.1} r=0 done | z1: z=0 [epoll:out z!EBUSY] done
-== rw  NEW
+== rw
   only seriesg1a: r1: r=1{w2.1} r=1{w1.1} r=1{w2.2} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
   only seriesg1a: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=1{w2.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
   only seriesg1a: r1: r=1{w2.1} r=1{w1.1} r=2{w2.2 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
@@ -885,39 +1121,31 @@
   only seriesg1a: r1: r=2{w2.1 w1.1} r=2{w1.2 w2.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
   only seriesg1a: r1: r=2{w2.1 w1.1} r=2{w2.2 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
   only seriesg1a: r1: r=2{w2.1 w2.2} r=1{w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
-== short  NEW
+== short
   only seriesg1a: f1: f=0 done | r1: r=1{v1.1} r=1{v1.2} r=1{v1.3} r=1{v1.4} r=0 done | v1: v=2{v1.1 v1.2} v=2{v1.3 v1.4} [epoll:out] done
-== sigfl  NEW
+== sigfl
   only seriesg1a: f1: f=1 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
-== sighand  NEW
+== sighand
   sighand_witness_handler: base pass, seriesg1a violation
   sighand_witness_unclaimed: base pass, seriesg1a violation
-== sigio  NEW
+== sigio
   only seriesg1a: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [sigio:out w!EAGAIN] done
-== sigwr  NEW
+== sigwr
   only seriesg1a: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [w!EINTR] done
-== tee  NEW
+== tee
   only seriesg1a: f1: f=1 done | r1: r=1{f1.1} r=1{t1.1} r=1{t1.2} r=0 done | t1: t=1 t=1 [epoll:out t!EAGAIN] done
   only seriesg1a: f1: f=1 done | r1: r=1{f1.1} r=1{t1.1} r=1{t1.2} r=0 done | t1: t=2 [epoll:out t!EAGAIN] done
 ######## series vs seriesg1a
-== eturn  NEW
-  eturn_e1: series violation, seriesg1a pass
-== lclaim  NEW
-  lclaim_alone_d1: series violation, seriesg1a pass
-== sigfrz  NEW
-  sigfrz_e1: series violation, seriesg1a pass
-== sighand  NEW
-  sighand_e1: series violation, seriesg1a pass
-  sighand_witness_handler: series pass, seriesg1a violation
+== sighand
   sighand_witness_unclaimed: series pass, seriesg1a violation
-== sigrd  NEW
-  sigrd_e1: series violation, seriesg1a pass
 ######## base vs seriesg2a
-== big  NEW
+== aiord
+  aiord_e1: base pass, seriesg2a violation
+== big
   only seriesg2a: r1: r=1{w1.1} r=1{w1.2} r=1{w2.1} r=1{w1.3} r=1{w1.4} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | w2: w=1{w2.1} done
-== edge  NEW
+== edge
   only seriesg2a: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [epoll:out w!EAGAIN] done
-== efault  NEW
+== efault
   only seriesg2a: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=1{w1.1} w=2{w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
   only seriesg2a: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=1{w1.1} w=2{w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
   only seriesg2a: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=1{w1.1} w=2{w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
@@ -982,14 +1210,14 @@
   only seriesg2a: r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
   only seriesg2a: r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
   only seriesg2a: r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} done
-== fill  NEW
+== fill
   only seriesg2a: f1: f=1 done | r1: r=1{w1.1} r=1{f1.1} r=1{w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
   only seriesg2a: f1: f=1 done | r1: r=1{w1.1} r=1{w1.2} r=1{f1.1} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
   only seriesg2a: f1: f=1 done | r1: r=1{w1.1} r=2{f1.1 w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
-== fshort  NEW
+== fshort
   only seriesg2a: f1: f=1 f=1 f=1 [epoll:out] done | f2: f=0 done | r1: r=1{f1.1} r=1{f1.2} r=1{f1.3} r=0 done
   only seriesg2a: f1: f=1 f=2 [epoll:out] done | f2: f=0 done | r1: r=1{f1.1} r=1{f1.2} r=1{f1.3} r=0 done
-== kill  NEW
+== kill
   only seriesg2a: f1: done | r1: r=1{f1.1} done | w1: w=2{w1.1 w1.2} [w!EPIPE] done
   only seriesg2a: f1: done | r1: r=1{f1.1} done | w1: w=2{w1.1 w1.2} done
   only seriesg2a: f1: done | r1: r=1{f1.1} r=2{w1.1 w1.2} done | w1: w=2{w1.1 w1.2} [w!EPIPE] done
@@ -1000,46 +1228,48 @@
   only seriesg2a: f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} done | w1: w=2{w1.1 w1.2} [w!EPIPE] done
   only seriesg2a: f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} done | w1: w=2{w1.1 w1.2} done
   only seriesg2a: f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} r=0 done | w1: done
-== lclaim  NEW
+== lclaim
   lclaim_alone_w1: base violation, seriesg2a pass
-== lfifo  NEW
+== lfifo
   lfifo_alone_o1: base violation, seriesg2a pass
-== lfill  NEW
+== lfill
   lfill_alone_f1: base violation, seriesg2a pass
-== lmix  NEW
+== lmix
   lmix_alone_f1: base violation, seriesg2a pass
-== lnbrd  NEW
+== lnbrd
   lnbrd_alone_w1: base violation, seriesg2a pass
-== lpass2  NEW
+== lpass2
   lpass2_alone_w1: base violation, seriesg2a pass
   lpass2_alone_w2: base violation, seriesg2a pass
-== lquery  NEW
+== lquery
   lquery_alone_g1: base violation, seriesg2a pass
   lquery_alone_n1: base violation, seriesg2a pass
-== lrd  NEW
+== lrd
   lrd_alone_w1: base violation, seriesg2a pass
-== lrw  NEW
+== lrw
   lrw_alone_w1: base violation, seriesg2a pass
-== lshort  NEW
+== lshort
   lshort_alone_f1: base violation, seriesg2a pass
   lshort_alone_v1: base violation, seriesg2a pass
-== lsigfrz  NEW
+== lsigfrz
   lsigfrz_served: base violation, seriesg2a pass
-== ltorn  NEW
+== lteefrz
+  lteefrz_served: base violation, seriesg2a pass
+== ltorn
   ltorn_alone_w1: base violation, seriesg2a pass
   ltorn_alone_w2: base violation, seriesg2a pass
-== lvmsr  NEW
+== lvmsr
   lvmsr_alone_w0: base violation, seriesg2a pass
-== nomemm  NEW
+== nomemm
   only seriesg2a: n1: n=0 done | w1: w=1{w1.1} [w!ENOMEM] done
   only seriesg2a: n1: n=1 done | w1: w=1{w1.1} [w!ENOMEM] done
-== poll  NEW
+== poll
   only seriesg2a: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [poll:out w!EAGAIN] done
-== pollfirst  NEW
+== pollfirst
   only seriesg2a: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [pollfirst:out w!EAGAIN] done
-== resizenb  NEW
+== resizenb
   only seriesg2a: f1: f=1 done | r1: r=1{f1.1} r=0 done | z1: z=0 [epoll:out z!EBUSY] done
-== rw  NEW
+== rw
   only seriesg2a: r1: r=1{w2.1} r=1{w1.1} r=1{w2.2} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
   only seriesg2a: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=1{w2.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
   only seriesg2a: r1: r=1{w2.1} r=1{w1.1} r=2{w2.2 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
@@ -1062,130 +1292,105 @@
   only seriesg2a: r1: r=2{w2.1 w1.1} r=2{w1.2 w2.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
   only seriesg2a: r1: r=2{w2.1 w1.1} r=2{w2.2 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
   only seriesg2a: r1: r=2{w2.1 w2.2} r=1{w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
-== short  NEW
+== short
   only seriesg2a: f1: f=0 done | r1: r=1{v1.1} r=1{v1.2} r=1{v1.3} r=1{v1.4} r=0 done | v1: v=2{v1.1 v1.2} v=2{v1.3 v1.4} [epoll:out] done
-== sigfl  NEW
+== sigfl
   only seriesg2a: f1: f=1 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
-== sighand  NEW
+== sighand
   sighand_witness_handler: base pass, seriesg2a violation
   sighand_witness_unclaimed: base pass, seriesg2a violation
-== sigio  NEW
+== sigio
   only seriesg2a: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [sigio:out w!EAGAIN] done
-== sigwr  NEW
+== sigwr
   only seriesg2a: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [w!EINTR] done
-== tee  NEW
+== tee
   only seriesg2a: f1: f=1 done | r1: r=1{f1.1} r=1{t1.1} r=1{t1.2} r=0 done | t1: t=1 t=1 [epoll:out t!EAGAIN] done
   only seriesg2a: f1: f=1 done | r1: r=1{f1.1} r=1{t1.1} r=1{t1.2} r=0 done | t1: t=2 [epoll:out t!EAGAIN] done
 ######## series vs seriesg2a
-== eturn  NEW
-  eturn_e1: series violation, seriesg2a pass
-== lclaim  NEW
-  lclaim_alone_d1: series violation, seriesg2a pass
-== sigfrz  NEW
-  sigfrz_e1: series violation, seriesg2a pass
-== sighand  NEW
-  sighand_e1: series violation, seriesg2a pass
-  sighand_witness_handler: series pass, seriesg2a violation
+== sighand
   sighand_witness_unclaimed: series pass, seriesg2a violation
-== sigrd  NEW
-  sigrd_e1: series violation, seriesg2a pass
 ######## base vs seriesg1ax
-== lsigfrz  NEW
+== lsigfrz
   lsigfrz_served: base violation, seriesg1ax pass
-== sigfl  NEW
+== lteefrz
+  lteefrz_served: base violation, seriesg1ax pass
+== sigfl
   only seriesg1ax: f1: f=1 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
-== sighand  NEW
+== sighand
   sighand_witness_handler: base pass, seriesg1ax violation
-== sigwr  NEW
+== sigwr
   only seriesg1ax: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [w!EINTR] done
 ######## series vs seriesg1ax
-== eturn  NEW
-  eturn_e1: series violation, seriesg1ax pass
-== sigfrz  NEW
-  sigfrz_e1: series violation, seriesg1ax pass
-== sighand  NEW
-  sighand_e1: series violation, seriesg1ax pass
-  sighand_witness_handler: series pass, seriesg1ax violation
-== sigrd  NEW
-  sigrd_e1: series violation, seriesg1ax pass
+== aiord
+  aiord_e1: series violation, seriesg1ax pass
 ######## base vs seriesg2ax
-== lsigfrz  NEW
+== lsigfrz
   lsigfrz_served: base violation, seriesg2ax pass
-== sigfl  NEW
+== lteefrz
+  lteefrz_served: base violation, seriesg2ax pass
+== sigfl
   only seriesg2ax: f1: f=1 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
-== sighand  NEW
+== sighand
   sighand_witness_handler: base pass, seriesg2ax violation
-== sigwr  NEW
+== sigwr
   only seriesg2ax: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [w!EINTR] done
 ######## series vs seriesg2ax
-== eturn  NEW
-  eturn_e1: series violation, seriesg2ax pass
-== sigfrz  NEW
-  sigfrz_e1: series violation, seriesg2ax pass
-== sighand  NEW
-  sighand_e1: series violation, seriesg2ax pass
-  sighand_witness_handler: series pass, seriesg2ax violation
-== sigrd  NEW
-  sigrd_e1: series violation, seriesg2ax pass
+== aiord
+  aiord_e1: series violation, seriesg2ax pass
 ######## base vs seriesg2ac
-== eturn  NEW
+== aiord
+  aiord_e1: base pass, seriesg2ac violation
+== eturn
   eturn_e1: base pass, seriesg2ac violation
-== lsigfrz  NEW
+== lsigfrz
   lsigfrz_served: base violation, seriesg2ac pass
-== sigfl  NEW
+== lteefrz
+  lteefrz_served: base violation, seriesg2ac pass
+== sigfl
   only seriesg2ac: f1: f=1 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
-== sighand  NEW
+== sighand
   sighand_e1: base pass, seriesg2ac violation
   sighand_e1claim: base pass, seriesg2ac violation
   sighand_witness_handler: base pass, seriesg2ac violation
-== sigrd  NEW
+== sigrd
   sigrd_e1: base pass, seriesg2ac violation
   sigrd_e1claim: base pass, seriesg2ac violation
-== sigwr  NEW
+== sigwr
   only seriesg2ac: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [w!EINTR] done
 ######## series vs seriesg2ac
-== sigfrz  NEW
-  sigfrz_e1: series violation, seriesg2ac pass
-== sighand  NEW
+== eturn
+  eturn_e1: series pass, seriesg2ac violation
+== sighand
+  sighand_e1: series pass, seriesg2ac violation
   sighand_e1claim: series pass, seriesg2ac violation
-  sighand_witness_handler: series pass, seriesg2ac violation
-== sigrd  NEW
+== sigrd
+  sigrd_e1: series pass, seriesg2ac violation
   sigrd_e1claim: series pass, seriesg2ac violation
 ######## base vs seriesg1ai
-== lsigfrz  NEW
+== aiord
+  aiord_e1: base pass, seriesg1ai violation
+== lsigfrz
   lsigfrz_served: base violation, seriesg1ai pass
-== sigfl  NEW
+== lteefrz
+  lteefrz_served: base violation, seriesg1ai pass
+== sigfl
   only seriesg1ai: f1: f=1 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
-== sighand  NEW
+== sighand
   sighand_witness_handler: base pass, seriesg1ai violation
-== sigwr  NEW
+== sigwr
   only seriesg1ai: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [w!EINTR] done
 ######## series vs seriesg1ai
-== eturn  NEW
-  eturn_e1: series violation, seriesg1ai pass
-== sigfrz  NEW
-  sigfrz_e1: series violation, seriesg1ai pass
-== sighand  NEW
-  sighand_e1: series violation, seriesg1ai pass
-  sighand_witness_handler: series pass, seriesg1ai violation
-== sigrd  NEW
-  sigrd_e1: series violation, seriesg1ai pass
 ######## base vs seriesg2ai
-== lsigfrz  NEW
+== aiord
+  aiord_e1: base pass, seriesg2ai violation
+== lsigfrz
   lsigfrz_served: base violation, seriesg2ai pass
-== sigfl  NEW
+== lteefrz
+  lteefrz_served: base violation, seriesg2ai pass
+== sigfl
   only seriesg2ai: f1: f=1 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
-== sighand  NEW
+== sighand
   sighand_witness_handler: base pass, seriesg2ai violation
-== sigwr  NEW
+== sigwr
   only seriesg2ai: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [w!EINTR] done
 ######## series vs seriesg2ai
-== eturn  NEW
-  eturn_e1: series violation, seriesg2ai pass
-== sigfrz  NEW
-  sigfrz_e1: series violation, seriesg2ai pass
-== sighand  NEW
-  sighand_e1: series violation, seriesg2ai pass
-  sighand_witness_handler: series pass, seriesg2ai violation
-== sigrd  NEW
-  sigrd_e1: series violation, seriesg2ai pass

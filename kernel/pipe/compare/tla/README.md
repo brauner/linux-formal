@@ -110,9 +110,12 @@ task holds its end until it closes. `fifo` (two opens that meet),
 ## Sleeps with the pipe mutex held
 
 The series takes page faults and I/O out from under the pipe mutex, but
-allocations, ->confirm() of page cache buffers, ->release() of buffers
-(lock_sock() of an SMC socket) and cond_resched() still sleep with it
-held, as in mainline. With `SLEEPLOCK` (mainline and the series; the
+allocations, ->confirm() of page cache buffers and ->release() of
+buffers (lock_sock() of an SMC socket) still sleep with it held, as in
+mainline; mainline's cond_resched() calls under the mutex
+(__splice_from_pipe(), vmsplice_to_user()) are gone from the series
+since ad60165a48a3, and the sleeps the layouts stand for don't need
+them. With `SLEEPLOCK` (mainline and the series; the
 design has nothing that sleeps under its lock), a task whose role has
 `hs` may end any locked section by sleeping with the mutex held, at `hs`,
 until the environment ends the sleep (`MSleepEnd`, which may never come
@@ -178,14 +181,20 @@ by a splice whose source never delivers.
   O_NONBLOCK roles (`nb`) are it.
 - splice() from a pipe to a pipe: on the pipe it fills, it is tee(),
   opipe_prep() and the double lock, with the buffers moved instead of
-  shared; the `t` role is it for that pipe. What happens to the pipe it
-  empties isn't modelled.
+  shared; the `t` role is it for that pipe. On the pipe it empties it is
+  the `k` role (see below).
 - vmsplice() from a pipe to memory: splice_from_pipe_next() for the data
   and a copy that may fault, with the mutex held in mainline and a claim
   in the series (pipe_feed_user()); the `d` role, whose I/O may take some
   or nothing, is it.
 
 ## The fixes of E1 and C1
+
+`series/` is the series as folded on work.pipe.mutex.legible 0c469572ef00
+(code 36f8696c1656), with the fixes: the turn handed over when the
+claimer's call ends (`"g2"`), asking in the wait, E1 as implemented
+(`"i"`). `seriespre/` keeps the series before the fixes for the record.
+The variants below explored the fixes before they were folded.
 
 Variants of the series model the planned fixes of E1 (a read() gets
 -EINTR next to a claimed tail) and C1 (a reader starves next to a
@@ -271,6 +280,52 @@ classify.md):
   have no outcome or verdict difference to mainline, and a stop or
   freeze of a reader is served (`lsigfrz_served`), as in the series and
   the design, where mainline can wait for a stalled holder of the mutex.
+
+## tee() and splice() between pipes, aio, io_uring
+
+- Role `k`: tee() (link_pipe()) or, with `mv`, splice() from the pipe to
+  another pipe (splice_pipe_to_pipe()), as consumers of the modelled
+  pipe, their input. ipipe_prep() waits for data on an empty pipe
+  (interruptibly, -ERESTARTSYS; before the fixes the series also waited
+  for data nobody claimed), then the double lock and the link or the
+  move; the series takes its locks killably and, with the fixes, waits
+  for a claimed input in opipe_prep() with pipe_double_wait_unclaimed()
+  (the turn, asking in the wait, -ERESTARTNOINTR); a non-blocking caller
+  gets -EAGAIN for a claimed or kept tail. The output pipe always has
+  room and a reader, and its lock blocks nobody: there is one such task
+  per layout, and only they take both locks, in the order of the
+  addresses of the pipes (pipe_double_lock()), so the two locks can't
+  deadlock in what is modelled.
+- `rx`: an aio read (io_submit(), synchronous in the submitting task) or
+  io_uring's blocking read in an io-wq worker. Every restart code ends
+  the call with -EINTR (aio_rw_done(), io_fixup_restart_res(), the same
+  at 55b53566aca7 and 0c469572ef00). For io-wq the signals are the
+  cancellations.
+- io_uring's default path is an `nb` read that waits with `poll`: pipes
+  set FMODE_NOWAIT (create_pipe_files()), so io_uring reads with
+  IOCB_NOWAIT, arms a poll on -EAGAIN and retries when woken. Mainline's
+  anon_pipe_read() takes the pipe mutex with mutex_lock() for
+  IOCB_NOWAIT too (fs/pipe.c:301-437 at 55b53566aca7), as for
+  O_NONBLOCK. The wakeups of the claims and the turn carry no key
+  (pipe_unclaim(), pipe_hand_over() at 0c469572ef00: wake_up_all()), so
+  the poll mask filters none of them.
+- `rs` (stops, freezes): see the fixes of E1 and C1.
+
+Results (the classes are in classify.md):
+
+- tee() and splice() between pipes: C1 (`teec_c1`, `p2pc_c1`) and E1
+  (`teesig_e1`, `teefrz_e1`) hold in mainline and the series and fail in
+  the series before the fixes and in the design. Invariants, deadlock,
+  `TurnHeld` and `HandoffSane` hold with signals and fatal signals;
+  `lteefrz_served`: a stop or freeze of the splice is served in the
+  series and the design, in mainline it waits behind a stalled holder of
+  the mutex (M4).
+- aio and io-wq (`aiord`): E1 stays (E2): the restart codes become
+  -EINTR; it shows in `aiord_e1`, not in the outcomes.
+- io_uring (`iourc`): no lost wakeup (`iourc_live`) in any model; C2: the
+  read can starve next to a splice() that keeps failing and is retried
+  at once, in the series before and after the fixes and in the design,
+  not in mainline (`iourc_c1`, evidence/turn/iourc_c1-series.txt).
 
 ## Performance changes
 

@@ -20,7 +20,7 @@ NoLostWakeup == \A t \in Tasks : SleepsOn(t, LockFree(t)) ~> ~SleepsOn(t, LockFr
 LockPcs == {"w_lock", "w_relock", "w_flock", "r_lock", "r_relock", "r_frelock",
             "d_lock", "d_wrelock", "d_relock", "f_lock", "f_wrelock", "f_link",
             "v_lock", "v_wrelock", "v_link", "t_plock", "t_wrelock", "t_lock", "z_lock", "x_lock", "q_lock", "o_lock", "o_relock",
-            "r_lrelock", "tdrop"}
+            "r_lrelock", "tdrop", "k_ilock", "k_lock"}
 
 (***************************************************************************)
 (* write(): anon_pipe_write() and anon_pipe_write_fault().                 *)
@@ -211,9 +211,9 @@ REmpty(s) ==
        \* E1_MODE "i": a pending signal and a claimed tail, -ERESTARTNOINTR
        \* before asking: the handler runs, the call starts over
        ELSE IF E1_MODE = "i" /\ s.l.sig /\ (s.p.clm > 0 \/ s.p.ho)
-       THEN LET so == ROut([s EXCEPT !.l.sig = FALSE, !.l.hr = TRUE, !.l.hrc = TRUE,
-                                     !.l.err = "ERESTARTNOINTR"])
-            IN [so EXCEPT !.l.after = "r_lock", !.l.err = ""]
+       THEN IF Role[s.t].rx
+            THEN Unlock([s EXCEPT !.l.sig = FALSE, !.l.err = "EINTR"], {}, "r_ret")
+            ELSE Unlock([s EXCEPT !.l.sig = FALSE, !.l.hr = TRUE, !.l.hrc = TRUE], {}, "r_lock")
        ELSE Unlock([s EXCEPT !.p = Ask(@, s.t)], {}, "r_wait")
 
 \* The for (;;) of anon_pipe_read().  fk as for WLoop().
@@ -546,7 +546,7 @@ Fin(t) ==
 \* A killed task that is between calls or waits in userspace exits.
 DiePcs == {"w_begin", "r_begin", "d_begin", "f_begin", "v_begin", "t_begin", "z_begin",
            "e_wait", "e_mark", "e_mark2", "e_poll", "e_pmark", "e_pmark2", "e_psleep",
-           "e_pdone", "e_sig", "x_begin", "q_begin", "o_begin", "y_begin"}
+           "e_pdone", "e_sig", "x_begin", "q_begin", "o_begin", "y_begin", "k_begin"}
 Die(t) ==
     /\ pc[t] \in DiePcs /\ L[t].kill
     /\ q' = [n \in {"rd", "wr"} |-> [q[n] EXCEPT !.pl = @ \ {t}]]
@@ -667,14 +667,15 @@ R_Intr(t) ==
                                ELSE IF E1_MODE = "x" THEN L[t].wcl
                                ELSE FALSE
            \* Role.rs: a stop or freeze, or SA_RESTART, restarts -ERESTARTSYS too
-           rst == e1 \/ (Role[t].rs /\ ~L[t].kill)
+           \* Role.rx (aio, io-wq): every restart code ends the call with -EINTR
+           rst == ~Role[t].rx /\ (e1 \/ (Role[t].rs /\ ~L[t].kill))
            byclaim == IF E1_MODE = "empty" THEN ClaimedFor(p, t) ELSE TRUE
            nxt == IF rst THEN "r_lock" ELSE "r_ret"
            own == p.cnext = t
        IN /\ L' = [L EXCEPT ![t].err = IF rst THEN "" ELSE IF L[t].kill THEN "ERESTARTSYS"
                                                          ELSE "EINTR",
-                            ![t].sig = FALSE, ![t].hr = @ \/ e1,
-                            ![t].hrc = @ \/ (e1 /\ byclaim), ![t].wcl = FALSE,
+                            ![t].sig = FALSE, ![t].hr = @ \/ (e1 /\ rst),
+                            ![t].hrc = @ \/ (e1 /\ rst /\ byclaim), ![t].wcl = FALSE,
                             ![t].dnext = IF own THEN nxt ELSE @]
           /\ Go(t, IF own THEN "tdrop" ELSE nxt)
     /\ UNCHANGED <<p, q, ev, sg, h>>
@@ -1210,11 +1211,12 @@ TaskStep(t) ==
     \/ E_Wait(t) \/ E_Mark(t) \/ E_Mark2(t) \/ E_Poll(t) \/ E_PMark(t) \/ E_PMark2(t)
     \/ E_PSleep(t)
     \/ E_PDone(t) \/ E_Sig(t)
+    \/ KTask(t, Commit, TRUE, TRUE)
 
 \* Steps decided by the environment, by kind.
 EnvStep(t, kind) ==
     CASE kind = "begin" -> W_Begin(t) \/ R_Begin(t) \/ D_Begin(t) \/ F_Begin(t)
-                           \/ V_Begin(t) \/ T_Begin(t) \/ Z_Begin(t) \/ X_Begin(t) \/ Q_Begin(t) \/ O_Begin(t) \/ Y_Begin(t)
+                           \/ V_Begin(t) \/ T_Begin(t) \/ Z_Begin(t) \/ X_Begin(t) \/ Q_Begin(t) \/ O_Begin(t) \/ Y_Begin(t) \/ K_Begin(t)
       [] kind = "fault" -> W_FCopy(t) \/ R_FCopy(t) \/ V_Get(t) \/ R_LFault(t)
       [] kind = "io"    -> D_IO(t)
       [] kind = "src"   -> F_Read(t)
@@ -1251,9 +1253,9 @@ AlwaysPcs == {"post", "w_lock", "w_wait2", "w_relock", "w_flock", "w_ret",
               "t_prep", "t_plock", "t_wait2", "t_wrelock", "t_lock", "t_ret",
               "z_lock", "z_ret", "e_mark", "e_mark2", "e_poll", "e_pmark", "e_pmark2",
               "e_pdone", "x_ret", "x_lock", "q_ret", "q_lock", "o_ret", "o_intr", "o_lock", "o_relock", "y_post", "y_ret",
-              "r_lrelock", "tdrop", "z_intr", "x_intr"}
-WaitPcs == {"w_wait", "f_wait", "v_wait", "t_wait", "r_wait", "d_wait", "z_wcl", "z_wrs", "x_wcl", "o_wait"}
-BeginPcs == {"w_begin", "r_begin", "d_begin", "f_begin", "v_begin", "t_begin", "z_begin", "x_begin", "q_begin", "o_begin", "y_begin"}
+              "r_lrelock", "tdrop", "z_intr", "x_intr", "k_prep", "k_intr", "k_ret", "k_ilock", "k_lock"}
+WaitPcs == {"w_wait", "f_wait", "v_wait", "t_wait", "r_wait", "d_wait", "z_wcl", "z_wrs", "x_wcl", "o_wait", "k_iwait", "k_cwait"}
+BeginPcs == {"w_begin", "r_begin", "d_begin", "f_begin", "v_begin", "t_begin", "z_begin", "x_begin", "q_begin", "o_begin", "y_begin", "k_begin"}
 
 CanStep0(t) ==
     \/ pc[t] \in AlwaysPcs

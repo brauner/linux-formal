@@ -36,7 +36,7 @@ MODELS = {"base": "PipeBase", "series": "PipeSeries", "design": "PipeDesign",
           "seriesb2": "PipeSeries", "seriesg1": "PipeSeries", "seriesg2": "PipeSeries",
           "seriesg1a": "PipeSeries", "seriesg2a": "PipeSeries",
           "seriesg1ax": "PipeSeries", "seriesg2ax": "PipeSeries", "seriesg2ac": "PipeSeries",
-          "seriesg1ai": "PipeSeries", "seriesg2ai": "PipeSeries"}
+          "seriesg1ai": "PipeSeries", "seriesg2ai": "PipeSeries", "seriespre": "PipeSeries"}
 # seriesg1, seriesg2: the series with the fixes of E1 (a read's wait for
 # claimed data restarts on a signal) and C1 (the turn at a claimed tail),
 # the turn kept for its owner when a claim ends (g1) or when the claimer's
@@ -47,12 +47,15 @@ MODELS = {"base": "PipeBase", "series": "PipeSeries", "design": "PipeDesign",
 # wait; seriesg2ac: on pipe_claimed() after the wait; only the layouts with
 # signals, where that is all they change.
 SIGLAY = {"sigrd", "sigwr", "sigsp", "sigfl", "sighand", "eturn", "eturnz", "sigfrz",
-          "lsigfrz"}
+          "lsigfrz", "teesig", "teefrz", "lteefrz", "aiord"}
 TURNS = {"seriesg1": ("g1", False, "empty", None), "seriesg2": ("g2", False, "empty", None),
          "seriesg1a": ("g1", True, "empty", None), "seriesg2a": ("g2", True, "empty", None),
          "seriesg1ax": ("g1", True, "x", SIGLAY), "seriesg2ax": ("g2", True, "x", SIGLAY),
          "seriesg2ac": ("g2", True, "claimed", SIGLAY),
-         "seriesg1ai": ("g1", True, "i", SIGLAY), "seriesg2ai": ("g2", True, "i", SIGLAY)}
+         "seriesg1ai": ("g1", True, "i", SIGLAY), "seriesg2ai": ("g2", True, "i", SIGLAY),
+         # the series is the folded series, with G2, asking in the wait and E1
+         # as implemented; seriespre keeps the series before the fixes
+         "series": ("g2", True, "i", None), "seriespre": ("none", False, "none", None)}
 # seriesb2: the series with pf-B2 (B2 = TRUE), only the layouts with a
 # vmsplice(), so that diff.py series seriesb2 shows what B2 changes.
 VLAYOUTS = None
@@ -87,7 +90,8 @@ def write_mc(d, mod, name, lay):
         lines.append("    %s t = \"%s\" -> %s" % ("CASE" if first else "  []", t,
                                                     uio.role(r)[:-1]
                                                     + (", sig |-> %s, hs |-> %s, oe |-> %s, pkt |-> %s, "
-                                                       "zb |-> %s, ce |-> %s, nm |-> %s, rs |-> %s]")
+                                                       "zb |-> %s, ce |-> %s, nm |-> %s, rs |-> %s, "
+                                                       "mv |-> %s, rx |-> %s]")
                                                     % (tla_val(r.get("sig", False)),
                                                        tla_val(r.get("hs", False)),
                                                        tla_val(r.get("oe", "none")),
@@ -95,7 +99,9 @@ def write_mc(d, mod, name, lay):
                                                        tla_val(r.get("zb", False)),
                                                        tla_val(r.get("ce", False)),
                                                        tla_val(r.get("nm", False)),
-                                                       tla_val(r.get("rs", False)))))
+                                                       tla_val(r.get("rs", False)),
+                                                       tla_val(r.get("mv", False)),
+                                                       tla_val(r.get("rx", False)))))
         first = False
     lines[-1] += "]"
     lines.append("UnfairDef == {%s}" % ", ".join('"%s"' % u for u in lay.get("unfair", ["kill"])))
@@ -156,7 +162,7 @@ def main():
         # check: the fixed configurations of the focused model, same names
         focused = {"series": uio, "seriesb2": uio, "seriesg1": uio, "seriesg2": uio,
                    "seriesg1a": uio, "seriesg2a": uio, "seriesg1ax": uio, "seriesg2ax": uio,
-                   "seriesg2ac": uio, "seriesg1ai": uio, "seriesg2ai": uio,
+                   "seriesg2ac": uio, "seriesg1ai": uio, "seriesg2ai": uio, "seriespre": uio,
                    "design": spin}.get(model)
         if focused:
             for name, c in focused.CONFIGS.items():
@@ -598,6 +604,43 @@ ELAYOUTS = {
         slots=2, track=False, unfair=uio.ENV,
         tasks=dict(w1=R("w", 1, ops=2), r1=R("r", 1, ops=1, flt="slow"),
                    r2=dict(S(R("r", 1, ops=0)), rs=True))),
+    # tee() and splice() from the pipe to another pipe, aio, io_uring
+    "teec": dict(
+        desc="liveness: a write() of 2 units; a splice() of 2 units out of the pipe until EOF "
+             "that may fail and is retried at once; a tee() of 1 unit to another pipe; 2 slots",
+        slots=2, track=False, unfair=uio.ENV,
+        tasks=dict(w1=R("w", 2), d1=R("d", 2, ops=0), k1=R("k", 1))),
+    "p2pc": dict(
+        desc="liveness: as teec with a splice() of 1 unit to another pipe in place of tee()",
+        slots=2, track=False, unfair=uio.ENV,
+        tasks=dict(w1=R("w", 2), d1=R("d", 2, ops=0), k1=dict(R("k", 1), mv=True))),
+    "teesig": dict(
+        desc="a write() of 3 units; a read() of 1 unit that may fault, once; two tee()s of 1 "
+             "unit to another pipe that take signals and may be killed; 2 slots",
+        slots=2, tasks=dict(w1=R("w", 3), r1=R("r", 1, ops=1, flt="slow"),
+                            k1=dict(S(R("k", 1, ops=2)), kill=True))),
+    "teefrz": dict(
+        desc="teesig with stops or freezes in place of the signals, a splice() to another "
+             "pipe in place of tee(), and no kill",
+        slots=2, tasks=dict(w1=R("w", 3), r1=R("r", 1, ops=1, flt="slow"),
+                            k1=dict(S(R("k", 1, ops=2)), rs=True, mv=True))),
+    "lteefrz": dict(
+        desc="liveness: teefrz",
+        slots=2, track=False, unfair=uio.ENV,
+        tasks=dict(w1=R("w", 3), r1=R("r", 1, ops=1, flt="slow"),
+                   k1=dict(S(R("k", 1, ops=2)), rs=True, mv=True))),
+    "aiord": dict(
+        desc="a write() of 3 units; a read() of 1 unit that may fault, once; an aio read of 2 "
+             "units until EOF that takes signals (restart codes complete it with -EINTR); "
+             "2 slots",
+        slots=2, tasks=dict(w1=R("w", 3), r1=R("r", 1, ops=1, flt="slow"),
+                            r2=dict(S(R("r", 2, ops=0)), rx=True))),
+    "iourc": dict(
+        desc="liveness: a write() of 2 units; a splice() of 2 units out of the pipe until EOF "
+             "that may fail and is retried at once; an io_uring read of 1 unit until EOF "
+             "(IOCB_NOWAIT, then poll arming and a retry); 2 slots",
+        slots=2, track=False, unfair=uio.ENV,
+        tasks=dict(w1=R("w", 2), d1=R("d", 2, ops=0), r1=R("r", 1, ops=0, nb=True, ew="poll"))),
     "eturnz": dict(
         desc="a write() of 2 units; a splice() of 1 unit out of the pipe, twice; "
              "F_SETPIPE_SZ to 1 slot that takes signals and may be killed; 2 slots",
@@ -613,6 +656,28 @@ def e1c1_configs():
     out["sigrd_e1"] = dict(layout="sigrd", sw=FIXED, fifo=None, invs=["TypeOK"],
                            props=["EintrOnlyEmpty"], spec=None, deadlock=False,
                            expect="compare: a read() gets -EINTR only from an empty pipe")
+    for lay, who, task in [("teec", "d1", "k1"), ("p2pc", "d1", "k1"), ("iourc", "d1", "r1")]:
+        out[lay + "_live"] = dict(layout=lay, sw=FIXED, fifo=None, invs=["TypeOK"],
+                                  props=["NoLostWakeup"], spec="LiveSpec", deadlock=False,
+                                  expect="pass: comparison")
+        out[lay + "_c1"] = dict(layout=lay, sw=FIXED, fifo=None, invs=["TypeOK"],
+                                props=["Done_" + task], spec="LiveSpecSF", deadlock=False,
+                                alone=who,
+                                expect="compare: C1, %s gets through next to %s, which "
+                                       "retries at once" % (task, who))
+    for lay in ["teesig", "teefrz", "aiord"]:
+        base = dict(layout=lay, sw=FIXED, fifo=None)
+        out[lay + "_safe"] = dict(base, invs=SHARED_INVS, props=[], spec=None,
+                                  deadlock=True, expect="pass: the invariants, no deadlock")
+        out[lay + "_obs"] = dict(base, invs=["TypeOK"], props=[], spec=None,
+                                 deadlock=False, obs=True, expect="pass: prints the outcomes")
+        out[lay + "_e1"] = dict(base, invs=["TypeOK"], props=["EintrOnlyEmpty"], spec=None,
+                                deadlock=False,
+                                expect="compare: -EINTR only from an empty pipe")
+    out["lteefrz_served"] = dict(layout="lteefrz", sw=FIXED, fifo=None, invs=["TypeOK"],
+                                 props=["SigServed"], spec="LiveSpecSF", deadlock=False,
+                                 alone="k1",
+                                 expect="compare: a stop or freeze of the splice is served")
     out["lsigfrz_served"] = dict(layout="lsigfrz", sw=FIXED, fifo=None, invs=["TypeOK"],
                                  props=["SigServed"], spec="LiveSpecSF", deadlock=False,
                                  alone="r2",

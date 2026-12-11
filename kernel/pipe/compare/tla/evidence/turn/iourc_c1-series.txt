@@ -1,0 +1,46 @@
+configuration iourc_c1, model series (see classify.md)
+iourc_c1: loop from state 14: d1 {d_io,d_lock,d_relock,d_ret,post}; r1 {e_poll,e_psleep}; w1 done
+** Temporal properties were violated
+** Back to state 14
+  1 Initial     [] max=2 r/w=2/1 rd:- wr:-
+    d1:d_begin r1:r_begin w1:w_begin
+  2 Next        [] max=2 r/w=2/1 rd:- wr:-
+    r1 r_begin->r_lock
+  3 Next        [] max=2 r/w=2/1 rd:- wr:-
+    d1 d_begin->d_lock
+  4 Next        [] max=2 r/w=2/1 rd:- wr:-
+    w1 w_begin->w_lock
+  5 Next        [x x] max=2 r/w=2/1 rd:- wr:-
+    w1 w_lock->post; w1 owes rd1,sigr
+  6 Next        [x x] max=2 clm=1:d1 r/w=2/1 rd:- wr:-
+    d1 d_lock->post
+  7 Next        [x x] max=2 clm=1:d1 r/w=2/1 rd:- wr:-
+    w1 post->w_ret
+  8 Next        [x x] max=2 clm=1:d1 r/w=2/1 rd:- wr:-
+    w1 w_ret->w_begin
+  9 Next        [x x] max=2 clm=1:d1 r/w=2/1 rd:- wr:-
+    w1 w_begin->fin
+ 10 Next        [x x] max=2 clm=1:d1 r/w=2/0 rd:- wr:-
+    w1 fin->done
+ 11 Next        [x x] max=2 clm=1:d1 cw r/w=2/0 rd:- wr:-
+    r1 r_lock->post; r1 err=EAGAIN; r1 owes sigw
+ 12 Next        [x x] max=2 clm=1:d1 cw r/w=2/0 rd:- wr:-
+    r1 post->r_ret
+ 13 Next        [x x] max=2 clm=1:d1 cw r/w=2/0 rd:- wr:-
+    r1 r_ret->e_poll
+ 14 Next        [x x] max=2 clm=1:d1 cw r/w=2/0 rd:- wr:-
+    r1 e_poll->e_psleep
+ 15 Next        [x x] max=2 clm=1:d1 cw r/w=2/0 rd:- wr:-
+    d1 post->d_io
+ 16 Next        [x x] max=2 clm=1:d1 cw r/w=2/0 rd:- wr:-
+    d1 d_io->d_relock
+ 17 Next        [x x] max=2 r/w=2/0 rd:- wr:-
+    d1 d_relock->post; d1 err=EIO; event:r1
+ 18 Next        [x x] max=2 r/w=2/0 rd:- wr:-
+    d1 post->d_ret
+ 19 Next        [x x] max=2 r/w=2/0 rd:- wr:-
+    r1 e_psleep->e_poll
+ 20 Next        [x x] max=2 r/w=2/0 rd:- wr:-
+    d1 d_ret->d_lock
+ 21 Next        [x x] max=2 clm=1:d1 r/w=2/0 rd:- wr:-
+    d1 d_lock->post

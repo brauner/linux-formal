@@ -59,8 +59,8 @@ CONSTANTS
     B2,                 \* the series only: pf-B2 of the performance work
     SLEEPLOCK,          \* a task with Role.hs may sleep with the pipe mutex
                         \* held at the end of a locked section (mainline and
-                        \* the series: allocation, ->confirm(), ->release(),
-                        \* cond_resched()); FALSE for the design
+                        \* the series: allocation, ->confirm(), ->release();
+                        \* mainline also cond_resched()); FALSE for the design
     CLAIM_TURN,         \* the series only: the turn at a claimed tail for
                         \* the first who sleeps for it ("none"; "g1": the
                         \* tail is kept for it when a claim ends; "g2": when
@@ -130,7 +130,7 @@ RoleOK == \A t \in Tasks : Role[t].k \in Kinds
 
 \* /dev/fuse takes from the read end; FIONREAD asks on a read end and
 \* F_GETPIPE_SZ on a write end (either works in the kernel).
-ReadEnd(t) == Role[t].k \in {"r", "d", "x", "n"}
+ReadEnd(t) == Role[t].k \in {"r", "d", "x", "n", "k"}
 WriteEnd(t) == Role[t].k \in {"w", "f", "v", "t", "z", "g", "y"}
 
 \* A unit of data: who made it and its number, or just "x".
@@ -309,6 +309,7 @@ BeginPc(t) == CASE Role[t].k = "w" -> "w_begin"
                 [] Role[t].k \in {"g", "n"} -> "q_begin"
                 [] Role[t].k = "o" -> "o_begin"
                 [] Role[t].k = "y" -> "y_begin"
+                [] Role[t].k = "k" -> "k_begin"
 
 Init ==
     /\ pc = [t \in Tasks |-> BeginPc(t)]
@@ -729,8 +730,8 @@ Sleeping(t) == KernelWait(t) \/ EdgeWait(t)
 \* The condition the sleep is for, as the task would see it now.
 WaitFor(t) ==
     CASE pc[t] \in {"w_wait", "f_wait", "v_wait", "t_wait"} -> Writable(p)
-      [] pc[t] \in {"r_wait", "d_wait"} -> ReadableFor(p, t)
-      [] pc[t] \in {"z_wcl", "r_wcl", "x_wcl"} -> ~ClaimedFor(p, t)
+      [] pc[t] \in {"r_wait", "d_wait", "k_iwait"} -> ReadableFor(p, t)
+      [] pc[t] \in {"z_wcl", "r_wcl", "x_wcl", "k_cwait"} -> ~ClaimedFor(p, t)
       [] pc[t] = "o_wait" -> PartnerCnt(t) # L[t].nsp
       [] pc[t] = "z_wrs" -> ~p.rsvw
       [] pc[t] \in {"e_wait", "e_psleep", "e_sig"} ->
@@ -755,7 +756,7 @@ Done(t) == <>(pc[t] = "done")
 \* or is about to end or drop it; a tail kept for someone has data and no
 \* claim (CLAIM_TURN).
 TurnPcs == {"r_wait", "r_relock", "r_intr", "d_wait", "d_wrelock", "z_wcl", "z_intr",
-            "z_lock", "x_wcl", "x_intr", "x_lock", "tdrop"}
+            "z_lock", "x_wcl", "x_intr", "x_lock", "tdrop", "k_cwait", "k_lock", "k_intr"}
 TurnHeld ==
     p.cnext # NoTask =>
         LET u == p.cnext
@@ -770,7 +771,13 @@ EintrStep(t) ==
     ELSE IF E1_MODE = "x" THEN pc[t] = "r_wait" /\ pc'[t] = "r_intr" /\ ~L[t].kill
                                 /\ ~L'[t].wcl
     ELSE pc[t] = "r_wait" /\ pc'[t] = "r_intr" /\ ~L[t].kill
-EintrOnlyEmpty == [][\A t \in Tasks : Role[t].k = "r" /\ EintrStep(t) => Empty(p)]_vars
+\* Also a read whose restart code becomes -EINTR (Role.rx, aio and io-wq),
+\* and tee() and splice() between pipes in ipipe_prep() (role "k").
+EintrOnlyEmpty ==
+    [][\A t \in Tasks :
+        \/ Role[t].k = "r" /\ (EintrStep(t) \/ (pc[t] \in {"r_lock", "r_relock"} /\ L'[t].err = "EINTR"))
+        \/ Role[t].k = "k" /\ pc[t] = "k_ilock" /\ L'[t].err = "ERESTARTSYS" /\ ~L[t].kill
+        => Empty(p)]_vars
 \* The window of deciding on pipe_claimed() after the wait: its last look
 \* found the tail claimed, the claim ended and left data, -EINTR.
 NoEintrAfterClaim ==
@@ -783,9 +790,97 @@ NeverHandlerWait ==
 \* without hrc): its wait ended on an empty pipe, the data came after.
 NeverRestartUnclaimed == ~\E t \in Tasks : L[t].hr /\ ~L[t].hrc
 
+\* Role "k": tee() and splice() from the pipe to another pipe, the
+\* modelled pipe their input: link_pipe() and splice_pipe_to_pipe()
+\* (fs/splice.c:2154-2252 at 0c469572ef00, 1795-1899 at 55b53566aca7),
+\* ipipe_prep() (mainline's emptiness tests; before the fixes the series
+\* waited for data nobody claimed), opipe_prep() and the double lock
+\* (killable in the series), with the fixes pipe_double_wait_unclaimed()
+\* (pipe.c:622-644 at 0c469572ef00): the claim wait with the turn, -ERESTARTNOINTR.
+\* The output pipe always has room and a reader, and its lock blocks
+\* nobody: one such task per layout, and only such tasks take both locks,
+\* in the order of their addresses.  Role.mv: splice moves the buffers;
+\* else tee links them and they stay (lossu: what it got, not taken).
+KHas(pp, t) == ~Empty(pp) /\ (CLAIM_TURN # "none" \/ ~ClaimedFor(pp, t))
+KIPrep(s) ==
+    IF KHas(s.p, s.t) THEN Unlock(s, {}, "k_lock")
+    ELSE IF s.l.sig \/ s.l.kill THEN Unlock([s EXCEPT !.l.err = "ERESTARTSYS"], {}, "k_intr")
+    ELSE IF s.p.writers = 0 THEN Unlock(s, {}, "k_lock")
+    ELSE IF Role[s.t].nb THEN Unlock([s EXCEPT !.l.err = "EAGAIN"], {}, "k_ret")
+    ELSE Unlock([s EXCEPT !.p = IF Empty(@) THEN @ ELSE MarkFor(@, s.t)], {}, "k_iwait")
+KLink(s) ==
+    IF Empty(s.p) /\ s.p.writers = 0 THEN Unlock(s, {}, "k_ret")
+    ELSE IF Empty(s.p) \/ ClaimedFor(s.p, s.t) THEN
+        LET s0 == [s EXCEPT !.p = MarkFor(@, s.t)]
+        IN IF s.l.ret > 0 \/ Role[s.t].nb
+           THEN Unlock([s0 EXCEPT !.l.err = IF s.l.ret = 0 THEN "EAGAIN" ELSE @], {}, "k_ret")
+           ELSE Unlock(s0, {}, "k_prep")
+    ELSE LET n == Min(s.l.len, Len(Flat(s.p.ring)))
+             d == SubSeq(Flat(s.p.ring), 1, n)
+         IN IF Role[s.t].mv
+            THEN Unlock([s EXCEPT !.p.ring = DropUnits(@, n), !.rem = @ \o d, !.l.ret = @ + n],
+                        IF FreedBufs(s.p.ring, n) > 0 THEN {"wr1", "sigw"} ELSE {}, "k_ret")
+            ELSE Unlock([s EXCEPT !.lossu = @ \o d, !.l.ret = @ + n], {}, "k_ret")
+\* After the double lock: with the fixes, the claim wait first.
+KLock(s) ==
+    IF CLAIM_TURN # "none" /\ ~Role[s.t].nb /\ ClaimedFor(s.p, s.t)
+    THEN Unlock([s EXCEPT !.p = Ask(MarkFor(@, s.t), s.t)], {}, "k_cwait")
+    ELSE KLink(s)
+K_Begin(t) ==
+    /\ At(t, "k_begin") /\ Env("begin")
+    /\ IF More(t) /\ ~L[t].kill
+       THEN L' = [L EXCEPT ![t].op = IF Role[t].loop THEN @ ELSE @ + 1, ![t].err = "",
+                           ![t].len = Role[t].n, ![t].ret = 0, ![t].retry = "k_prep"]
+            /\ Go(t, "k_prep")
+       ELSE Go(t, "fin") /\ UNCHANGED L
+    /\ UNCHANGED <<p, q, ev, sg, h>>
+\* A signal in ipipe_prep(): -ERESTARTSYS (-EINTR, or a restart with Role.rs);
+\* in the claim wait: -ERESTARTNOINTR, the call starts over.  A turn is
+\* dropped first.
+K_Intr(t) ==
+    /\ At(t, "k_intr")
+    /\ LET rsys == L[t].err = "ERESTARTSYS"
+           rst == ~L[t].kill /\ (~rsys \/ Role[t].rs)
+           nxt == IF rst THEN "k_prep" ELSE "k_ret"
+           own == p.cnext = t
+       IN /\ L' = [L EXCEPT ![t].err = IF L[t].kill THEN "ERESTARTSYS" ELSE IF rst THEN ""
+                                                         ELSE "EINTR",
+                            ![t].sig = FALSE, ![t].dnext = IF own THEN nxt ELSE @]
+          /\ Go(t, IF own THEN "tdrop" ELSE nxt)
+    /\ UNCHANGED <<p, q, ev, sg, h>>
+K_Ret(t) ==
+    /\ At(t, "k_ret")
+    /\ Go(t, IF L[t].kill THEN "fin" ELSE NextOp(t))
+    /\ L' = [L EXCEPT ![t].got = <<>>, ![t].sig = FALSE, ![t].err = "", ![t].ret = 0]
+    /\ UNCHANGED <<p, q, ev, sg, h>>
+\* The steps of "k"; Cm the locked section of the model, free whether the
+\* pipe lock can be had, killable whether its waits are (the series).
+KTask(t, Cm(_, _), free, killable) ==
+    \/ /\ At(t, "k_prep") /\ Go(t, IF KHas(p, t) THEN "k_lock" ELSE "k_ilock")
+       /\ UNCHANGED <<L, p, q, ev, sg, h>>
+    \/ /\ At(t, "k_ilock") /\ free
+       /\ \/ /\ killable /\ L[t].kill
+             /\ L' = [L EXCEPT ![t].err = "ERESTARTSYS"] /\ Go(t, "k_ret")
+             /\ UNCHANGED <<p, q, ev, sg, h>>
+          \/ Cm(t, KIPrep(S0(t)))
+    \/ /\ At(t, "k_iwait")
+       /\ Wait(t, "rd", FALSE, ReadableFor(p, t) \/ TurnFree(p),
+               IF Empty(p) THEN p ELSE MarkFor(p, t), "k_ilock", "k_ilock")
+    \/ /\ At(t, "k_lock") /\ free
+       /\ \/ /\ killable /\ L[t].kill
+             /\ L' = [L EXCEPT ![t].err = "ERESTARTSYS",
+                               ![t].dnext = IF p.cnext = t THEN "k_ret" ELSE @]
+             /\ Go(t, IF p.cnext = t THEN "tdrop" ELSE "k_ret")
+             /\ UNCHANGED <<p, q, ev, sg, h>>
+          \/ LET et == EndTurn(p, t) IN Cm(t, KLock([S0(t) EXCEPT !.p = et.p, !.now = et.W]))
+    \/ /\ At(t, "k_cwait")
+       /\ Wait(t, "rd", FALSE, ~ClaimedFor(p, t) \/ TurnFree(p), MarkFor(p, t), "k_lock", "k_intr")
+    \/ K_Intr(t)
+    \/ K_Ret(t)
+
 \* A signal is served: the task gets to where its handler runs, or where
 \* it stops or freezes (Role.rs: one whose -ERESTARTSYS restarts the call).
-SigServed == \A t \in Tasks : Role[t].sig => (L[t].sig ~> ~L[t].sig)
+SigServed == \A t \in Tasks : Role[t].sig => (L[t].sig ~> (~L[t].sig \/ pc[t] \in {"fin", "done"}))
 
 \* An O_NONBLOCK read() gets -EAGAIN only from an empty pipe.
 EagainStep(t) == Role[t].k = "r" /\ L'[t].err = "EAGAIN" /\ L[t].err # "EAGAIN"
@@ -806,7 +901,7 @@ NoEagainWithData == [][\A t \in Tasks : EagainStep(t) => Empty(p)]_vars
 Max0(n) == IF n > 0 THEN n ELSE 0
 ObsRec(t) ==
     [c |-> Role[t].k, r |-> L[t].ret,
-     d |-> IF Role[t].k \in {"r", "d", "x"} THEN L[t].got
+     d |-> IF Role[t].k \in {"r", "d", "x", "k"} THEN L[t].got
            ELSE SubSeq(L[t].opu, 1, Min(Max0(L[t].ret), Len(L[t].opu)))]
 \* The environment steps of t that are fair: those of every task but the
 \* ones in Unfair; with ALONE all of ALONE's but a kill, and every task's
@@ -818,7 +913,7 @@ FairEnv(t, K) ==
                           \/ (ALONE # "none" /\ k = "begin")}
 
 RetPcs == {"w_ret", "r_ret", "d_ret", "f_ret", "v_ret", "t_ret", "z_ret", "x_ret", "q_ret", "o_ret",
-           "y_ret"}
+           "y_ret", "k_ret"}
 \* What epoll_wait() (EPOLLET), poll() or SIGIO told a caller that doesn't
 \* block when it goes back to its call: for a read end EPOLLIN or EPOLLHUP,
 \* for a write end EPOLLOUT or EPOLLERR, as pipe_poll() sees the pipe then.
