@@ -1,4 +1,4 @@
-# TLC 2.19, a laptop, 2 workers and a 3g heap per configuration, 2026-12-12; the series with R6 and B2
+# TLC 2.19, a laptop, 2 workers and a 3g heap per configuration, lepoll_fixed and lpoll_fixed 8 workers and an 8g heap, 2026-12-12; the series with R6 and B2
 config                     expected   result     states     time     check
 calmv_fifo                 pass       pass       443        00s      ok
 calmv_nlw                  pass       pass       441        00s      ok
@@ -12,6 +12,9 @@ calmwv_safe                pass       pass       4957       01s      ok
 calmwv_safefifo            pass       pass       5080       01s      ok
 calmwv_sf                  pass       pass       8702       02s      ok
 calmwv_wf                  pass       pass       8702       02s      ok
+lepoll_fixed               pass       pass       6044521    34min33s ok
+lepoll_witness_polltorn    violation  violation  9191       01s      ok
+lpoll_fixed                pass       pass       7373823    41min32s ok
 lshort_alone_f1            compare    pass       14950      02s      -
 lshort_alone_r1            compare    violation  14950      02s      -
 lshort_alone_v1            compare    pass       14950      02s      -

@@ -500,7 +500,11 @@ on as before (`VFast`, `VReserveF` in PipeSeries.tla). gen-cfgs.py writes
 every configuration of the series whose layout has a vmsplice() (vms,
 vmsf, short, lshort, lvms, lvmsr, starvev, calmv, calmwv, and lepoll and
 lpoll, which only `series/` and `seriesb2/` have, see `BIGOK`), and
-`diff.py series seriesb2` compares them.
+`diff.py series seriesb2` compares them. No outcome or verdict differs,
+and `lepoll_fixed` and `lpoll_fixed` (`NoLostWakeup` with an EPOLLET and
+a poll() writer next to reservations and a vmsplice()) hold with B2.
+Neither has a task that r6 changes, so they hold for B2 on the series
+before r6 too; the series itself doesn't run them.
 
 pf-A2 (a task whose last copy faulted skips the copy with page faults
 disabled) needs no switch: the series model already lets every copy of a
