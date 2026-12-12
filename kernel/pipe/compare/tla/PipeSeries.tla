@@ -111,9 +111,11 @@ AddWPages(s, pg) ==
 \* a reservation without the lock, as after a fault but with no merge units.
 \* "check" (1d8ea2b824be, anon_pipe_write_has_pages() at the first buffer of
 \* a hold, DryChoices): nothing goes in under the hold, the merged units are
-\* taken back, and the write goes on as when the copy faults.
+\* taken back, and the write goes on as when the copy faults.  "fault"
+\* (8edfb2003359, anon_pipe_get_page() at any page): the same, for what the
+\* hold added so far.
 WDry(s) ==
-    IF POOL_DRY = "check" THEN WFault(WUndo(s), s.l.mrg)
+    IF POOL_DRY \in {"check", "fault"} THEN WFault(WUndo(s), s.l.mrg)
     ELSE WFault([s EXCEPT !.l.added = @ + s.l.unc, !.l.unc = 0, !.l.mrg = 0], 0)
 
 \* The for (;;) of anon_pipe_write().  fk: how many more copies with the
@@ -208,7 +210,8 @@ FaultChoices(t) == IF Role[t].flt = "none" THEN {-1} ELSE -1..(Slots0 + 1)
 \* whose role says the pool may run dry (pd), whose pages may not be had
 \* (nm) or that sleeps for them with the mutex held before r6 (hs).  -1:
 \* enough.  With "check" it finds out before the first buffer of a hold: 0
-\* (they don't cover the hold, nothing goes in) or -1.
+\* (they don't cover the hold, nothing goes in) or -1.  With "fault" an
+\* allocation under the lock may fail at any page.
 DryChoices(t) ==
     IF R6 /\ (Role[t].pd \/ Role[t].nm \/ Role[t].hs)
     THEN IF POOL_DRY = "check" THEN {-1, 0} ELSE -1..(Slots0 - 1)

@@ -1,0 +1,23 @@
+# TLC 2.19, a laptop, 2 workers and a 3g heap per configuration, 2026-12-12
+config                     expected   result     states     time     check
+dry_obs                    pass       pass       5314       01s      ok
+dry_safe                   pass       pass       5314       01s      ok
+dry_whole                  compare    pass       5314       01s      -
+dry_witness_torn           compare    pass       5314       01s      -
+dryen_enabled              pass       pass       127        04s      ok
+hsw_obs                    pass       pass       5214       01s      ok
+hsw_safe                   pass       pass       5214       01s      ok
+hsw_whole                  compare    pass       5214       01s      -
+ldry_alone_r1              compare    pass       8250       02s      -
+ldry_alone_w1              compare    pass       8250       02s      -
+ldry_alone_w2              compare    pass       8250       02s      -
+ldry_live                  pass       pass       8250       02s      ok
+lhsw_alone_r1              compare    pass       8510       02s      -
+lhsw_alone_w1              compare    pass       8510       02s      -
+lhsw_alone_w2              compare    pass       8510       02s      -
+lhsw_live                  pass       pass       8510       02s      ok
+nomem_obs                  pass       pass       13091      01s      ok
+nomem_safe                 pass       pass       13091      02s      ok
+nomem_whole                compare    pass       13091      02s      -
+nomemm_obs                 pass       pass       444        01s      ok
+nomemm_safe                pass       pass       330        00s      ok

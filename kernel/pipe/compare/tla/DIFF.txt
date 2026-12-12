@@ -904,6 +904,7 @@
   only seriesr6a: f1: f=1 f=1 f=1 done | r1: r=1{f1.1} r=1{f1.2} r=1{f1.3} r=0 done | z1: [z!EBUSY] done
   relz_rel: series pass, seriesr6a violation
   relz_safe: series pass, seriesr6a violation
+######## series vs seriesr6c
 ######## series vs seriesr6f
 == lrel
   lrel_live: series pass, seriesr6f violation

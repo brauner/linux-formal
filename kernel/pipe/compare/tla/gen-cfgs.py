@@ -38,7 +38,8 @@ MODELS = {"base": "PipeBase", "series": "PipeSeries", "design": "PipeDesign",
           "seriesg1ax": "PipeSeries", "seriesg2ax": "PipeSeries", "seriesg2ac": "PipeSeries",
           "seriesg1ai": "PipeSeries", "seriesg2ai": "PipeSeries", "seriespre": "PipeSeries",
           "seriesr4": "PipeSeries", "seriesr3": "PipeSeries", "seriesr5": "PipeSeries",
-          "seriesr6a": "PipeSeries", "seriesr6f": "PipeSeries", "seriesr6g": "PipeSeries"}
+          "seriesr6a": "PipeSeries", "seriesr6c": "PipeSeries", "seriesr6f": "PipeSeries",
+          "seriesr6g": "PipeSeries"}
 # seriesg1, seriesg2: the series with the fixes of E1 (a read's wait for
 # claimed data restarts on a signal) and C1 (the turn at a claimed tail),
 # the turn kept for its owner when a claim ends (g1) or when the claimer's
@@ -64,7 +65,7 @@ TURNS = {"seriesg1": ("g1", False, "empty", None), "seriesg2": ("g2", False, "em
          "seriesr3": ("g2", True, "i", {"lockw", "lockr", "lockd"}),
          # the series before r6 (102d49454d35): r5 at eb98cefcc584
          "seriesr5": ("g2", True, "i", None),
-         # the series is r6 at 1d8ea2b824be; seriesr6a is r6 at 102d49454d35,
+         # the series is r6 at 8edfb2003359; seriesr6a is r6 at 102d49454d35,
          # on the layouts that show what changed between them
          "seriesr6a": ("g2", True, "i", {"dry", "ldry", "nomem", "hsw", "lhsw", "mix", "rel",
                                          "lrel", "reld", "relz", "rel2", "relsig", "lrelsig"}),
@@ -73,16 +74,21 @@ TURNS = {"seriesg1": ("g1", False, "empty", None), "seriesg2": ("g2", False, "em
          # more of it than the pipe holds; the layouts with such releases
          "seriesr6f": ("g2", True, "i", {"rel", "lrel", "reld", "relz", "rel2", "relsig",
                                          "lrelsig"}),
+         # r6 with the pages of a write as at 1d8ea2b824be: its own and the
+         # pool's looked at before the first buffer of a hold
+         "seriesr6c": ("g2", True, "i", {"dry", "ldry", "nomem", "nomemm", "hsw", "lhsw",
+                                         "dryen"}),
          # r6 with the EOF wakeup of a release gated on the mark
          "seriesr6g": ("g2", True, "i", {"rel", "lrel", "lrelt", "reld", "relz", "rel2",
                                          "relsig", "lrelsig"}),
          "seriesb2": ("g2", True, "i", None)}
-R5ON = {"series", "seriesr5", "seriesr6a", "seriesr6f", "seriesr6g", "seriesb2"}
-R6ON = {"series", "seriesr6a", "seriesr6f", "seriesr6g", "seriesb2"}
+R5ON = {"series", "seriesr5", "seriesr6a", "seriesr6c", "seriesr6f", "seriesr6g", "seriesb2"}
+R6ON = {"series", "seriesr6a", "seriesr6c", "seriesr6f", "seriesr6g", "seriesb2"}
 # what differs from the series (EXTRA has the series' values)
 R6SW = {"seriesr6a": dict(POOL_DRY="publish", CLAIM_DROP="keep", VEC="maxu", EMPTY_EOF=False,
                           DROP_WAKE="none"),
         "seriesr6g": dict(DROP_WAKE="gated"),
+        "seriesr6c": dict(POOL_DRY="check"),
         "seriesr6f": dict(CLAIM_DROP="fit")}
 # seriesb2: the series with pf-B2 (B2 = TRUE), only the layouts with a
 # vmsplice(), so that diff.py series seriesb2 shows what B2 changes; with
@@ -96,7 +102,7 @@ for _n, _l in spin.LAYOUTS.items():
 EXTRA = dict(FIX_NOFAULT_FIRST=True, NB_CLAIMED="eagain", SMALL_ONE_HOLD=False,
              LOCK_FIFO=False, OBS=False, ALONE="none", B2=False, SLEEPLOCK=True,
              CLAIM_TURN="none", E1_MODE="none", ASK_IN_WAIT=False, R5=False,
-             SCHED=False, COND_RESCHED=True, R6=False, POOL_DRY="check",
+             SCHED=False, COND_RESCHED=True, R6=False, POOL_DRY="fault",
              CLAIM_DROP="clamp", VEC="ring", EMPTY_EOF=True, DROP_WAKE="eof")
 assert "FIX_NOFAULT_FIRST" not in uio.SWITCHES
 
@@ -204,7 +210,7 @@ def main():
                    "seriesg1a": uio, "seriesg2a": uio, "seriesg1ax": uio, "seriesg2ax": uio,
                    "seriesg2ac": uio, "seriesg1ai": uio, "seriesg2ai": uio, "seriespre": uio,
                    "seriesr4": uio, "seriesr3": uio, "seriesr5": uio, "seriesr6a": uio,
-                   "seriesr6f": uio, "seriesr6g": uio,
+                   "seriesr6c": uio, "seriesr6f": uio, "seriesr6g": uio,
                    "design": spin}.get(model)
         if focused:
             for name, c in focused.CONFIGS.items():

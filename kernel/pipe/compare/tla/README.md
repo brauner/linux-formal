@@ -328,26 +328,29 @@ before and after r4 and holds in mainline (S2, open).
 
 ## Nothing sleeps with the pipe mutex held (r6)
 
-The series is r6 now (`R6`), work.pipe.mutex.legible at 1d8ea2b824be, a
+The series is r6 now (`R6`), work.pipe.mutex.legible at 8edfb2003359, a
 candidate, with the switches at their values for it. `seriesr6a/` is r6
 at 102d49454d35, the first candidate, on the layouts that show what
-changed since, and `seriesr5/` is the series before r6 (eb98cefcc584).
-What r6 changes, as the model has it:
+changed since, `seriesr6c/` keeps the pages of a write as 1d8ea2b824be
+had them, and `seriesr5/` is the series before r6 (eb98cefcc584). What
+r6 changes, as the model has it:
 
-- A write takes no page with the pipe locked but from the pool and the
-  pages it allocated before the lock (anon_pipe_get_page()). A
-  writer whose role has `pd`, `nm` or `hs` may not have them (another
-  writer used up the pool, an allocation failed). At 1d8ea2b824be
-  (`POOL_DRY` "check") the write finds out before the first buffer of a
-  lock hold (anon_pipe_write_has_pages(), `DryChoices`): then nothing
-  goes in under that hold, the merged units are taken back and the write
-  goes on as after a fault (`WDry`). At 102d49454d35 ("publish") it
-  found out at the page that wasn't there: the head was stored for what
-  the hold had added, the merged units stayed, and the rest went in by a
-  reservation without the lock. A writer whose memory never needs a
-  fault copies without the lock in a step of its own (`W_FCopyTask`):
-  its allocation comes back, with `nm` the first page of it may fail
-  (-ENOMEM).
+- A write takes no page with the pipe locked but from the pool and from
+  an allocation that doesn't sleep (anon_pipe_get_page()). A writer
+  whose role has `pd`, `nm` or `hs` may not get one (another writer
+  used up the pool and the allocation failed). At 8edfb2003359
+  (`POOL_DRY` "fault") that can happen at any page (`DryChoices`): what
+  the lock hold added is taken back, the merged units too, and the write
+  goes on as after a fault of the copy (`WDry`). At 1d8ea2b824be
+  ("check") the write allocated pages of its own before the lock and
+  looked before the first buffer of a hold whether those and the pool's
+  covered it: if not, nothing went in under that hold and the same
+  happened. At 102d49454d35 ("publish") it found out at the page that
+  wasn't there: the head was stored for what the hold had added, the
+  merged units stayed, and the rest went in by a reservation without the
+  lock. A writer whose memory never needs a fault copies without the
+  lock in a step of its own (`W_FCopyTask`): its allocation comes back,
+  with `nm` the first page of it may fail (-ENOMEM).
 - A buffer whose ->release() may sleep (`sl`, made by a splice() into
   the pipe whose role has `sm`: an SMC socket, lock_sock()) is taken out
   of the ring and released with the lock dropped: by a read under the
@@ -432,8 +435,12 @@ model: the socket's data may never come, and a read until EOF waits for
 it. At 102d49454d35 (`seriesr6a/`) the checks find P6, V6 and K6 of
 classify.md, all fixed since; the alternatives for the claim count and
 the wakeup of the readers fail as K6 says (`seriesr6f/`, `seriesr6g/`).
-Mainline moves no verdict; its state counts grow where a write waits for
-room, which carries the split mark now. The design moves none either.
+The pages of a write at 1d8ea2b824be (`seriesr6c/`) give the same states
+as at 8edfb2003359: what a hold adds before a page fails is taken back
+in the same step, so it comes to the same as finding out before the
+first buffer. Mainline moves no verdict; its state counts grow where a
+write waits for room, which carries the split mark now. The design moves
+none either.
 
 ## tee() and splice() between pipes, aio, io_uring
 

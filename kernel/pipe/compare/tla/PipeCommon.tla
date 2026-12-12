@@ -96,7 +96,10 @@ CONSTANTS
                         \* pool's pages and its own are looked at before the
                         \* first buffer of a hold, and if they don't cover the
                         \* hold nothing goes in under it, the fault path takes
-                        \* over
+                        \* over; "fault" (8edfb2003359): a page comes from the
+                        \* pool or from an allocation that doesn't sleep, and
+                        \* one that fails sends the write the way of a fault
+                        \* of the copy, wherever it happens
     EMPTY_EOF,          \* with R6: an empty pipe without writers is EOF for
                         \* read() whatever the claim count says, a signal ends
                         \* a wait on an empty pipe with -ERESTARTSYS and poll()

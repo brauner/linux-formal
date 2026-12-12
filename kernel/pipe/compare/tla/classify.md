@@ -255,17 +255,19 @@ are now `seriespre/` (`base-seriespre`, `series-seriespre`).
   than what was in the pipe when it started, as it did with the pipe
   locked." (splice: don't hold the pipe lock across ->write_iter());
   `lockd_sched` holds in the series, fails in `seriesr5/`.
-- **R6, nothing sleeps with the pipe mutex held (r6, 1d8ea2b824be).** A
-  write() takes its pages under the lock only from the pool and the pages
-  it allocated before, a ->release() that may sleep is done with the lock
-  dropped, F_SETPIPE_SZ and /dev/fuse allocate without it. So M5 is gone:
+- **R6, nothing sleeps with the pipe mutex held (r6, 8edfb2003359).** A
+  write() takes its pages under the lock only from the pool and from
+  allocations that don't sleep, a ->release() that may sleep is done with
+  the lock dropped, F_SETPIPE_SZ and /dev/fuse allocate without it. So M5
+  is gone:
   `lhsw_alone_w2`, `lhsw_alone_r1`, `lhsr_alone_w1`, `lhsr_alone_r2` pass
   in the series as in the design, and fail in mainline and every variant
-  before r6. By design, per "pipe: don't allocate a write's pages with
-  the pipe lock held" ("Every page after them is allocated with the pipe
-  lock held [...] Everyone else who wants the pipe waits for that too.")
-  and "pipe: release buffers without the pipe lock if ->release() may
-  sleep" ("Everyone else who wants the pipe waits with it").
+  before r6. By design, per "pipe: don't let a write's allocations sleep
+  with the pipe lock held" ("Every page after them is allocated with the
+  pipe lock held [...] Everyone else who wants the pipe waits for that
+  too. So don't let them sleep.") and "pipe: release buffers without the
+  pipe lock if ->release() may sleep" ("Everyone else who wants the pipe
+  waits with it").
 - **P6, a write that fits doesn't go in whole when the pool runs dry
   (102d49454d35, fixed).** The first r6 candidate stored the head for
   what a lock hold had added when the pool ran dry and put the rest in by
@@ -277,11 +279,12 @@ are now `seriespre/` (`base-seriespre`, `series-seriespre`).
   don't take page faults with the pipe locked when writing).
   `dry_whole`, `nomem_whole`, `dry_safe`, `nomem_safe` (write-seen),
   `dry_witness_torn` fail in `seriesr6a/` (evidence/r6/dry_whole-seriesr6a.txt,
-  nomem_whole-seriesr6a.txt). 1d8ea2b824be looks at its pages before the
-  first buffer of a hold and goes the fault path's way if they don't
-  cover it: "A write that fits into the pipe still goes in as a whole
-  while the pipe stays locked. If it doesn't have the pages for all that
-  it can add, it is treated like a fault instead."
+  nomem_whole-seriesr6a.txt). 8edfb2003359 sends a write whose page can't
+  be had under the lock the way of a fault, whatever page it is: "If such
+  an allocation fails the write is treated like a fault instead. [...] So
+  a write that fits into the pipe still goes in as a whole." 1d8ea2b824be
+  (`seriesr6c/`) did the same when the pages it had allocated before the
+  lock and the pool's didn't cover a hold, before its first buffer.
 - **V6, an empty vector (102d49454d35, fixed).** iter_file_splice_write()
   sized its vector from ->max_usage before the lock, 0 while reservations
   hold all the room of an empty pipe: once there was data the first batch
