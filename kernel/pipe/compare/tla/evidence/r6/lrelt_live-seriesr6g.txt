@@ -1,0 +1,80 @@
+configuration lrelt_live, model seriesr6g (see classify.md, K6)
+** Temporal properties were violated
+  1 Initial     [] max=2 r/w=2/1 rd:- wr:-
+    f1:f_begin r1:r_begin r2:r_begin
+  2 Next        [] max=2 r/w=2/1 rd:- wr:-
+    r2 r_begin->r_lock
+  3 Next        [] max=2 r/w=2/1 rd:- wr:-
+    r1 r_begin->r_lock
+  4 Next        [] max=2 r/w=2/1 rd:- wr:-
+    r1 r_lock->post
+  5 Next        [] max=2 r/w=2/1 rd:- wr:-
+    r1 post->r_wait
+  6 Next        [] max=2 r/w=2/1 rd:- wr:-
+    f1 f_begin->f_lock
+  7 Next        [] max=2 r/w=2/1 rd:- wr:-
+    r2 r_lock->post; r2 err=EAGAIN; r2 owes sigw
+  8 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
+    f1 f_lock->post
+  9 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
+    f1 post->f_read
+ 10 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
+    r2 post->r_ret
+ 11 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
+    r2 r_ret->e_wait
+ 12 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
+    f1 f_read->f_link
+ 13 Next        [x] max=2 r/w=2/1 rd:- wr:-
+    f1 f_link->post; f1 owes rd1,sigr
+ 14 Next        [x] max=2 r/w=2/1 rd:- wr:-
+    f1 post->f_ret; event:r2
+ 15 Next        [x] max=2 r/w=2/1 rd:- wr:-
+    f1 f_ret->f_begin
+ 16 Next        [x] max=2 r/w=2/1 rd:- wr:-
+    r1 r_wait->r_relock
+ 17 Next        [x] max=2 r/w=2/1 rd:- wr:-
+    f1 f_begin->f_lock
+ 18 Next        [] max=2 r/w=2/1 rd:- wr:-
+    r1 r_relock->post
+ 19 Next        [] max=2 r/w=2/1 rd:- wr:-
+    r1 post->r_rel
+ 20 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
+    f1 f_lock->post
+ 21 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
+    r1 r_rel->r_rellock
+ 22 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
+    f1 post->f_read
+ 23 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
+    r1 r_rellock->post; r1 owes sigw
+ 24 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
+    f1 f_read->f_link
+ 25 Next        [x] max=2 r/w=2/1 rd:- wr:-
+    f1 f_link->post; f1 owes rd1,sigr
+ 26 Next        [x] max=2 r/w=2/1 rd:- wr:-
+    r1 post->r_ret
+ 27 Next        [x] max=2 r/w=2/1 rd:- wr:-
+    r1 r_ret->r_begin
+ 28 Next        [x] max=2 r/w=2/1 rd:- wr:-
+    f1 post->f_ret
+ 29 Next        [x] max=2 r/w=2/1 rd:- wr:-
+    r1 r_begin->r_lock
+ 30 Next        [x] max=2 r/w=2/1 rd:- wr:-
+    f1 f_ret->f_begin
+ 31 Next        [x] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
+    r1 r_lock->post
+ 32 Next        [x] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
+    f1 f_begin->fin
+ 33 Next        [x] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
+    r1 post->r_fcopy
+ 34 Next        [x] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
+    r1 r_fcopy->r_frelock
+ 35 Next        [x] max=2 clm=1:r1 r/w=2/0 rd:- wr:-
+    f1 fin->done
+ 36 Next        [x] max=2 clm=1:r1 r/w=2/0 rd:- wr:-
+    r2 e_wait->e_rpoll
+ 37 Next        [] max=2 clm=1:r1 r/w=2/0 rd:- wr:-
+    r1 r_frelock->post
+ 38 Next        [] max=2 clm=1:r1 cw r/w=2/0 rd:- wr:-
+    r2 e_rpoll->e_wait
+ 39 Next        [] max=2 clm=1:r1 cw r/w=2/0 rd:- wr:-
+    r1 post->r_frel

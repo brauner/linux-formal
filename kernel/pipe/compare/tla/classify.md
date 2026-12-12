@@ -92,9 +92,10 @@ it.
   mainline also in cond_resched(), keeps every other task that wants the mutex waiting, in
   mainline and in the series alike (`lhsw`, `lhsr`: the same `_alone_`
   verdicts in both, evidence by blame.py: the others at their lock steps,
-  the sleeper at `hs`). Not a difference between mainline and the series:
-  the series moves page faults and I/O out from under the mutex, not
-  these.
+  the sleeper at `hs`). Not a difference between mainline and the series
+  before r6: it moved page faults and I/O out from under the mutex, not
+  these. r6 takes them out too (R6 below): `lhsw` and `lhsr` pass in the
+  series as in the design.
 - **D3, nothing sleeps under the design's lock.** In the design those
   tasks end (`lhsw`, `lhsr`). By design per the design's write-up:
   allocations, ->confirm(), the release of buffers that may sleep,
@@ -248,7 +249,77 @@ are now `seriespre/` (`base-seriespre`, `series-seriespre`).
   (`SpliceSched`) fails in the series before and after r4, holds in
   mainline, where the call holds the mutex and ends once the pipe is
   empty. Open: real only if ->write_iter() can return without
-  scheduling; splice_to_socket() has the same loop (not modelled).
+  scheduling; splice_to_socket() has the same loop (not modelled). Fixed
+  in r6, by design: "Writers can fill the pipe again during the write and
+  keep the splice going without a scheduling point, so it takes no more
+  than what was in the pipe when it started, as it did with the pipe
+  locked." (splice: don't hold the pipe lock across ->write_iter());
+  `lockd_sched` holds in the series, fails in `seriesr5/`.
+- **R6, nothing sleeps with the pipe mutex held (r6, 1d8ea2b824be).** A
+  write() takes its pages under the lock only from the pool and the pages
+  it allocated before, a ->release() that may sleep is done with the lock
+  dropped, F_SETPIPE_SZ and /dev/fuse allocate without it. So M5 is gone:
+  `lhsw_alone_w2`, `lhsw_alone_r1`, `lhsr_alone_w1`, `lhsr_alone_r2` pass
+  in the series as in the design, and fail in mainline and every variant
+  before r6. By design, per "pipe: don't allocate a write's pages with
+  the pipe lock held" ("Every page after them is allocated with the pipe
+  lock held [...] Everyone else who wants the pipe waits for that too.")
+  and "pipe: release buffers without the pipe lock if ->release() may
+  sleep" ("Everyone else who wants the pipe waits with it").
+- **P6, a write that fits doesn't go in whole when the pool runs dry
+  (102d49454d35, fixed).** The first r6 candidate stored the head for
+  what a lock hold had added when the pool ran dry and put the rest in by
+  a reservation without the lock: a reader could take the first part
+  before the rest was in, and another writer's data could land inside the
+  write, against "A write that fits into the pipe has always gone in as a
+  whole. Readers never saw a part of it and nothing of another writer
+  ever ended up inside it. [...] So that has to stay as it is." (pipe:
+  don't take page faults with the pipe locked when writing).
+  `dry_whole`, `nomem_whole`, `dry_safe`, `nomem_safe` (write-seen),
+  `dry_witness_torn` fail in `seriesr6a/` (evidence/r6/dry_whole-seriesr6a.txt,
+  nomem_whole-seriesr6a.txt). 1d8ea2b824be looks at its pages before the
+  first buffer of a hold and goes the fault path's way if they don't
+  cover it: "A write that fits into the pipe still goes in as a whole
+  while the pipe stays locked. If it doesn't have the pages for all that
+  it can add, it is treated like a fault instead."
+- **V6, an empty vector (102d49454d35, fixed).** iter_file_splice_write()
+  sized its vector from ->max_usage before the lock, 0 while reservations
+  hold all the room of an empty pipe: once there was data the first batch
+  was empty, ->write_iter() wrote nothing, the splice() returned 0 with
+  data in the pipe (eof-with-data: `reld_safe`, `mix_safe`, `mix_fixed`,
+  evidence/r6/reld_safe-seriesr6a.txt), and its pipe_unclaim() ended a
+  claim somebody else had taken meanwhile (`ClaimOwned`: `mix_rel`,
+  evidence/r6/mix_rel-seriesr6a.txt). 1d8ea2b824be sizes it from the ring:
+  "A reservation takes its slots off ->max_usage, all of them if it got an
+  empty pipe, and the array would have room for nothing." (splice: grow
+  iter_file_splice_write()'s vector without the pipe lock).
+- **K6, a claim that counts from a tail that moved on (fixed).** A
+  consumer that releases a claimed buffer without the lock has taken it
+  out of the ring and keeps counting it. At 102d49454d35 (`seriesr6a/`):
+  pipe_shrink_wait() computed usage - claimed unsigned, so a blocking
+  F_SETPIPE_SZ got -EBUSY where it should have waited (busy-shrink:
+  `relz_safe`, `relz_rel`, evidence/r6/relz_rel-seriesr6a.txt); an empty
+  pipe without writers was no EOF for read() while the wait said it was,
+  and a blocking read went round without sleeping until the release was
+  over (read-spin: `rel2_safe`, `relsig_safe`, evidence/r6/
+  rel2_safe-seriesr6a.txt); and a reader that waited for that EOF heard of
+  it only when the release was over (`lrelsig_live`). 1d8ea2b824be takes
+  no more of the count than the pipe holds, sees EOF in an empty pipe
+  without writers and wakes the readers before the release: "So
+  F_SETPIPE_SZ doesn't count more buffers as claimed than there are in
+  the pipe. And an empty pipe has no claimed buffers, whatever the claim
+  still counts. Without writers read() and poll() see the end of the
+  pipe there, as splice() already does, and readers are woken up for it
+  before the release." (pipe: release buffers without the pipe lock if
+  ->release() may sleep). The alternatives: setting the count to what is
+  left of the batch (`seriesr6f/`) ends a claim with nothing left, and the
+  pipe_unclaim() after the relock then ends one somebody else took
+  meanwhile (`ClaimOwned`: `rel2_safe`, evidence/r6/rel2_safe-seriesr6f.txt;
+  without pipe_unclaim()'s wakeup at the drop `lrel_live` and
+  `lrelsig_live` fail too); waking only for the mark of claim_waiters
+  (`seriesr6g/`) loses the edge of a pipe_poll() that read head and tail
+  before the release and marks after it (`lrelt_live`, evidence/r6/
+  lrelt_live-seriesr6g.txt).
 
 ## Pre-existing, in all three models
 
@@ -613,7 +684,7 @@ are now `seriespre/` (`base-seriespre`, `series-seriespre`).
 | `lcsw:base-series` | by design (R5, M4) | `lcsw_alone_w1`: a write() no longer waits behind a read() whose confirm waits for a folio; per "pipe: confirm buffers without the pipe lock when reading": "Everyone else who wants the pipe waits for that too." `lcsw_alone_f1`: the close() of the splice takes the mutex in mainline (M4) |
 | `lcsw:base-seriesr4` | by design (M4) | `lcsw_alone_f1`: the close() of the splice takes the mutex in mainline |
 | `lcsw:series-seriesr4` | by design (R5) | `lcsw_alone_w1`, as `lcsw:base-series` |
-| `lockd:base-series` | open (S2) | `lockd_sched`: a splice() out of the pipe takes more than a ring in one call without a scheduling point when a writer refills the pipe during its ->write_iter() (evidence/sched/lockd_sched-series.txt) |
+| `lockd:base-series` | fixed in r6 (S2) | no difference since r6; before it `lockd_sched`: a splice() out of the pipe takes more than a ring in one call without a scheduling point when a writer refills the pipe during its ->write_iter() (evidence/sched/lockd_sched-series.txt, the series before r6) |
 | `lockd:base-seriesr3` | open (S2) | as `lockd:base-series` |
 | `lockw:base-seriesr3` | by design (S1) | `lockw_sched`: the series before r4 lets a write whose memory keeps faulting do round after round without scheduling (evidence/sched/lockw_sched-seriesr3.txt) |
 | `lockw:series-seriesr3` | by design (S1) | as `lockw:base-seriesr3`; the series has the cond_resched() of r4 |
@@ -622,6 +693,80 @@ are now `seriespre/` (`base-seriespre`, `series-seriespre`).
 | `fill:series-design` | by design (D1) | the order of a splice's and a write's data relative to the reads (fill-1, fill-2 of evidence/series-design) |
 | `room:series-design` | by design (D1) | a write() of 5 units links its pages one batch per reservation, the reads see them in other groups (room-1, room-2) |
 | `vms:series-design` | by design (D1) | a write() of 1 unit reserves before vmsplice() and links after it (vms-1, vms-2) |
+
+| `lhsw:base-series` | by design (R6) | `lhsw_alone_w2`, `lhsw_alone_r1`: nothing sleeps with the pipe mutex held in the series since r6; mainline keeps its allocation under the mutex (M5) |
+| `lhsr:base-series` | by design (R6) | `lhsr_alone_w1`, `lhsr_alone_r2`: as `lhsw:base-series`, for a read that sleeps with the mutex held in mainline |
+| `lhsw:series-seriesr5` | by design (R6) | as `lhsw:base-series`: the series before r6 keeps the sleep (M5) |
+| `lhsr:series-seriesr5` | by design (R6) | as `lhsr:base-series`: the series before r6 keeps the sleep (M5) |
+| `lhsw:series-seriespre` | by design (R6) | as `lhsw:series-seriesr5` |
+| `lhsr:series-seriespre` | by design (R6) | as `lhsr:series-seriesr5` |
+| `lhsw:series-seriesg1` | by design (R6) | as `lhsw:series-seriesr5` |
+| `lhsr:series-seriesg1` | by design (R6) | as `lhsr:series-seriesr5` |
+| `lhsw:series-seriesg2` | by design (R6) | as `lhsw:series-seriesr5` |
+| `lhsr:series-seriesg2` | by design (R6) | as `lhsr:series-seriesr5` |
+| `lhsw:series-seriesg1a` | by design (R6) | as `lhsw:series-seriesr5` |
+| `lhsr:series-seriesg1a` | by design (R6) | as `lhsr:series-seriesr5` |
+| `lhsw:series-seriesg2a` | by design (R6) | as `lhsw:series-seriesr5` |
+| `lhsr:series-seriesg2a` | by design (R6) | as `lhsr:series-seriesr5` |
+| `lockd:series-seriesr5` | fixed in r6 (S2) | `lockd_sched`: the series takes no more than the pipe held when a splice() out of it found data; before r6 a writer refilling the pipe during ->write_iter() kept the call going |
+| `lockd:series-seriesr3` | fixed in r6 (S2) | as `lockd:series-seriesr5` |
+| `lockd:base-seriesr5` | open (S2), fixed in r6 | as `lockd:base-series` was before r6 |
+| `lrel:base-series` | by design (M4) | `lrel_alone_f1`: the splice() into the pipe waits for the mutex in mainline while a read() sits in its page fault |
+| `lrel:base-design` | by design (M4) | as `lrel:base-series` |
+| `lrel:base-seriesr5` | as `lrel:base-series` | the series before r6 |
+| `lrelsig:base-series` | by design (M4) | `lrelsig_served`: a signal of the reader is served in the series; in mainline it waits behind the holder of the mutex in a page fault that never ends |
+| `lrelsig:base-design` | by design (M4) | as `lrelsig:base-series` |
+| `lrelsig:base-seriesr5` | as `lrelsig:base-series` | the series before r6 |
+| `relsig:base-design` | open (E1) | `relsig_e1` (-EINTR only from an empty pipe) holds in mainline and fails in the design, as `sigrd:base-design` |
+| `relsig:series-design` | T1 | `relsig_e1`: E1 without the fix in the design; the series has it |
+| `dry:series-seriesr6a` | P6, fixed | `dry_whole`, `dry_safe` (write-seen), `dry_witness_torn`: a write that fits went in in parts at 102d49454d35 when the pool ran dry (evidence/r6/dry_whole-seriesr6a.txt) |
+| `nomem:series-seriesr6a` | P6, fixed | `nomem_whole`, `nomem_safe` (write-seen), as `dry:series-seriesr6a` for a write whose allocation fails (evidence/r6/nomem_whole-seriesr6a.txt) |
+| `mix:series-seriesr6a` | V6, fixed | `mix_safe`, `mix_fixed` (eof-with-data), `mix_rel` (ClaimOwned): the empty vector at 102d49454d35 (evidence/r6/mix_rel-seriesr6a.txt) |
+| `reld:series-seriesr6a` | V6, fixed | `reld_safe` (eof-with-data): the empty vector at 102d49454d35 (evidence/r6/reld_safe-seriesr6a.txt) |
+| `relz:series-seriesr6a` | K6, fixed | `relz_safe`, `relz_rel` (busy-shrink): usage - claimed wrapped at 102d49454d35 (evidence/r6/relz_rel-seriesr6a.txt) |
+| `rel2:series-seriesr6a` | K6, fixed | `rel2_safe` (read-spin) at 102d49454d35 (evidence/r6/rel2_safe-seriesr6a.txt) |
+| `relsig:series-seriesr6a` | K6, fixed | `relsig_safe` (read-spin) at 102d49454d35 |
+| `lrelsig:series-seriesr6a` | K6, fixed | `lrelsig_live`: a reader that waited for the EOF a release made heard of it only when the release was over, at 102d49454d35 |
+| `rel2:series-seriesr6f` | K6, not taken | `rel2_safe` (ClaimOwned): with the count set to what is left, the claim ends during the release and the pipe_unclaim() after the relock ends one somebody else took (evidence/r6/rel2_safe-seriesr6f.txt) |
+| `lrel:series-seriesr6f` | K6, not taken | `lrel_live`: the claim that ends during the release wakes nobody before the release is over |
+| `lrelsig:series-seriesr6f` | K6, not taken | `lrelsig_live`: as `lrel:series-seriesr6f` |
+| `lrelt:series-seriesr6g` | K6, not taken | `lrelt_live`: the wakeup only for the mark misses a pipe_poll() that read head and tail before the release and marks after it (evidence/r6/lrelt_live-seriesr6g.txt) |
+| `aiocs:base-seriesr5` | as `aiocs:base-series` | the series before r6 |
+| `aiord:base-seriesr5` | as `aiord:base-series` | the series before r6 |
+| `big:base-seriesr5` | as `big:base-series` | the series before r6 |
+| `csdir:base-seriesr5` | as `csdir:base-series` | the series before r6 |
+| `edge:base-seriesr5` | as `edge:base-series` | the series before r6 |
+| `efault:base-seriesr5` | as `efault:base-series` | the series before r6 |
+| `fill:base-seriesr5` | as `fill:base-series` | the series before r6 |
+| `fshort:base-seriesr5` | as `fshort:base-series` | the series before r6 |
+| `iourc:base-seriesr5` | as `iourc:base-series` | the series before r6 |
+| `kill:base-seriesr5` | as `kill:base-series` | the series before r6 |
+| `lclaim:base-seriesr5` | as `lclaim:base-series` | the series before r6 |
+| `lcsw:base-seriesr5` | as `lcsw:base-series` | the series before r6 |
+| `lfifo:base-seriesr5` | as `lfifo:base-series` | the series before r6 |
+| `lfill:base-seriesr5` | as `lfill:base-series` | the series before r6 |
+| `lmix:base-seriesr5` | as `lmix:base-series` | the series before r6 |
+| `lnbrd:base-seriesr5` | as `lnbrd:base-series` | the series before r6 |
+| `lpass2:base-seriesr5` | as `lpass2:base-series` | the series before r6 |
+| `lquery:base-seriesr5` | as `lquery:base-series` | the series before r6 |
+| `lrd:base-seriesr5` | as `lrd:base-series` | the series before r6 |
+| `lrw:base-seriesr5` | as `lrw:base-series` | the series before r6 |
+| `lshort:base-seriesr5` | as `lshort:base-series` | the series before r6 |
+| `lsigfrz:base-seriesr5` | as `lsigfrz:base-series` | the series before r6 |
+| `lteefrz:base-seriesr5` | as `lteefrz:base-series` | the series before r6 |
+| `ltorn:base-seriesr5` | as `ltorn:base-series` | the series before r6 |
+| `lvmsr:base-seriesr5` | as `lvmsr:base-series` | the series before r6 |
+| `nomemm:base-seriesr5` | as `nomemm:base-series` | the series before r6 |
+| `poll:base-seriesr5` | as `poll:base-series` | the series before r6 |
+| `pollfirst:base-seriesr5` | as `pollfirst:base-series` | the series before r6 |
+| `resizenb:base-seriesr5` | as `resizenb:base-series` | the series before r6 |
+| `rw:base-seriesr5` | as `rw:base-series` | the series before r6 |
+| `short:base-seriesr5` | as `short:base-series` | the series before r6 |
+| `sigfl:base-seriesr5` | as `sigfl:base-series` | the series before r6 |
+| `sighand:base-seriesr5` | as `sighand:base-series` | the series before r6 |
+| `sigio:base-seriesr5` | as `sigio:base-series` | the series before r6 |
+| `sigwr:base-seriesr5` | as `sigwr:base-series` | the series before r6 |
+| `tee:base-seriesr5` | as `tee:base-series` | the series before r6 |
 
 ## Intended changes outside the models
 

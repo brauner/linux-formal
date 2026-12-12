@@ -5,7 +5,8 @@
 cd "$(dirname "$0")"
 for pair in "base series" "series design" "base design" "base seriespre" "series seriespre" \
             "base seriesr4" "series seriesr4" "base seriesr3" "series seriesr3" \
-            "seriespre seriesb2" \
+            "base seriesr5" "series seriesr5" "series seriesr6a" "series seriesr6f" "series seriesr6g" \
+            "series seriesb2" \
             "base seriesg1" "series seriesg1" "base seriesg2" "series seriesg2" \
             "base seriesg1a" "series seriesg1a" "base seriesg2a" "series seriesg2a" \
             "base seriesg1ax" "series seriesg1ax" "base seriesg2ax" "series seriesg2ax" \

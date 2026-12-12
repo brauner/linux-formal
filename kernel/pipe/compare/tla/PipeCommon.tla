@@ -81,6 +81,47 @@ CONSTANTS
                         \* unlock of a write's fault round (r4)
     R5,                 \* the series only: ->confirm() without the pipe lock,
                         \* pipe_buf_try_confirm() under it
+    R6,                 \* the series only: r6, nothing sleeps with the pipe
+                        \* mutex held: a write takes pages under it only from
+                        \* the pool and goes on without the lock when that is
+                        \* dry, a ->release() that may sleep is done with the
+                        \* lock dropped, F_SETPIPE_SZ and /dev/fuse allocate
+                        \* without it, the vector of a splice() out of the
+                        \* pipe grows without it, and such a splice() takes no
+                        \* more than the pipe held when it found data
+    POOL_DRY,           \* with R6, a write without the pages it needs under the
+                        \* lock: "publish" what it added under this lock hold
+                        \* and reserve room for the rest when the pool runs
+                        \* dry (102d49454d35); "check" (1d8ea2b824be): the
+                        \* pool's pages and its own are looked at before the
+                        \* first buffer of a hold, and if they don't cover the
+                        \* hold nothing goes in under it, the fault path takes
+                        \* over
+    EMPTY_EOF,          \* with R6: an empty pipe without writers is EOF for
+                        \* read() whatever the claim count says, a signal ends
+                        \* a wait on an empty pipe with -ERESTARTSYS and poll()
+                        \* looks at the claim only for a pipe that isn't empty
+                        \* (1d8ea2b824be); FALSE: the claim count is looked at
+                        \* for an empty pipe too (102d49454d35)
+    DROP_WAKE,          \* with R6, a release without the lock that leaves the
+                        \* pipe empty and without writers, which is EOF: "eof"
+                        \* wakes rd_wait and sends SIGIO after the unlock, before
+                        \* the release (1d8ea2b824be); "gated" does so with the
+                        \* lock held and only for a mark (claim_waiters), as
+                        \* pipe_unclaim() does; "none" (102d49454d35)
+    VEC,                \* with R6, what the vector of a splice() out of the
+                        \* pipe is sized from without the lock: "maxu"
+                        \* (->max_usage, 102d49454d35), "ring" (->ring_size,
+                        \* 1d8ea2b824be)
+    CLAIM_DROP,         \* with R6, the claim count across a release without
+                        \* the lock inside a claimed batch: "keep" it, so that
+                        \* it counts from a tail that moved on (102d49454d35);
+                        \* "clamp" (1d8ea2b824be): keep it, and
+                        \* pipe_shrink_wait() takes no more of it than the
+                        \* pipe holds; "fit": set it to
+                        \* what is left of the batch, which ends the claim
+                        \* when nothing is left (pipe_unclaim() after the
+                        \* relock writes 0 over whatever is there then)
     ASK_IN_WAIT,        \* with CLAIM_TURN: a sleeper that finds the tail
                         \* claimed and nobody's turn leaves its wait to ask
     ALONE               \* a task whose own environment steps all happen
@@ -160,16 +201,20 @@ Units(t, from, n) == [i \in 1..n |-> Unit(t, from + i)]
 \* this one (PIPE_BUF_FLAG_LOSS).
 \* cs: a page cache buffer whose folio isn't uptodate: ->confirm() waits for
 \* the folio lock (page_cache_pipe_buf_confirm()), and a ce one then fails.
+\* sl: a buffer whose ->release() may sleep (release_may_sleep, an SMC
+\* socket's: lock_sock()), made by a splice() into the pipe whose role has
+\* sm.
 Buf(d, m) == [d |-> d, sp |-> PG - Len(d), m |-> m, k |-> FALSE, ce |-> FALSE, wh |-> FALSE,
-              ls |-> FALSE, cs |-> FALSE]
+              ls |-> FALSE, cs |-> FALSE, sl |-> FALSE]
 PBuf(d) == [d |-> d, sp |-> PG - Len(d), m |-> FALSE, k |-> TRUE, ce |-> FALSE, wh |-> FALSE,
-            ls |-> FALSE, cs |-> FALSE]
+            ls |-> FALSE, cs |-> FALSE, sl |-> FALSE]
 CBuf(d) == [d |-> d, sp |-> PG - Len(d), m |-> FALSE, k |-> FALSE, ce |-> TRUE, wh |-> FALSE,
-            ls |-> FALSE, cs |-> TRUE]
+            ls |-> FALSE, cs |-> TRUE, sl |-> FALSE]
 SBuf(d) == [d |-> d, sp |-> PG - Len(d), m |-> FALSE, k |-> FALSE, ce |-> FALSE, wh |-> FALSE,
-            ls |-> FALSE, cs |-> TRUE]
+            ls |-> FALSE, cs |-> TRUE, sl |-> FALSE]
 WBuf(d) == [d |-> d, sp |-> PG - Len(d), m |-> FALSE, k |-> FALSE, ce |-> FALSE, wh |-> TRUE,
-            ls |-> FALSE, cs |-> FALSE]
+            ls |-> FALSE, cs |-> FALSE, sl |-> FALSE]
+MBuf(d) == [Buf(d, FALSE) EXCEPT !.sl = TRUE]
 ClearCs(r, n) == [i \in DOMAIN r |-> IF i <= n THEN [r[i] EXCEPT !.cs = FALSE] ELSE r[i]]
 SetMin(S) == CHOOSE x \in S : \A y \in S : x <= y
 Flat(r) == Cat([i \in DOMAIN r |-> r[i].d])
@@ -242,8 +287,12 @@ MadeRoom(pp) ==
 
 \* pipe_end_claim(): the owner drops the claim, was anyone turned away?
 \* cflt: the owner may block (the design with NB_CLAIMED = "spin").
+\* With CLAIM_DROP "fit" the claim may have ended during a release and a
+\* tail kept for someone (PIPE_CLAIM_HANDOFF, the same field) is written
+\* over too.
 EndClaim(pp) ==
-    [p |-> [pp EXCEPT !.clm = 0, !.cown = NoTask, !.cw = FALSE, !.cflt = FALSE],
+    [p |-> [pp EXCEPT !.clm = 0, !.cown = NoTask, !.cw = FALSE, !.cflt = FALSE,
+                      !.ho = IF CLAIM_DROP = "fit" THEN FALSE ELSE @],
      told |-> pp.cw]
 
 (***************************************************************************)
@@ -307,7 +356,7 @@ L0 == [op |-> 0, nx |-> 0, src |-> <<>>, opu |-> <<>>, len |-> 0,
        vp |-> <<>>, vmax |-> 0, retry |-> "",
        tu |-> -1, tm |-> -1, kill |-> FALSE, sig |-> FALSE, cebuf |-> FALSE, lf |-> FALSE,
        hr |-> FALSE, hrc |-> FALSE, wcl |-> FALSE, dnext |-> "", csbuf |-> FALSE, cff |-> FALSE,
-       rnd |-> 0,
+       rnd |-> 0, nb |-> 0, zr |-> FALSE, xa |-> 0, dio |-> 0, sv |-> 0,
        stk |-> <<>>, cpd0 |-> 0, got |-> <<>>]
 
 \* Where an operation starts.
@@ -479,24 +528,50 @@ RndNext(t, l) == IF SCHED /\ pc[t] \in FirstLockPcs THEN [l EXCEPT !.rnd = 0] EL
 \* A round: the pipe lock taken again after work without it (a fault
 \* round of a write or read, a batch of a splice() out of the pipe).
 RndUp(s) == IF SCHED THEN [s EXCEPT !.l.rnd = @ + 1] ELSE s
+\* A write that fits goes in whole: nobody takes a part of it before the
+\* rest is in.  A write() that adds units while some of its call were taken
+\* out already, without having had to stop for room (split), was seen in
+\* parts.
+WriteSeen(t, s) ==
+    /\ Track /\ Role[t].k = "w" /\ s.app # <<>> /\ ~s.l.split
+    /\ \E i \in DOMAIN h.con : h.con[i] \in Range(s.l.opu)
+\* R6: a read that releases a buffer without the lock goes on with the head
+\* it had before (RRelock() of the series): sv, the buffers that were
+\* behind the released one, counts down as others take buffers out; a
+\* resize starts the indices anew and then they never match (-1), nor do
+\* they once more than those were taken out.
+InRel(u) == pc[u] \in {"r_rel", "r_rellock"} \/ (pc[u] = "post" /\ L[u].after = "r_rel")
+Resized(t, s) == Role[t].k = "z" /\ s.nxt = "post" /\ s.l.after = "z_ret" /\ s.l.err = ""
+SvNext(u, t, s) ==
+    IF Resized(t, s) \/ L[u].sv < 0 THEN -1
+    ELSE LET n == L[u].sv - (IF ReadEnd(t) THEN Len(p.ring) - Len(s.p.ring) ELSE 0)
+         IN IF n < 0 THEN -1 ELSE n
 Commit(t, s) ==
     LET wk == Wakes(q, ev, sg, s.p, s.now)
+        lt == RndNext(t, [s.l EXCEPT !.got = IF OBS THEN @ \o s.lossu \o s.rem ELSE @])
     IN /\ p' = UnclMark(s.p, s.now)
-       /\ L' = [L EXCEPT ![t] = RndNext(t, [s.l EXCEPT !.got = IF OBS THEN @ \o s.lossu \o s.rem ELSE @])]
+       /\ L' = IF R6 /\ \E u \in Tasks : u # t /\ InRel(u)
+               THEN [u \in Tasks |-> IF u = t THEN lt
+                                     ELSE IF InRel(u) THEN [L[u] EXCEPT !.sv = SvNext(u, t, s)]
+                                     ELSE L[u]]
+               ELSE [L EXCEPT ![t] = lt]
        \* a section that ends with the unlock may first sleep with the mutex
-       \* held ("hs"), until the environment ends the sleep (MSleepEnd)
-       /\ \E hs \in (IF SLEEPLOCK /\ Role[t].hs /\ s.nxt = "post" THEN BOOLEAN ELSE {FALSE}) :
+       \* held ("hs"), until the environment ends the sleep (MSleepEnd); r6
+       \* has no such sleeps
+       /\ \E hs \in (IF SLEEPLOCK /\ ~R6 /\ Role[t].hs /\ s.nxt = "post" THEN BOOLEAN ELSE {FALSE}) :
              pc' = [pc EXCEPT ![t] = IF hs THEN "hs" ELSE s.nxt]
        /\ q' = wk.q
        /\ ev' = wk.ev
        /\ sg' = wk.sg
        /\ h' = [h EXCEPT !.ins = IF Track THEN @ \o s.app ELSE @,
                          !.con = IF Track THEN @ \o s.rem \o s.drop ELSE @,
-                         !.bad = @ \cup s.bad]
+                         !.bad = @ \cup s.bad
+                                   \cup (IF WriteSeen(t, s) THEN {"write-seen"} ELSE {})]
 
 AddBuf(s, d, m) == [s EXCEPT !.p.ring = Append(@, IF s.l.cebuf THEN CBuf(d)
                                                  ELSE IF s.l.csbuf THEN SBuf(d)
-                                                 ELSE IF Role[s.t].pkt THEN PBuf(d) ELSE Buf(d, m)),
+                                                 ELSE IF Role[s.t].pkt THEN PBuf(d)
+                                                 ELSE IF Role[s.t].sm THEN MBuf(d) ELSE Buf(d, m)),
                              !.app = @ \o d, !.l.cebuf = FALSE, !.l.csbuf = FALSE]
 MergeLast(s, d) ==
     LET n == Len(s.p.ring)
@@ -596,12 +671,17 @@ FreedBufs(r, k) ==
 \* nobody that it made room: no wakeup of the writers.  The series first
 \* waits for a claim at the tail to go (pipe_wait_unclaimed(), -EAGAIN with
 \* SPLICE_F_NONBLOCK); mainline has no claims.  The copy to the daemon
-\* comes after the unlock and holds nothing of the pipe.
+\* comes after the unlock and holds nothing of the pipe.  r6 allocates the
+\* array of buffers before the lock, for what the pipe held then (xa); if
+\* it holds more once the claim is gone, the array is allocated anew
+\* without the lock, for what it holds now, and all of it happens again.
 XTake(s) ==
     LET n == Role[s.t].n
     IN IF ClaimedFor(s.p, s.t)
        THEN IF Role[s.t].nb THEN Unlock([s EXCEPT !.l.err = "EAGAIN"], {}, "x_ret")
             ELSE Unlock([s EXCEPT !.p = Ask(MarkFor(@, s.t), s.t)], {}, "x_wcl")
+       ELSE IF R6 /\ Len(s.p.ring) > s.l.xa
+       THEN Unlock([s EXCEPT !.l.xa = Len(s.p.ring)], {}, "x_alloc")
        ELSE IF Len(Flat(s.p.ring)) < n THEN Unlock([s EXCEPT !.l.err = "EINVAL"], {}, "x_ret")
        ELSE Unlock([s EXCEPT !.p.ring = DropUnits(@, n),
                             !.rem = @ \o SubSeq(Flat(s.p.ring), 1, n), !.l.ret = n],
@@ -715,7 +795,14 @@ EdgePc(t) == CASE Role[t].ew = "epoll" -> "e_wait"
 
 Side(t) == IF ReadEnd(t) THEN "rd" ELSE "wr"
 \* What poll() reports for the task's end: EPOLLIN/EPOLLHUP, EPOLLOUT/EPOLLERR.
-PollOK(t, pp) == IF ReadEnd(t) THEN ReadableFor(pp, t) ELSE Writable(pp)
+\* pipe_poll() reports neither data nor EOF for a claimed tail; an empty
+\* pipe is claimed only by a claim that counts from a tail that moved on
+\* (R6), and pipe_readable() of the waits doesn't look at that (ReadableFor).
+PollOK(t, pp) == IF ReadEnd(t) THEN ReadableFor(pp, t) /\ ((R6 /\ EMPTY_EOF) \/ ~ClaimedFor(pp, t))
+                 ELSE Writable(pp)
+\* pipe_claimed() in pipe_poll(), which leaves the mark; with EMPTY_EOF not
+\* for an empty pipe.
+PollMark(pp, t) == IF R6 /\ EMPTY_EOF /\ Empty(pp) THEN pp ELSE MarkFor(pp, t)
 
 (***************************************************************************)
 (* Properties.                                                             *)
@@ -740,13 +827,26 @@ Accounting ==
 \* room_waiters is the number of tasks counted in it.
 RoomWaiters == p.rw = Cardinality({t \in Tasks : L[t].cnt})
 
-\* A claim has an owner whose snapshot is what the tail holds.
+\* A claim has an owner whose snapshot is what the tail holds.  With R6 a
+\* claimer that releases a buffer without the lock has taken it out of the
+\* ring already and the count stays: it counts from a tail that moved on,
+\* so it may be more than the snapshot that is left, and more than the
+\* buffers in the ring.
 Claims ==
     /\ (p.clm = 0) <=> (p.cown = NoTask)
     /\ p.clm > 0 =>
-         /\ p.clm <= Len(p.ring)
+         /\ IF R6 THEN Len(L[p.cown].snap) <= Len(p.ring) /\ Len(L[p.cown].snap) <= p.clm
+            ELSE p.clm <= Len(p.ring)
          /\ Track => \A i \in 1..Len(L[p.cown].snap) :
                        SubSeq(p.ring[i].d, 1, Len(L[p.cown].snap[i])) = L[p.cown].snap[i]
+
+\* A write that fits goes in whole: nothing of another writer ends up inside
+\* it (write-split, checked when it returns) and nobody takes a part of it
+\* before the rest is in (write-seen).
+WholeWrite == {"write-seen", "write-split"} \cap h.bad = {}
+
+\* NoBad but for a splice() out of the pipe that returns 0 with data in it.
+NoOtherBad == h.bad \subseteq {"eof-with-data"}
 
 \* No check inside a step failed: staged data that didn't fit, claimed
 \* data that wasn't what the owner took out, EOF with data in the pipe, a

@@ -1,0 +1,84 @@
+configuration rel2_safe, model seriesr6a (see classify.md, K6)
+** Invariant NoBad is violated
+  1 Initial     [] max=2 r/w=2/1 rd:- wr:-
+    f1:f_begin r1:r_begin r2:r_begin
+  2 Next        [] max=2 r/w=2/1 rd:- wr:-
+    r2 r_begin->r_lock
+  3 Next        [] max=2 r/w=2/1 rd:- wr:-
+    r1 r_begin->r_lock
+  4 Next        [] max=2 r/w=2/1 rd:- wr:-
+    f1 f_begin->f_lock
+  5 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
+    f1 f_lock->post
+  6 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
+    f1 post->f_read
+  7 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
+    f1 f_read->f_link
+  8 Next        [f1.1] max=2 r/w=2/1 rd:- wr:-
+    f1 f_link->post; f1 owes rd1,sigr
+  9 Next        [] max=2 r/w=2/1 rd:- wr:-
+    r1 r_lock->post
+ 10 Next        [] max=2 r/w=2/1 rd:- wr:-
+    r1 post->r_rel
+ 11 Next        [] max=2 r/w=2/1 rd:- wr:-
+    r1 r_rel->r_rellock
+ 12 Next        [] max=2 r/w=2/1 rd:- wr:-
+    r1 r_rellock->post; r1 owes sigw
+ 13 Next        [] max=2 r/w=2/1 rd:- wr:-
+    r1 post->r_ret
+ 14 Next        [] max=2 r/w=2/1 rd:- wr:-
+    f1 post->f_ret
+ 15 Next        [] max=2 r/w=2/1 rd:- wr:-
+    r1 r_ret->r_begin
+ 16 Next        [] max=2 r/w=2/1 rd:- wr:-
+    f1 f_ret->f_begin
+ 17 Next        [] max=2 r/w=2/1 rd:- wr:-
+    f1 f_begin->f_lock
+ 18 Next        [] max=2 r/w=2/1 rd:- wr:-
+    r1 r_begin->r_lock
+ 19 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
+    f1 f_lock->post
+ 20 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
+    f1 post->f_read
+ 21 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
+    f1 f_read->f_link
+ 22 Next        [f1.2] max=2 r/w=2/1 rd:- wr:-
+    f1 f_link->post; f1 owes rd1,sigr
+ 23 Next        [f1.2] max=2 r/w=2/1 rd:- wr:-
+    f1 post->f_ret
+ 24 Next        [f1.2] max=2 r/w=2/1 rd:- wr:-
+    f1 f_ret->f_begin
+ 25 Next        [f1.2] max=2 r/w=2/1 rd:- wr:-
+    f1 f_begin->f_lock
+ 26 Next        [f1.2] max=1 rsv=1 r/w=2/1 rd:- wr:-
+    f1 f_lock->post
+ 27 Next        [f1.2] max=1 rsv=1 r/w=2/1 rd:- wr:-
+    f1 post->f_read
+ 28 Next        [f1.2] max=1 rsv=1 r/w=2/1 rd:- wr:-
+    f1 f_read->f_link
+ 29 Next        [f1.2 | f1.3] max=2 r/w=2/1 rd:- wr:-
+    f1 f_link->post; f1 owes rd1,sigr
+ 30 Next        [f1.3] max=2 r/w=2/1 rd:- wr:-
+    r1 r_lock->post; r1 owes sigw,wr1
+ 31 Next        [f1.3] max=2 r/w=2/1 rd:- wr:-
+    r1 post->r_rel
+ 32 Next        [f1.3] max=2 r/w=2/1 rd:- wr:-
+    r1 r_rel->r_rellock
+ 33 Next        [f1.3] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
+    r1 r_rellock->post
+ 34 Next        [f1.3] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
+    r1 post->r_fcopy
+ 35 Next        [f1.3] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
+    r1 r_fcopy->r_frelock
+ 36 Next        [] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
+    r1 r_frelock->post
+ 37 Next        [] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
+    f1 post->f_ret
+ 38 Next        [] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
+    f1 f_ret->f_begin
+ 39 Next        [] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
+    f1 f_begin->fin
+ 40 Next        [] max=2 clm=1:r1 r/w=2/0 rd:- wr:-
+    f1 fin->done
+ 41 Next        [] max=2 clm=1:r1 turn=r2 cw r/w=2/0 rd:- wr:-
+    r2 r_lock->post; BAD read-spin

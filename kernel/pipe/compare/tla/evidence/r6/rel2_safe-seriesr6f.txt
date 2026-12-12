@@ -1,0 +1,48 @@
+configuration rel2_safe, model seriesr6f (see classify.md, K6)
+** Invariant ClaimOwned is violated
+  1 Initial     [] max=2 r/w=2/1 rd:- wr:-
+    f1:f_begin r1:r_begin r2:r_begin
+  2 Next        [] max=2 r/w=2/1 rd:- wr:-
+    r1 r_begin->r_lock
+  3 Next        [] max=2 r/w=2/1 rd:- wr:-
+    f1 f_begin->f_lock
+  4 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
+    f1 f_lock->post
+  5 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
+    f1 post->f_read
+  6 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
+    f1 f_read->f_link
+  7 Next        [f1.1] max=2 r/w=2/1 rd:- wr:-
+    f1 f_link->post; f1 owes rd1,sigr
+  8 Next        [f1.1] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
+    r1 r_lock->post
+  9 Next        [f1.1] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
+    r1 post->r_fcopy
+ 10 Next        [f1.1] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
+    r1 r_fcopy->r_frelock
+ 11 Next        [] max=2 r/w=2/1 rd:- wr:-
+    r1 r_frelock->post
+ 12 Next        [] max=2 r/w=2/1 rd:- wr:-
+    r1 post->r_frel
+ 13 Next        [] max=2 r/w=2/1 rd:- wr:-
+    r1 r_frel->r_frellock
+ 14 Next        [] max=2 r/w=2/1 rd:- wr:-
+    f1 post->f_ret
+ 15 Next        [] max=2 r/w=2/1 rd:- wr:-
+    f1 f_ret->f_begin
+ 16 Next        [] max=2 r/w=2/1 rd:- wr:-
+    f1 f_begin->f_lock
+ 17 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
+    f1 f_lock->post
+ 18 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
+    f1 post->f_read
+ 19 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
+    f1 f_read->f_link
+ 20 Next        [f1.2] max=2 r/w=2/1 rd:- wr:-
+    f1 f_link->post; f1 owes rd1,sigr
+ 21 Next        [f1.2] max=2 r/w=2/1 rd:- wr:-
+    r2 r_begin->r_lock
+ 22 Next        [f1.2] max=2 clm=1:r2 r/w=2/1 rd:- wr:-
+    r2 r_lock->post
+ 23 Next        [f1.2] max=2 r/w=2/1 rd:- wr:-
+    r1 r_frellock->post; r1 owes sigw

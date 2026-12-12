@@ -1,0 +1,28 @@
+configuration mix_rel, model seriesr6a (see classify.md, V6)
+** Invariant ClaimOwned is violated
+  1 Initial     [] max=2 r/w=2/2 rd:- wr:-
+    d1:d_begin f1:f_begin r1:r_begin w1:w_begin
+  2 Next        [] max=2 r/w=2/2 rd:- wr:-
+    f1 f_begin->f_lock
+  3 Next        [] max=2 r/w=2/2 rd:- wr:-
+    r1 r_begin->r_lock
+  4 Next        [] max=0 rsv=2 r/w=2/2 rd:- wr:-
+    f1 f_lock->post
+  5 Next        [] max=0 rsv=2 r/w=2/2 rd:- wr:-
+    f1 post->f_read
+  6 Next        [] max=0 rsv=2 r/w=2/2 rd:- wr:-
+    f1 f_read->f_link
+  7 Next        [] max=0 rsv=2 r/w=2/2 rd:- wr:-
+    d1 d_begin->d_lock
+  8 Next        [f1.1] max=2 r/w=2/2 rd:- wr:-
+    f1 f_link->post; f1 owes rd1,sigr
+  9 Next        [f1.1] max=2 r/w=2/2 rd:- wr:-
+    d1 d_lock->post
+ 10 Next        [f1.1] max=2 clm=1:r1 r/w=2/2 rd:- wr:-
+    r1 r_lock->post
+ 11 Next        [f1.1] max=2 clm=1:r1 r/w=2/2 rd:- wr:-
+    d1 post->d_io
+ 12 Next        [f1.1] max=2 clm=1:r1 r/w=2/2 rd:- wr:-
+    d1 d_io->d_relock
+ 13 Next        [f1.1] max=2 r/w=2/2 rd:- wr:-
+    d1 d_relock->post; BAD eof-with-data

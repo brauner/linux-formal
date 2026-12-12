@@ -1,12 +1,13 @@
 ------------------------------ MODULE PipeSeries ------------------------------
 (***************************************************************************)
-(* The series: work.pipe.mutex.legible at a5847e22f0ed (code              *)
-(* f28d08989b35), with the pipe mutex.  The actions are those of Pipe.tla  *)
-(* of kernel/pipe/unlocked-io, which models the same code; the state, the  *)
-(* projection and the properties come from PipeCommon.  Every locked       *)
-(* section of the series is one step: nothing in the modelled paths sleeps *)
-(* with the mutex held, see README.md for what does in paths the layouts   *)
-(* don't have yet.                                                         *)
+(* The series: work.pipe.mutex.legible at a5847e22f0ed (code               *)
+(* f28d08989b35), with the pipe mutex, and what later rounds changed       *)
+(* behind switches: R5 (eb98cefcc584) and R6 (102d49454d35).  The actions  *)
+(* are those of Pipe.tla of kernel/pipe/unlocked-io, which models the same *)
+(* code; the state, the projection and the properties come from            *)
+(* PipeCommon.  Every locked section of the series is one step: what       *)
+(* sleeps with the mutex held before R6 is a step "hs" (SLEEPLOCK), see    *)
+(* README.md.                                                              *)
 (***************************************************************************)
 EXTENDS PipeCommon
 
@@ -22,7 +23,7 @@ NoLostWakeup == \A t \in Tasks : SleepsOn(t, LockFree(t)) ~> ~SleepsOn(t, LockFr
 LockPcs == {"w_lock", "w_relock", "w_flock", "r_lock", "r_relock", "r_frelock",
             "d_lock", "d_wrelock", "d_relock", "f_lock", "f_wrelock", "f_link",
             "v_lock", "v_wrelock", "v_link", "t_plock", "t_wrelock", "t_lock", "z_lock", "x_lock", "q_lock", "o_lock", "o_relock",
-            "r_lrelock", "tdrop", "k_ilock", "k_lock"}
+            "r_lrelock", "tdrop", "k_ilock", "k_lock", "r_rellock", "r_frellock", "d_rellock"}
 
 (***************************************************************************)
 (* write(): anon_pipe_write() and anon_pipe_write_fault().                 *)
@@ -104,24 +105,37 @@ AddWPages(s, pg) ==
                                                      !.l.added = @ + Len(Head(pg))],
                    Tail(pg))
 
+\* r6: the write doesn't have the page it needs.  "publish" (anon_pipe_write()
+\* at 102d49454d35, the pool is dry): what this lock hold added stays, the
+\* head is stored (added) and the merged units stay too; the rest goes in by
+\* a reservation without the lock, as after a fault but with no merge units.
+\* "check" (1d8ea2b824be, anon_pipe_write_has_pages() at the first buffer of
+\* a hold, DryChoices): nothing goes in under the hold, the merged units are
+\* taken back, and the write goes on as when the copy faults.
+WDry(s) ==
+    IF POOL_DRY = "check" THEN WFault(WUndo(s), s.l.mrg)
+    ELSE WFault([s EXCEPT !.l.added = @ + s.l.unc, !.l.unc = 0, !.l.mrg = 0], 0)
+
 \* The for (;;) of anon_pipe_write().  fk: how many more copies with the
-\* pipe locked go through before one faults, -1: none faults.
-RECURSIVE WLoop(_, _)
-WLoop(s, fk) ==
+\* pipe locked go through before one faults, -1: none faults.  dk (r6): how
+\* many more pages the pool has before it is dry, -1: enough.
+RECURSIVE WLoop(_, _, _)
+WLoop(s, fk, dk) ==
     IF ~Full(s.p) THEN
-        IF fk = 0 THEN WFault(WUndo(s), s.l.mrg)    \* the merged units go first again
+        IF dk = 0 THEN WDry(s)
+        ELSE IF fk = 0 THEN WFault(WUndo(s), s.l.mrg)    \* the merged units go first again
         ELSE LET k == Min(PG, Len(s.l.src))
                  s1 == [AddBuf(s, SubSeq(s.l.src, 1, k), TRUE)
                             EXCEPT !.l.src = SubSeq(@, k + 1, Len(@)),
                                    !.l.ret = @ + k, !.l.unc = @ + 1]
-             IN IF s1.l.src = <<>> THEN WOut(s1) ELSE WLoop(s1, fk - 1)
+             IN IF s1.l.src = <<>> THEN WOut(s1) ELSE WLoop(s1, fk - 1, dk - 1)
     ELSE WFull(s)
 
 \* The rest of anon_pipe_write_fault() once it has the pipe lock again,
 \* which it takes uninterruptibly: give the reservation back, the merge
 \* units into the last buffer or a buffer of their own, the pages after
 \* them, pipe_end_reserve(); then back in anon_pipe_write().
-WFRelock(s, fk) ==
+WFRelock(s, fk, dk) ==
     LET l == s.l
         r == l.rsv
         pp0 == [s.p EXCEPT !.rsv = @ - r, !.maxu = @ + r,
@@ -159,10 +173,10 @@ WFRelock(s, fk) ==
                          !.l.werr = ""]
     IN IF err # "" THEN WOut([s4 EXCEPT !.l.err = IF s4.l.ret = 0 THEN err ELSE @])
        ELSE IF s4.l.src = <<>> THEN WOut(s4)
-       ELSE WLoop(s4, fk)
+       ELSE WLoop(s4, fk, dk)
 
 \* anon_pipe_write() once the pipe is locked: readers, the merge, the loop.
-WStart(s, fk) ==
+WStart(s, fk, dk) ==
     LET s0 == [s EXCEPT !.l.ret = 0, !.l.err = "", !.l.flt = FALSE, !.l.ref = FALSE,
                         !.l.wn = FALSE, !.l.wem = FALSE, !.l.mrg = 0, !.l.unc = 0,
                         !.l.added = 0, !.l.split = FALSE, !.l.mrev = FALSE]
@@ -177,19 +191,28 @@ WStart(s, fk) ==
                    ELSE LET s2 == [MergeLast(s1, SubSeq(s.l.src, 1, chars))
                                        EXCEPT !.l.src = SubSeq(@, chars + 1, Len(@)),
                                               !.l.ret = chars, !.l.mrg = chars]
-                        IN IF s2.l.src = <<>> THEN WOut(s2) ELSE WLoop(s2, fk - 1)
-               ELSE WLoop(s1, fk)
+                        IN IF s2.l.src = <<>> THEN WOut(s2) ELSE WLoop(s2, fk - 1, dk)
+               ELSE WLoop(s1, fk, dk)
 
 \* After the wait for room: the count goes, readers are looked for again.
-WRelock(s, fk) ==
+WRelock(s, fk, dk) ==
     LET s1 == [s EXCEPT !.p.rw = @ - 1, !.l.cnt = FALSE, !.l.unc = 0, !.l.mrg = 0,
                         !.l.added = 0, !.l.wem = Empty(s.p)]
     IN IF s.p.readers = 0
        THEN WOut([s1 EXCEPT !.l.err = IF s1.l.ret = 0 THEN "EPIPE" ELSE @])
-       ELSE WLoop(s1, fk)
+       ELSE WLoop(s1, fk, dk)
 
 \* Locked copies that may fault in one step: the merge and a page per slot.
 FaultChoices(t) == IF Role[t].flt = "none" THEN {-1} ELSE -1..(Slots0 + 1)
+\* r6: the pages a write has under the lock before it runs out, for a write
+\* whose role says the pool may run dry (pd), whose pages may not be had
+\* (nm) or that sleeps for them with the mutex held before r6 (hs).  -1:
+\* enough.  With "check" it finds out before the first buffer of a hold: 0
+\* (they don't cover the hold, nothing goes in) or -1.
+DryChoices(t) ==
+    IF R6 /\ (Role[t].pd \/ Role[t].nm \/ Role[t].hs)
+    THEN IF POOL_DRY = "check" THEN {-1, 0} ELSE -1..(Slots0 - 1)
+    ELSE {-1}
 
 \* The end of anon_pipe_read(): unlock and the wakeups of out_unlocked:.
 \* With "g2" a read that claimed in this call hands the tail over first.
@@ -204,19 +227,28 @@ ROut(s) ==
               (IF s.l.wwr THEN {"wr1"} ELSE {}) \cup (IF wn1 /\ FIX_PASS_ON THEN {"rd1"} ELSE {})
               \cup {"sigw"}, "r_ret")
 
-\* Nothing to take: EOF, done, -EAGAIN or wait.
+\* Nothing to take: EOF, done, -EAGAIN or wait.  r6: without EMPTY_EOF an
+\* empty pipe without writers whose claim counts from a tail that moved on
+\* is no EOF, while the wait (pipe_readable()) is over at once for it: the
+\* read goes round without sleeping until the claim ends (read-spin).  With
+\* EMPTY_EOF it is EOF, and only a claimed pipe that isn't empty restarts
+\* the read for a signal.
 REmpty(s) ==
-    LET eof == IF FIX_CLAIM_EOF THEN s.p.clm = 0 /\ ~s.p.ho /\ s.p.writers = 0
-               ELSE s.p.writers = 0
+    LET eof == IF ~FIX_CLAIM_EOF THEN s.p.writers = 0
+               ELSE IF R6 /\ EMPTY_EOF THEN Empty(s.p) /\ s.p.writers = 0
+               ELSE s.p.clm = 0 /\ ~s.p.ho /\ s.p.writers = 0
+        spin == Empty(s.p) /\ s.p.writers = 0 /\ ~eof
     IN IF eof \/ s.l.ret > 0 THEN ROut(s)
        ELSE IF Role[s.t].nb THEN ROut([s EXCEPT !.l.err = "EAGAIN"])
        \* E1_MODE "i": a pending signal and a claimed tail, -ERESTARTNOINTR
        \* before asking: the handler runs, the call starts over
        ELSE IF E1_MODE = "i" /\ s.l.sig /\ (s.p.clm > 0 \/ s.p.ho)
+               /\ (~(R6 /\ EMPTY_EOF) \/ ~Empty(s.p))
        THEN IF Role[s.t].rx
             THEN Unlock([s EXCEPT !.l.sig = FALSE, !.l.err = "EINTR"], {}, "r_ret")
             ELSE Unlock([s EXCEPT !.l.sig = FALSE, !.l.hr = TRUE, !.l.hrc = TRUE], {}, "r_lock")
-       ELSE Unlock([s EXCEPT !.p = Ask(@, s.t)], {}, "r_wait")
+       ELSE Unlock([s EXCEPT !.p = Ask(@, s.t), !.bad = @ \cup (IF spin THEN {"read-spin"} ELSE {})],
+                   {}, "r_wait")
 
 \* The for (;;) of anon_pipe_read().  fk as for WLoop().
 \* pipe_read_unlock() (fs/pipe.c:534-550) before the copy of the loss
@@ -227,6 +259,30 @@ RLossUnlock(s, after) ==
         pass == FIX_PASS_ON /\ s.l.wn /\ s.p.clm = 0 /\ ~s.p.ho /\ ~Empty(s.p)
     IN Unlock([s EXCEPT !.l.wwr = IF pay THEN FALSE ELSE @, !.l.wn = IF pass THEN FALSE ELSE @],
               (IF pay THEN {"wr1", "sigw"} ELSE {}) \cup (IF pass THEN {"rd1"} ELSE {}), after)
+
+\* r6, DROP_WAKE: a release that leaves the pipe empty and without writers,
+\* which is EOF now, wakes the readers before the release; the claim count
+\* stays.  "gated": pipe_unclaim()'s wakeup with the lock held, only for a
+\* mark (DropWake, before the unlock); "eof": wake_up_all() of rd_wait and
+\* SIGIO after the unlock (DropWakeEof, on what Unlock() returns), whatever
+\* the mark says.
+DropWake(s) ==
+    IF DROP_WAKE = "gated" /\ Empty(s.p) /\ s.p.writers = 0 /\ s.p.cw
+    THEN [s EXCEPT !.p.cw = FALSE, !.now = @ \cup {"uncl"}]
+    ELSE s
+DropWakeEof(s) ==
+    IF DROP_WAKE = "eof" /\ Empty(s.p) /\ s.p.writers = 0
+    THEN [s EXCEPT !.l.post = @ \cup {"rdA", "sigr"}]
+    ELSE s
+
+\* r6: the buffer the read used up is one whose ->release() may sleep
+\* (anon_pipe_release_tail()): out of the ring already, the read takes no
+\* more than what the pipe holds now (pipe_tail_bytes()), pays what it owes
+\* as pipe_read_unlock() does and releases it without the lock.  sv: the
+\* buffers that were behind it, see RRelock().
+RRelease(s) ==
+    DropWakeEof(RLossUnlock(DropWake([s EXCEPT !.l.len = IF WQ THEN @ ELSE Min(@, Len(Flat(s.p.ring))),
+                                               !.l.sv = Len(s.p.ring)]), "r_rel"))
 
 RECURSIVE RLoop(_, _)
 RLoop(s, fk) ==
@@ -269,19 +325,61 @@ RLoop(s, fk) ==
                                   !.drop = @ \o (IF buf.k THEN rest ELSE <<>>),
                                   !.l.len = IF buf.k THEN 0 ELSE @ - chars,
                                   !.l.wwr = @ \/ mr.wake]
-              IN IF s1.l.len = 0 THEN ROut(s1)
+              IN IF R6 /\ gone /\ buf.sl THEN RRelease(s1)
+                 ELSE IF s1.l.len = 0 THEN ROut(s1)
                  ELSE IF ~Empty(s1.p) THEN RLoop(s1, fk - 1)
                  ELSE REmpty(s1)
        ELSE REmpty([s EXCEPT !.p = MarkFor(pp, s.t)])
+
+\* r6: the pipe lock again after the release, taken uninterruptibly.
+\* anon_pipe_read() goes on with the head it read before the release: the
+\* pipe looks empty to it if the others took out exactly the buffers that
+\* were behind the released one (sv, which the steps of the others count
+\* down, see Commit()).  Then it doesn't look at the claim (no mark) but
+\* returns what it has, or -EAGAIN, or waits.
+RRelock(s, fk) ==
+    LET s0 == [s EXCEPT !.l.sv = 0]
+    IN IF s.l.len = 0 THEN ROut(s0)
+       ELSE IF s.l.sv = 0 THEN REmpty(s0)
+       ELSE RLoop(s0, fk)
 
 RLRelock(s, ok) ==
     IF ~ok THEN ROut([s EXCEPT !.l.err = IF s.l.ret = 0 THEN "EFAULT" ELSE @])
     ELSE IF s.p.nl THEN LET s1 == RLoss(s) IN IF s1.l.len = 0 THEN ROut(s1) ELSE RLoop(s1, -1)
     ELSE RLoop(s, -1)
 
+\* r6, CLAIM_DROP "fit": the claim count before a release without the lock
+\* becomes what is left of the batch; nothing left ends the claim.
+ClaimLeft(pp, n) ==
+    IF CLAIM_DROP # "fit" THEN pp
+    ELSE [pp EXCEPT !.clm = n, !.cown = IF n = 0 THEN NoTask ELSE @]
+
+\* r6: the first buffer of the batch whose ->release() may sleep and that
+\* the copy used up: it and those before it come out, the rest of the batch
+\* stays claimed while the lock is dropped, the claim counting from a tail
+\* that moved on; the read takes no more than what the pipe holds now and
+\* pays what it owes (pipe_read_unlock(), no pass-on with the claim).
+RFRelSl(s) == IF R6 THEN {i \in 1..Min(s.l.cpd, Len(s.p.ring)) :
+                             s.p.ring[i].sl /\ Len(s.l.snap[i]) >= Len(s.p.ring[i].d)}
+              ELSE {}
+RFRel(s, j) ==
+    LET segs == SubSeq(s.l.snap, 1, j)
+        tk == TakeSegs(s.p, segs)
+        n == Len(Cat(segs))
+        s1 == [s EXCEPT !.p = ClaimLeft(tk.p, Len(s.l.snap) - j), !.rem = @ \o tk.units,
+                        !.bad = @ \cup tk.bad, !.drop = @ \o tk.drop,
+                        !.l.ret = @ + n, !.l.len = IF tk.pkt THEN 0 ELSE @ - n,
+                        !.l.wwr = @ \/ tk.wake,
+                        !.l.snap = SubSeq(@, j + 1, Len(@)), !.l.cpd = @ - j]
+    IN DropWakeEof(RLossUnlock(DropWake([s1 EXCEPT !.l.len = IF WQ THEN @
+                                                           ELSE Min(@, Len(Flat(s1.p.ring)))]),
+                               "r_frel"))
+
 \* After the copy of a batch: pipe_lock(), take out what was copied, the
 \* end of the claim with its wakeup (pipe_unclaim(), the pipe locked), go on.
 RFRelock(s) ==
+  IF RFRelSl(s) # {} THEN RFRel(s, SetMin(RFRelSl(s)))
+  ELSE
     LET ec == EndClaim(s.p)
         pp0 == IF FIX_CLAIM THEN ec.p ELSE s.p
         told == FIX_CLAIM /\ ec.told
@@ -296,7 +394,7 @@ RFRelock(s) ==
                         !.l.ret = @ + n, !.l.len = IF tk.pkt THEN 0 ELSE @ - n,
                         !.l.wwr = @ \/ tk.wake, !.l.snap = <<>>, !.l.cpd = 0]
         \* r5: the copy stopped at a buffer whose confirm failed: -EIO
-        cebad == R5 /\ stop /\ s.p.ring[s.l.cpd + 1].ce
+        cebad == R5 /\ stop /\ s.l.cpd + 1 <= Len(s.p.ring) /\ s.p.ring[s.l.cpd + 1].ce
     IN IF stop THEN ROut([s1 EXCEPT !.l.err = IF s1.l.ret = 0 THEN (IF cebad THEN "EIO" ELSE "EFAULT")
                                                 ELSE @])
        ELSE IF s1.l.len = 0 \/ Empty(s1.p) THEN ROut(s1)
@@ -307,27 +405,38 @@ RFRelock(s) ==
 (***************************************************************************)
 \* splice_from_pipe_end() and the unlock; the wakeup is done locked.
 \* With "g2" every exit after the lock hands the tail over first.
+\* A splice() that returns 0 says that there is nothing more: not with data
+\* in the pipe (eof-with-data).
 DDone(s) ==
     LET gr == Grant(s.p, "g2")
+        eofbad == IF s.l.nsp = 0 /\ s.l.err = "" /\ ~Empty(s.p) THEN {"eof-with-data"} ELSE {}
     IN [s EXCEPT !.p = gr.p,
                  !.now = @ \cup gr.W \cup (IF s.l.nwk THEN {"wr1", "sigw"} ELSE {}),
+                 !.bad = @ \cup eofbad,
                  !.l.nwk = FALSE, !.l.post = {}, !.l.after = "d_ret", !.nxt = "post"]
 
 \* The while (!pipe_has_data()) loop of splice_from_pipe_next(), then the
 \* claim of the buffers for ->write_iter() and the unlock.
+\* r6: the first time the call finds data it takes no more than the pipe
+\* holds then (pipe_tail_bytes()); the vector holds nb buffers, which grows
+\* only without the lock after ->write_iter(), where before r6 it grew to
+\* ->max_usage with the lock held first.  Sized from ->max_usage (VEC
+\* "maxu") it can be empty: then it claims nothing and ->write_iter() gets
+\* nothing to write.
 DHas(s) ==
     IF ~Empty(s.p) /\ ~ClaimedFor(s.p, s.t) THEN
-        LET segs == BatchC(s.p.ring, Min(s.l.len, Len(Flat(s.p.ring))), 1, R5)
-            segs1 == SubSeq(segs, 1, Min(Len(segs), s.p.maxu))
-            s1 == [s EXCEPT !.p = IF FIX_CLAIM THEN [@ EXCEPT !.clm = Len(segs1), !.cown = s.t]
+        LET len == IF R6 /\ s.l.nsp = 0 THEN Min(s.l.len, Len(Flat(s.p.ring))) ELSE s.l.len
+            segs == BatchC(s.p.ring, Min(len, Len(Flat(s.p.ring))), 1, R5)
+            segs1 == SubSeq(segs, 1, Min(Len(segs), IF R6 THEN s.l.nb ELSE s.p.maxu))
+            s1 == [s EXCEPT !.p = IF FIX_CLAIM /\ segs1 # <<>> THEN [@ EXCEPT !.clm = Len(segs1), !.cown = s.t]
                                   ELSE @,
-                            !.l.snap = segs1, !.l.nwk = FALSE]
+                            !.l.snap = segs1, !.l.nwk = FALSE, !.l.len = len]
         \* before r5 the vector confirms with the lock held and may wait; r5
         \* ends the batch in front of such a buffer, or takes it first and
         \* confirms it after the unlock ("first")
         IN IF ~R5 /\ \E i \in 1..Len(segs1) : s.p.ring[i].cs THEN Hold(s, "d_conf")
            ELSE Unlock(s1, IF s.l.nwk THEN {"wr1", "sigw"} ELSE {},
-                       IF R5 /\ s.p.ring[1].cs THEN "d_conf2" ELSE "d_io")
+                       IF R5 /\ segs1 # <<>> /\ s.p.ring[1].cs THEN "d_conf2" ELSE "d_io")
     ELSE LET s0 == [s EXCEPT !.p = MarkFor(@, s.t)] IN
         IF Empty(s0.p) /\ s0.p.writers = 0 THEN DDone(s0)
         ELSE IF s0.l.nsp > 0 THEN DDone(s0)
@@ -350,14 +459,62 @@ DCCont(s) ==
        THEN DDone([s EXCEPT !.l.err = IF s.l.nsp = 0 THEN "EIO" ELSE @, !.l.cff = TRUE])
        ELSE DHas([s EXCEPT !.p.ring = ClearCs(@, Len(segs))])
 
-\* The relock after ->write_iter(): take out what was written, unclaim.
+\* r6: the buffers at the tail that the first k units use up, and those of
+\* them whose ->release() may sleep.
+UsedUp(r, k) == {i \in 1..Len(r) : Len(Flat(SubSeq(r, 1, i))) <= k
+                                   /\ Len(Flat(SubSeq(r, 1, i - 1))) < k}
+DSl(r, k) == IF R6 THEN {i \in UsedUp(r, k) : r[i].sl} ELSE {}
+
+\* r6: ->write_iter() used up a buffer whose ->release() may sleep
+\* (splice_release_tail()): it and those before it come out, the writers
+\* are woken after the unlock for the room, which pays need_wakeup, and the
+\* rest of the batch stays claimed while the lock is dropped, the claim
+\* counting from a tail that moved on.  dio: what is left to take out.
+DRel(s) ==
+    LET r == s.p.ring
+        j == SetMin(DSl(r, s.l.dio))
+        u == Len(Flat(SubSeq(r, 1, j)))
+        units == SubSeq(Cat(s.l.snap), 1, u)
+        got == SubSeq(Flat(r), 1, u)
+    IN DropWakeEof(Unlock(DropWake([s EXCEPT !.p = ClaimLeft([@ EXCEPT !.ring = DropUnits(@, u)],
+                                                             Len(s.l.snap) - j),
+                                             !.rem = @ \o got,
+                                             !.bad = @ \cup (IF got # units THEN {"claim-mismatch"}
+                                                              ELSE {}),
+                                             !.l.dio = @ - u, !.l.snap = SubSeq(@, j + 1, Len(@)),
+                                             !.l.nwk = FALSE]),
+                          {"wr1", "sigw"}, "d_rel"))
+
+\* r6: the pipe lock again after the release: the rest of what ->write_iter()
+\* took comes out of the tail as it is now, then the claim ends.
+DRest(s) ==
+    IF DSl(s.p.ring, s.l.dio) # {} THEN DRel(s)
+    ELSE LET ec == EndClaim(s.p)
+             pp0 == IF FIX_CLAIM THEN ec.p ELSE s.p
+             told == FIX_CLAIM /\ ec.told
+             units == SubSeq(Cat(s.l.snap), 1, s.l.dio)
+             got == SubSeq(Flat(pp0.ring), 1, s.l.dio)
+             u1 == Unclaim(s.p.cw, [pp0 EXCEPT !.ring = DropUnits(@, s.l.dio)], told)
+             s1 == [s EXCEPT !.p = u1.p, !.rem = @ \o got, !.now = @ \cup u1.W,
+                             !.bad = @ \cup (IF got # units THEN {"claim-mismatch"} ELSE {}),
+                             !.l.nwk = @ \/ FreedBufs(pp0.ring, s.l.dio) > 0,
+                             !.l.snap = <<>>, !.l.dio = 0]
+         IN IF s1.l.len = 0 THEN DDone(s1) ELSE DNext(s1)
+
+\* The relock after ->write_iter(): take out what was written, unclaim.  It
+\* wrote nothing: an error, or 0 for an empty vector (r6), which ends the
+\* call with what it has.
 DRelock(s) ==
     LET ec == EndClaim(s.p)
         pp0 == IF FIX_CLAIM THEN ec.p ELSE s.p
         told == FIX_CLAIM /\ ec.told
         u0 == Unclaim(s.p.cw, pp0, told)
     IN IF s.l.io = 0 THEN DDone([s EXCEPT !.p = u0.p, !.now = @ \cup u0.W, !.l.snap = <<>>,
-                                         !.l.err = IF s.l.nsp = 0 THEN "EIO" ELSE @])
+                                         !.l.err = IF s.l.nsp = 0 /\ s.l.snap # <<>> THEN "EIO"
+                                                   ELSE @])
+       ELSE IF DSl(s.p.ring, s.l.io) # {} THEN
+           DRel([s EXCEPT !.l.nsp = @ + s.l.io, !.l.len = @ - s.l.io, !.l.dio = s.l.io,
+                          !.l.io = 0])
        ELSE LET units == SubSeq(Cat(s.l.snap), 1, s.l.io)
                 got == SubSeq(Flat(pp0.ring), 1, s.l.io)
                 u1 == Unclaim(s.p.cw, [pp0 EXCEPT !.ring = DropUnits(@, s.l.io)], told)
@@ -532,10 +689,20 @@ TLink(s) ==
 (***************************************************************************)
 (* F_SETPIPE_SZ: pipe_shrink_wait() and pipe_set_size().                   *)
 (***************************************************************************)
+\* r6: the first pass has no ring yet (zr): pipe_resize_ring() doesn't look
+\* at the pipe then, the lock is dropped for the allocation and all of it
+\* happens again.  An -EBUSY that a blocking call gets while the buffers
+\* nobody claims would fit is one the wait for the claim should have saved
+\* (busy-shrink): the claim is what its owner has left of its snapshot.
 ZSetSize(s) ==
     LET n == Role[s.t].n
         busy == IF FIX_RESIZE_RSV THEN n < Len(s.p.ring) + s.p.rsv ELSE n < Len(s.p.ring)
-    IN IF busy THEN Unlock([s EXCEPT !.l.err = "EBUSY"], {}, "z_ret")
+        real == IF s.p.clm > 0 THEN Len(L[s.p.cown].snap) ELSE 0
+        spurious == R6 /\ ~Role[s.t].nb /\ n >= Len(s.p.ring) - real
+    IN IF R6 /\ ~s.l.zr THEN Unlock(s, {}, "z_alloc")
+       ELSE IF busy THEN Unlock([s EXCEPT !.l.err = "EBUSY",
+                                         !.bad = @ \cup (IF spurious THEN {"busy-shrink"} ELSE {})],
+                                {}, "z_ret")
        ELSE [s EXCEPT !.p.slots = n,
                       !.p.maxu = IF FIX_RESIZE_RSV THEN n - s.p.rsv ELSE n,
                       !.now = @ \cup {"wr1"}, !.l.err = "", !.l.post = {},
@@ -544,9 +711,13 @@ ZSetSize(s) ==
 ZShrink(s) ==
     LET n == Role[s.t].n
         use == Len(s.p.ring)
+        clm == IF CLAIM_DROP = "clamp" THEN Min(s.p.clm, use) ELSE s.p.clm
     IN IF Role[s.t].nb THEN
           ZSetSize(IF s.p.rsv > 0 /\ n < use + s.p.rsv THEN [s EXCEPT !.p = SetNospace(@)] ELSE s)
-       ELSE IF n >= use + s.p.rsv \/ n < use - s.p.clm THEN ZSetSize(s)
+       \* usage - claimed is unsigned: a claim that counts from a tail that
+       \* moved on (r6) can be more than the pipe holds, then it is huge;
+       \* CLAIM_DROP "clamp" takes no more of it than the pipe holds
+       ELSE IF n >= use + s.p.rsv \/ use < clm \/ n < use - clm THEN ZSetSize(s)
        ELSE IF ClaimedFor(s.p, s.t)
        THEN Unlock([s EXCEPT !.p = Ask(MarkFor(@, s.t), s.t)], {}, "z_wcl")
        ELSE Unlock([s EXCEPT !.p.rsvw = TRUE], {}, "z_wrs")
@@ -587,8 +758,10 @@ W_Lock(t) ==
     /\ At(t, "w_lock")
     /\ \/ Killed(t, [L[t] EXCEPT !.err = "ERESTARTSYS", !.ret = 0, !.opu = L[t].src])
           /\ Go(t, "w_ret")
-       \/ \E fk \in FaultChoices(t) : Commit(t, WStart([S0(t) EXCEPT !.l.opu = L[t].src], fk))
-       \/ Role[t].nm /\ NmNeedsPage(S0(t))
+       \/ \E fk \in FaultChoices(t), dk \in DryChoices(t) :
+             Commit(t, WStart([S0(t) EXCEPT !.l.opu = L[t].src], fk, dk))
+       \* r6 takes no page with the lock held but from the pool
+       \/ ~R6 /\ Role[t].nm /\ NmNeedsPage(S0(t))
           /\ Commit(t, WNomemStart([S0(t) EXCEPT !.l.opu = L[t].src]))
 
 W_Wait(t) == At(t, "w_wait") /\ RoomWait(t, TRUE, "w_relock")
@@ -603,7 +776,8 @@ W_Relock(t) ==
                                      !.err = IF l.ret = 0 THEN "ERESTARTSYS" ELSE @],
                                     !.p.rw = @ - 1]
              IN Commit(t, Unlock(s, WPost(s.l), "w_ret"))
-       \/ \E fk \in FaultChoices(t) : Commit(t, WRelock([S0(t) EXCEPT !.l = l], fk))
+       \/ \E fk \in FaultChoices(t), dk \in DryChoices(t) :
+             Commit(t, WRelock([S0(t) EXCEPT !.l = l], fk, dk))
 
 \* The copies of anon_pipe_write_fault() without the lock: the merge units
 \* into a page of their own, then the pages.  With "efault" the copy can
@@ -629,13 +803,25 @@ W_FCopy(t) ==
           \/ /\ Role[t].nm /\ needm
              /\ L' = [L EXCEPT ![t].wmg = <<>>, ![t].wpg = <<>>, ![t].werr = "ENOMEM",
                                ![t].rnd = IF SCHED /\ COND_RESCHED THEN 0 ELSE @]
+          \* r6: the first of the pages can't be had (anon_pipe_write_unlocked()):
+          \* the merge units, if any, are copied, then -ENOMEM.
+          \/ /\ R6 /\ Role[t].nm /\ l.wnp > 0
+             /\ L' = [L EXCEPT ![t].wmg = IF needm THEN SubSeq(l.src, 1, l.wm) ELSE <<>>,
+                               ![t].wpg = <<>>,
+                               ![t].src = IF needm THEN SubSeq(l.src, l.wm + 1, Len(l.src)) ELSE @,
+                               ![t].werr = "ENOMEM",
+                               ![t].rnd = IF SCHED /\ COND_RESCHED THEN 0 ELSE @]
     /\ Go(t, "w_flock")
     /\ UNCHANGED <<p, q, ev, sg, h>>
+\* A write whose memory never needs a fault gets there only when the pool
+\* was dry (r6): its copy takes no fault, the allocation always comes back.
+W_FCopyEnv(t) == Role[t].flt # "none" /\ W_FCopy(t)
+W_FCopyTask(t) == Role[t].flt = "none" /\ W_FCopy(t)
 
 \* The relock of anon_pipe_write_fault(), pipe_lock(): not given up on.
 W_FLock(t) ==
     /\ At(t, "w_flock")
-    /\ \E fk \in FaultChoices(t) : Commit(t, WFRelock(RndUp(S0(t)), fk))
+    /\ \E fk \in FaultChoices(t), dk \in DryChoices(t) : Commit(t, WFRelock(RndUp(S0(t)), fk, dk))
 
 W_Ret(t) ==
     /\ At(t, "w_ret")
@@ -720,7 +906,8 @@ R_Relock(t) ==
 R_FCopy(t) ==
     /\ At(t, "r_fcopy") /\ Env("fault")
     /\ LET n == Len(L[t].snap)
-           fce == {i \in 1..n : R5 /\ p.ring[i].ce}
+           \* the claim keeps them in the ring (but CLAIM_DROP "fit" may end it)
+           fce == {i \in 1..n : R5 /\ i <= Len(p.ring) /\ p.ring[i].ce}
            cmax == IF fce # {} THEN SetMin(fce) - 1 ELSE n
        IN \E c \in (IF Role[t].flt = "efault" THEN 0..cmax ELSE {cmax}) :
           L' = [L EXCEPT ![t].cpd = c]
@@ -729,12 +916,26 @@ R_FCopy(t) ==
 
 R_FRelock(t) == At(t, "r_frelock") /\ Commit(t, RFRelock(RndUp(S0(t))))
 
+\* r6: ->release() without the pipe lock; it may sleep (lock_sock() of an
+\* SMC socket) and, where page faults may take forever, never come back.
+\* Then pipe_lock(), uninterruptibly.
+R_Rel(t) == At(t, "r_rel") /\ Env("msleep") /\ Go(t, "r_rellock") /\ UNCHANGED <<L, p, q, ev, sg, h>>
+R_RelLock(t) ==
+    /\ At(t, "r_rellock")
+    /\ \E fk \in FaultChoices(t) : Commit(t, RRelock(S0(t), fk))
+R_FRel(t) == At(t, "r_frel") /\ Env("msleep") /\ Go(t, "r_frellock") /\ UNCHANGED <<L, p, q, ev, sg, h>>
+R_FRelLock(t) == At(t, "r_frellock") /\ Commit(t, RFRelock(S0(t)))
+D_Rel(t) == At(t, "d_rel") /\ Env("msleep") /\ Go(t, "d_rellock") /\ UNCHANGED <<L, p, q, ev, sg, h>>
+D_RelLock(t) == At(t, "d_rellock") /\ Commit(t, DRest(S0(t)))
+
 \* Before r5: the confirm of the buffer at the tail waits with the lock held.
 RCCont(s) ==
     IF s.p.ring[1].ce THEN ROut([s EXCEPT !.l.err = IF s.l.ret = 0 THEN "EIO" ELSE @])
     ELSE RLoop([s EXCEPT !.p.ring[1].cs = FALSE], -1)
 R_Conf(t) == At(t, "r_conf") /\ Env("fault") /\ Go(t, "r_ccont") /\ UNCHANGED <<L, p, q, ev, sg, h>>
 R_CCont(t) == At(t, "r_ccont") /\ Commit(t, RCCont(S0(t)))
+NbGrow(t) == LET want == IF VEC = "ring" THEN p.slots ELSE p.maxu
+            IN IF R6 /\ L[t].nb < want THEN want ELSE L[t].nb
 D_Conf(t) == At(t, "d_conf") /\ Env("fault") /\ Go(t, "d_ccont") /\ UNCHANGED <<L, p, q, ev, sg, h>>
 D_CCont(t) == At(t, "d_ccont") /\ Commit(t, DCCont(S0(t)))
 \* r5: the first buffer of the batch confirmed after the unlock; a failure
@@ -742,7 +943,7 @@ D_CCont(t) == At(t, "d_ccont") /\ Commit(t, DCCont(S0(t)))
 D_Conf2(t) ==
     /\ At(t, "d_conf2") /\ Env("fault")
     /\ IF p.ring[1].ce
-       THEN L' = [L EXCEPT ![t].io = 0, ![t].cff = TRUE] /\ Go(t, "d_relock")
+       THEN L' = [L EXCEPT ![t].io = 0, ![t].cff = TRUE, ![t].nb = NbGrow(t)] /\ Go(t, "d_relock")
        ELSE Go(t, "d_io") /\ UNCHANGED L
     /\ UNCHANGED <<p, q, ev, sg, h>>
 
@@ -783,7 +984,9 @@ D_Begin(t) ==
     /\ IF (Role[t].ops = 0 \/ More(t)) /\ ~L[t].kill
        THEN L' = [L EXCEPT ![t].len = Role[t].n, ![t].nsp = 0,
                            ![t].op = IF Role[t].loop \/ Role[t].ops = 0 THEN @ ELSE @ + 1,
-                           ![t].nwk = FALSE, ![t].err = "", ![t].retry = "d_lock", ![t].cff = FALSE]
+                           ![t].nwk = FALSE, ![t].err = "", ![t].retry = "d_lock", ![t].cff = FALSE,
+                           \* r6: the vector, sized without the lock
+                           ![t].nb = IF ~R6 THEN 0 ELSE IF VEC = "ring" THEN p.slots ELSE p.maxu]
             /\ Go(t, "d_lock")
        ELSE Go(t, "fin") /\ UNCHANGED L
     /\ UNCHANGED <<p, q, ev, sg, h>>
@@ -804,10 +1007,11 @@ D_WRelock(t) ==
     /\ At(t, "d_wrelock")
     /\ LET et == EndTurn(p, t) IN Commit(t, DHas([S0(t) EXCEPT !.p = et.p, !.now = et.W]))
 
-\* ->write_iter(): takes some of what was claimed, or fails.
+\* ->write_iter(): takes some of what was claimed, or fails.  r6: then the
+\* vector grows to ->max_usage as it is now, without the lock.
 D_IO(t) ==
     /\ At(t, "d_io") /\ Env("io")
-    /\ \E n \in 0..Len(Cat(L[t].snap)) : L' = [L EXCEPT ![t].io = n]
+    /\ \E n \in 0..Len(Cat(L[t].snap)) : L' = [L EXCEPT ![t].io = n, ![t].nb = NbGrow(t)]
     /\ Go(t, "d_relock")
     /\ UNCHANGED <<p, q, ev, sg, h>>
 
@@ -1048,7 +1252,17 @@ Z_Ret(t) ==
                  ELSE IF l.err = "EBUSY" /\ Role[t].nb THEN EdgePc(t)
                  ELSE NextOp(t)
        IN /\ Go(t, go)
-          /\ L' = [L EXCEPT ![t].got = <<>>, ![t].sig = FALSE, ![t].err = "", ![t].retry = "z_lock"]
+          /\ L' = [L EXCEPT ![t].got = <<>>, ![t].sig = FALSE, ![t].err = "", ![t].retry = "z_lock",
+                            ![t].zr = FALSE]
+    /\ UNCHANGED <<p, q, ev, sg, h>>
+
+\* r6: the ring allocated without the lock (pipe_alloc_ring()), then the
+\* lock again, killably (Z_Lock).  An allocation that fails is -ENOMEM.
+Z_Alloc(t) ==
+    /\ At(t, "z_alloc")
+    /\ \E ok \in (IF Role[t].nm THEN BOOLEAN ELSE {TRUE}) :
+          IF ok THEN L' = [L EXCEPT ![t].zr = TRUE] /\ Go(t, "z_lock")
+          ELSE L' = [L EXCEPT ![t].err = "ENOMEM"] /\ Go(t, "z_ret")
     /\ UNCHANGED <<p, q, ev, sg, h>>
 
 \* ---- waiting without blocking: epoll, poll() and SIGIO -------------------
@@ -1056,10 +1270,27 @@ Z_Ret(t) ==
 E_Wait(t) ==
     /\ At(t, "e_wait") /\ ev[t]
     /\ ev' = [ev EXCEPT ![t] = FALSE]
-    /\ IF PollOK(t, p) THEN Go(t, L[t].retry) /\ UNCHANGED p
-       ELSE IF ReadEnd(t) THEN Go(t, "e_wait") /\ p' = MarkFor(p, t)
-       ELSE Go(t, "e_mark") /\ UNCHANGED p
-    /\ UNCHANGED <<L, q, sg, h>>
+    /\ IF ReadEnd(t) /\ Role[t].pt
+       \* pipe_poll() of a reader whose role has pt: head and tail first, the
+       \* claim and the writers in a step of their own (E_RPoll)
+       THEN L' = [L EXCEPT ![t].tu = IF Empty(p) THEN 0 ELSE 1] /\ Go(t, "e_rpoll")
+            /\ UNCHANGED <<p, q, sg, h>>
+       ELSE /\ IF PollOK(t, p) THEN Go(t, L[t].retry) /\ UNCHANGED p
+               ELSE IF ReadEnd(t) THEN Go(t, "e_wait") /\ p' = PollMark(p, t)
+               ELSE Go(t, "e_mark") /\ UNCHANGED p
+            /\ UNCHANGED <<L, q, sg, h>>
+
+\* The rest of pipe_poll(): with the head and tail it read, pipe_claimed()
+\* (which leaves the mark) for a pipe that wasn't empty, then the writers.
+E_RPoll(t) ==
+    /\ At(t, "e_rpoll")
+    /\ LET empty == L[t].tu = 0
+           look == ~(R6 /\ EMPTY_EOF /\ empty)
+           ok == IF look /\ ClaimedFor(p, t) THEN FALSE ELSE IF empty THEN p.writers = 0 ELSE TRUE
+       IN /\ p' = IF look THEN MarkFor(p, t) ELSE p
+          /\ Go(t, IF ok THEN L[t].retry ELSE "e_wait")
+    /\ L' = [L EXCEPT ![t].tu = -1]
+    /\ UNCHANGED <<q, ev, sg, h>>
 
 \* pipe_poll_room(): leave the marks, then the race breaker's second look.
 \* With Torn the second look is the two loads of pipe_is_full_lockless(),
@@ -1096,7 +1327,7 @@ E_Poll(t) ==
     /\ At(t, "e_poll")
     /\ q' = [q EXCEPT ![Side(t)].pl = @ \cup {t}]
     /\ IF PollOK(t, p) THEN Go(t, "e_pdone") /\ UNCHANGED p
-       ELSE IF ReadEnd(t) THEN Go(t, "e_psleep") /\ p' = MarkFor(p, t)
+       ELSE IF ReadEnd(t) THEN Go(t, "e_psleep") /\ p' = PollMark(p, t)
        ELSE Go(t, "e_pmark") /\ UNCHANGED p
     /\ UNCHANGED <<L, ev, sg, h>>
 
@@ -1142,7 +1373,9 @@ X_Begin(t) ==
     /\ At(t, "x_begin") /\ Env("begin")
     /\ IF More(t) /\ ~L[t].kill
        THEN L' = [L EXCEPT ![t].op = IF Role[t].loop THEN @ ELSE @ + 1, ![t].err = "",
-                           ![t].retry = "x_lock"]
+                           ![t].retry = "x_lock",
+                           \* r6: the array, for what the pipe holds now, without the lock
+                           ![t].xa = IF R6 THEN Len(p.ring) ELSE 0]
             /\ Go(t, "x_lock")
        ELSE Go(t, "fin") /\ UNCHANGED L
     /\ UNCHANGED <<p, q, ev, sg, h>>
@@ -1160,6 +1393,9 @@ X_Ret(t) ==
 X_Lock(t) ==
     /\ At(t, "x_lock")
     /\ LET et == EndTurn(p, t) IN Commit(t, XTake([S0(t) EXCEPT !.p = et.p, !.now = et.W]))
+
+\* r6: a bigger array without the lock, then the lock again (XTake()).
+X_Alloc(t) == At(t, "x_alloc") /\ Go(t, "x_lock") /\ UNCHANGED <<L, p, q, ev, sg, h>>
 
 \* pipe_wait_unclaimed(): -ERESTARTNOINTR for a signal.  With CLAIM_TURN
 \* the turn is dropped first (x_intr).
@@ -1258,18 +1494,20 @@ TaskStep(t) ==
     \/ E_PDone(t) \/ E_Sig(t)
     \/ KTask(t, Commit, TRUE, TRUE)
     \/ R_CCont(t) \/ D_CCont(t)
+    \/ W_FCopyTask(t) \/ R_RelLock(t) \/ R_FRelLock(t) \/ D_RelLock(t) \/ Z_Alloc(t) \/ X_Alloc(t)
+    \/ E_RPoll(t)
 
 \* Steps decided by the environment, by kind.
 EnvStep(t, kind) ==
     CASE kind = "begin" -> W_Begin(t) \/ R_Begin(t) \/ D_Begin(t) \/ F_Begin(t)
                            \/ V_Begin(t) \/ T_Begin(t) \/ Z_Begin(t) \/ X_Begin(t) \/ Q_Begin(t) \/ O_Begin(t) \/ Y_Begin(t) \/ K_Begin(t)
-      [] kind = "fault" -> W_FCopy(t) \/ R_FCopy(t) \/ V_Get(t) \/ R_LFault(t) \/ R_Conf(t)
+      [] kind = "fault" -> W_FCopyEnv(t) \/ R_FCopy(t) \/ V_Get(t) \/ R_LFault(t) \/ R_Conf(t)
                            \/ D_Conf(t) \/ D_Conf2(t)
       [] kind = "io"    -> D_IO(t)
       [] kind = "src"   -> F_Read(t)
       [] kind = "kill"  -> Kill(t)
       [] kind = "sig"   -> SigEnv(t)
-      [] kind = "msleep" -> MSleepEnd(t)
+      [] kind = "msleep" -> MSleepEnd(t) \/ R_Rel(t) \/ R_FRel(t) \/ D_Rel(t)
 
 EnvKinds == {"begin", "fault", "io", "src", "kill", "sig", "msleep"}
 
@@ -1300,12 +1538,14 @@ AlwaysPcs == {"post", "w_lock", "w_wait2", "w_relock", "w_flock", "w_ret",
               "t_prep", "t_plock", "t_wait2", "t_wrelock", "t_lock", "t_ret",
               "z_lock", "z_ret", "e_mark", "e_mark2", "e_poll", "e_pmark", "e_pmark2",
               "e_pdone", "x_ret", "x_lock", "q_ret", "q_lock", "o_ret", "o_intr", "o_lock", "o_relock", "y_post", "y_ret",
-              "r_lrelock", "tdrop", "z_intr", "x_intr", "k_prep", "k_intr", "k_ret", "k_ilock", "k_lock", "r_ccont", "d_ccont"}
+              "r_lrelock", "tdrop", "z_intr", "x_intr", "k_prep", "k_intr", "k_ret", "k_ilock", "k_lock", "r_ccont", "d_ccont",
+              "r_rellock", "r_frellock", "d_rellock", "z_alloc", "x_alloc", "e_rpoll"}
 WaitPcs == {"w_wait", "f_wait", "v_wait", "t_wait", "r_wait", "d_wait", "z_wcl", "z_wrs", "x_wcl", "o_wait", "k_iwait", "k_cwait"}
 BeginPcs == {"w_begin", "r_begin", "d_begin", "f_begin", "v_begin", "t_begin", "z_begin", "x_begin", "q_begin", "o_begin", "y_begin", "k_begin"}
 
 CanStep0(t) ==
     \/ pc[t] \in AlwaysPcs
+    \/ pc[t] = "w_fcopy" /\ Role[t].flt = "none"
     \/ pc[t] \in WaitPcs /\ ~Asleep(t)
     \/ pc[t] \in {"e_wait", "e_psleep"} /\ ev[t]
     \/ pc[t] = "e_sig" /\ sg[t]
@@ -1317,12 +1557,12 @@ CanStep(t) == CanStep0(t) /\ FirstAt(t, LockPcs) /\ (pc[t] \in LockPcs => LockFr
 
 CanEnv(t, k) ==
     CASE k = "begin" -> pc[t] \in BeginPcs
-      [] k = "fault" -> pc[t] \in {"w_fcopy", "r_fcopy", "v_get", "r_lfault", "r_conf", "d_conf",
-                                    "d_conf2"}
+      [] k = "fault" -> \/ pc[t] \in {"r_fcopy", "v_get", "r_lfault", "r_conf", "d_conf", "d_conf2"}
+                        \/ pc[t] = "w_fcopy" /\ Role[t].flt # "none"
       [] k = "io"    -> pc[t] = "d_io"
       [] k = "src"   -> pc[t] = "f_read"
       [] k = "sig"   -> CanSig(t)
-      [] k = "msleep" -> pc[t] = "hs"
+      [] k = "msleep" -> pc[t] \in {"hs", "r_rel", "r_frel", "d_rel"}
       [] k = "kill"  -> Role[t].kill /\ ~L[t].kill /\ pc[t] # "done"
 
 \* CanStep() and CanEnv() say when the actions are enabled: checked in the
@@ -1349,7 +1589,16 @@ EveryCopyUnlocked ==
 (* Witnesses: each says that something never happens and has to fail, so *)
 (* that the passing configurations are known to reach it.                  *)
 (***************************************************************************)
+\* Whoever has a snapshot of claimed buffers owns the claim: nobody ended
+\* it or took it over meanwhile.
+ClaimOwned == \A t \in Tasks : L[t].snap # <<>> => p.cown = t
 NeverWriteFault == \A t \in Tasks : pc[t] # "w_fcopy"
+\* r6: a write that fits drops the pipe lock with a part of it in the pipe
+\* and the rest still to add.
+NeverWriteTorn ==
+    \A t \in Tasks :
+        ~((pc[t] \in {"w_fcopy", "w_flock"} \/ (pc[t] = "post" /\ L[t].after = "w_fcopy"))
+          /\ L[t].ret > 0 /\ ~L[t].split)
 NeverMergeRevert == \A t \in Tasks : ~L[t].mrev
 NeverVmsGet == \A t \in Tasks : ~(pc[t] = "v_get" /\ L[t].rsv > 0)
 \* A writer sleeps for room while another one's fault holds the room it

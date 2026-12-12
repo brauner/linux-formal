@@ -67,7 +67,8 @@ WLoop(s, fk) ==
              IN IF s1.l.src = <<>> THEN WOut(s1) ELSE WLoop(s1, fk - 1)
     ELSE IF Role[s.t].nb THEN WOut([s EXCEPT !.l.err = IF s.l.ret = 0 THEN "EAGAIN" ELSE @])
     ELSE IF s.l.kill THEN WOut([s EXCEPT !.l.err = IF s.l.ret = 0 THEN "ERESTARTSYS" ELSE @])
-    ELSE Unlock(s, (IF s.l.wem THEN {"rd1"} ELSE {}) \cup {"sigr"}, "w_wait")
+    \* it doesn't fit: what went in so far can be read while it waits (split)
+    ELSE Unlock([s EXCEPT !.l.split = TRUE], (IF s.l.wem THEN {"rd1"} ELSE {}) \cup {"sigr"}, "w_wait")
 
 \* anon_pipe_prefill_and_lock() 491, the readers 493-498, the merge of the
 \* first len % PAGE_SIZE units into the last buffer 509-532, whose copy may
@@ -390,7 +391,7 @@ W_Ret(t) ==
                  ELSE NextOp(t)
        IN /\ Go(t, go)
           /\ L' = [L EXCEPT ![t].got = <<>>, ![t].sig = FALSE, ![t].ret = 0, ![t].err = "", ![t].wn = FALSE,
-                            ![t].retry = "w_lock"]
+                            ![t].retry = "w_lock", ![t].split = FALSE]
     /\ UNCHANGED <<p, q, ev, sg>>
 
 \* ---- read() -----------------------------------------------------------

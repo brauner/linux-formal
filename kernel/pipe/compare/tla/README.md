@@ -123,7 +123,9 @@ where page faults may never end). Everybody else's lock steps wait for
 it (`LockFree`). The sleep sits at the end of the section, before the
 unlock, so lockless looks (poll(), the wait conditions) see the section's
 work a little early. `hsw`, `lhsw` and `lhsr` have a writer and a reader
-that sleep so.
+that sleep so. With `R6` (r6, see below) the series has no such sleeps
+left: `hs` makes none, and a writer with `hs` may find the pool dry
+instead, which it fills without the lock.
 
 ## Signals that aren't fatal
 
@@ -324,6 +326,115 @@ series (S1, fixed by r4); `lockr_sched` holds everywhere
 (pipe_tail_bytes() caps a read); `lockd_sched` fails in the series
 before and after r4 and holds in mainline (S2, open).
 
+## Nothing sleeps with the pipe mutex held (r6)
+
+The series is r6 now (`R6`), work.pipe.mutex.legible at 1d8ea2b824be, a
+candidate, with the switches at their values for it. `seriesr6a/` is r6
+at 102d49454d35, the first candidate, on the layouts that show what
+changed since, and `seriesr5/` is the series before r6 (eb98cefcc584).
+What r6 changes, as the model has it:
+
+- A write takes no page with the pipe locked but from the pool and the
+  pages it allocated before the lock (anon_pipe_get_page()). A
+  writer whose role has `pd`, `nm` or `hs` may not have them (another
+  writer used up the pool, an allocation failed). At 1d8ea2b824be
+  (`POOL_DRY` "check") the write finds out before the first buffer of a
+  lock hold (anon_pipe_write_has_pages(), `DryChoices`): then nothing
+  goes in under that hold, the merged units are taken back and the write
+  goes on as after a fault (`WDry`). At 102d49454d35 ("publish") it
+  found out at the page that wasn't there: the head was stored for what
+  the hold had added, the merged units stayed, and the rest went in by a
+  reservation without the lock. A writer whose memory never needs a
+  fault copies without the lock in a step of its own (`W_FCopyTask`):
+  its allocation comes back, with `nm` the first page of it may fail
+  (-ENOMEM).
+- A buffer whose ->release() may sleep (`sl`, made by a splice() into
+  the pipe whose role has `sm`: an SMC socket, lock_sock()) is taken out
+  of the ring and released with the lock dropped: by a read under the
+  lock (`RRelease`, `r_rel`), by a read that copied a claimed batch
+  (`RFRel`, `r_frel`) and by a splice() out of the pipe after
+  ->write_iter() (`DRel`, `d_rel`). The release is an environment step
+  of kind "msleep". A read takes no more than the pipe holds at the
+  drop; the one under the lock goes on with the head it read before the
+  release (`RRelock`, `sv`: the buffers behind the released one, counted
+  down by the steps of the others in `Commit()`). Inside a batch the
+  rest of it stays claimed and the count stays, so that it counts from a
+  tail that moved on (`Claims` allows that with `R6`).
+  pipe_shrink_wait() takes no more of the count than the pipe holds
+  (`CLAIM_DROP` "clamp", `ZShrink`); 102d49454d35 ("keep") computed
+  usage - claimed unsigned. `seriesr6f/` ("fit") sets the count to what
+  is left of the batch before the drop instead, which ends the claim
+  when nothing is left, and the pipe_unclaim() after the relock then
+  writes 0 over whatever is there (another claim, or a tail kept for
+  someone).
+- An empty pipe without writers is EOF for read() whatever the claim
+  count says, a signal ends a wait on an empty pipe with -ERESTARTSYS,
+  and pipe_poll() looks at the claim, and leaves its mark, only for a
+  pipe that isn't empty (`EMPTY_EOF`, `REmpty`, `PollOK`, `PollMark`;
+  102d49454d35 looked at the claim of an empty pipe too). A release that
+  leaves the pipe empty without writers wakes rd_wait and sends SIGIO
+  after the unlock, before the release (`DROP_WAKE` "eof",
+  `DropWakeEof`). `seriesr6g/` does that only for a mark (claim_waiters)
+  and with the lock held, as pipe_unclaim() does ("gated"). A reader
+  whose role has `pt` does the pipe_poll() of epoll_wait() in two steps:
+  head and tail, then the claim and the writers (`E_RPoll`; layout
+  `lrelt`).
+- F_SETPIPE_SZ allocates its ring without the lock on its first pass
+  (`z_alloc`) and decides again after a killable relock (`ZSetSize`).
+- /dev/fuse allocates its array before the lock for what the pipe holds
+  then (`xa`) and again without the lock if it holds more once the claim
+  is gone (`x_alloc`, `XTake`).
+- A splice() out of the pipe sizes its vector without the lock before it
+  starts and grows it only after ->write_iter() (`nb`, `NbGrow`), from
+  ->ring_size (`VEC` "ring"; 102d49454d35: ->max_usage, "maxu"); the
+  first time it finds data it takes no more than the pipe holds then
+  (`DHas`).
+- `hs` makes no sleep with the mutex held.
+
+New checks: `WholeWrite`, a write that fits goes in whole: nothing of
+another writer ends up inside it (`write-split`, as before) and nobody
+takes a part of it before the rest is in (`write-seen`, checked in
+`Commit()`; mainline's write now marks a wait for room as `split`, as
+the series always did); `eof-with-data` for a splice() out of the pipe
+that returns 0 with data in it; `busy-shrink` for a blocking
+F_SETPIPE_SZ that gets -EBUSY while the buffers nobody claims fit;
+`read-spin` for a read that gets no EOF from an empty pipe without
+writers because of a claim while its wait is over at once for it;
+`ClaimOwned` (series) for a snapshot of claimed buffers whose claim
+somebody else ended; `NeverWriteTorn` (series), the witness of a write
+that drops the lock with a part of itself in the pipe. `NoOtherBad` is
+`NoBad` but for `eof-with-data`. Layouts `dry`, `ldry`, `rel`, `lrel`,
+`lrelt`, `reld`, `relz`, `rel2`, `relsig`, `lrelsig`, and `relen`,
+`dryen` for CanStep() and CanEnv(). Before r6 the release of an `sl`
+buffer is no step of its own in these layouts: its sleep with the mutex
+held is what `hs` stands for (`lhsr`).
+
+Not modelled: the page array of a write, pipe_fasync() under the inode
+lock, virtio_console and watch_queue_set_size() (they allocate before
+the lock and drop nothing), vmsplice() to memory and splice_to_socket(),
+and an empty buffer whose ->release() may sleep (SMC makes none).
+
+Results: against the series before r6 the series moves five verdicts,
+`lhsw_alone_w2`, `lhsw_alone_r1`, `lhsr_alone_w1` and `lhsr_alone_r2`
+(M5 is gone, R6 in classify.md) and `lockd_sched` (S2 is fixed), all
+from violation to pass, and no other; the state counts change in the
+layouts with a splice() out of the pipe, F_SETPIPE_SZ, /dev/fuse, a
+write whose pool may run dry or a buffer whose ->release() may sleep.
+The new checks hold in the series: `WholeWrite` (`dry_whole`,
+`nomem_whole`, `hsw_whole`), eof-with-data, `ClaimOwned`, busy-shrink
+and read-spin (`reld`, `relz`, `rel`, `rel2`, `relsig`, `mix_rel`),
+`NoLostWakeup` (`ldry`, `lrel`, `lrelt`, `lrelsig`), `SigServed` and E1
+next to a release (`lrelsig_served`, `relsig_e1`); CanStep() and
+CanEnv() hold for the new steps (`relen_enabled`, `dryen_enabled`) and
+for those r6 changes (`eturn`, `eturnz`, `killd`, `resizec`).
+`lrel_alone_r1`, `lrel_alone_r2` and `lrelsig_alone_r2` fail in every
+model: the socket's data may never come, and a read until EOF waits for
+it. At 102d49454d35 (`seriesr6a/`) the checks find P6, V6 and K6 of
+classify.md, all fixed since; the alternatives for the claim count and
+the wakeup of the readers fail as K6 says (`seriesr6f/`, `seriesr6g/`).
+Mainline moves no verdict; its state counts grow where a write waits for
+room, which carries the split mark now. The design moves none either.
+
 ## tee() and splice() between pipes, aio, io_uring
 
 - Role `k`: tee() (link_pipe()) or, with `mv`, splice() from the pipe to
@@ -372,16 +483,17 @@ Results (the classes are in classify.md):
 
 ## Performance changes
 
-`seriesb2/` is the series with `B2`, a performance prototype for
-vmsplice() on 5b05601c80d9: after wait_for_space(), want =
+`seriesb2/` is the series (with `R6`) and `B2`, a performance prototype
+for vmsplice() on 5b05601c80d9: after wait_for_space(), want =
 min(pages, pipe_room()); if get_user_pages_fast_only() gets all of them
 (a free choice of the model) they are linked in the same lock hold,
 without a reservation, and only a short call leaves the nospace mark and
 calls pipe_end_reserve(); otherwise the call reserves want slots and goes
 on as before (`VFast`, `VReserveF` in PipeSeries.tla). gen-cfgs.py writes
 every configuration of the series whose layout has a vmsplice() (vms,
-vmsf, short, lshort, lvms, lvmsr, starvev, calmv, calmwv), and `diff.py
-series seriesb2` compares them.
+vmsf, short, lshort, lvms, lvmsr, starvev, calmv, calmwv, and lepoll and
+lpoll, which only `series/` and `seriesb2/` have, see `BIGOK`), and
+`diff.py series seriesb2` compares them.
 
 pf-A2 (a task whose last copy faulted skips the copy with page faults
 disabled) needs no switch: the series model already lets every copy of a

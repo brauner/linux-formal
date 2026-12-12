@@ -1,0 +1,22 @@
+# TLC 2.19, a laptop, 2 workers and a 3g heap per configuration, 2026-12-12
+config                     expected   result     states     time     check
+lrel_alone_f1              compare    pass       39297      06s      -
+lrel_alone_r1              compare    violation  28834      03s      -
+lrel_alone_r2              compare    violation  24991      03s      -
+lrel_live                  pass       violation  21768      04s      MISMATCH
+lrelsig_alone_r2           compare    violation  27077      03s      -
+lrelsig_live               pass       violation  362290     01min19s MISMATCH
+lrelsig_served             compare    pass       362290     01min35s -
+rel2_obs                   pass       pass       257175     21s      ok
+rel2_safe                  pass       violation  8586       01s      MISMATCH
+rel_obs                    pass       pass       40981      04s      ok
+rel_safe                   pass       pass       35934      03s      ok
+reld_obs                   pass       pass       54103      04s      ok
+reld_rel                   compare    pass       23557      02s      -
+reld_safe                  pass       pass       23557      02s      ok
+relsig_e1                  compare    pass       100770     09s      -
+relsig_obs                 pass       pass       202096     15s      ok
+relsig_safe                pass       pass       100770     08s      ok
+relz_obs                   pass       pass       62635      05s      ok
+relz_rel                   compare    pass       55931      04s      -
+relz_safe                  pass       pass       55931      04s      ok

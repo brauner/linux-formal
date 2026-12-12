@@ -103,12 +103,16 @@
   lfifo_alone_o1: base violation, series pass
 == lfill
   lfill_alone_f1: base violation, series pass
+== lhsr
+  lhsr_alone_r2: base violation, series pass
+  lhsr_alone_w1: base violation, series pass
+== lhsw
+  lhsw_alone_r1: base violation, series pass
+  lhsw_alone_w2: base violation, series pass
 == lmix
   lmix_alone_f1: base violation, series pass
 == lnbrd
   lnbrd_alone_w1: base violation, series pass
-== lockd  NEW
-  lockd_sched: base pass, series violation
 == lpass2
   lpass2_alone_w1: base violation, series pass
   lpass2_alone_w2: base violation, series pass
@@ -117,6 +121,10 @@
   lquery_alone_n1: base violation, series pass
 == lrd
   lrd_alone_w1: base violation, series pass
+== lrel
+  lrel_alone_f1: base violation, series pass
+== lrelsig
+  lrelsig_served: base violation, series pass
 == lrw
   lrw_alone_w1: base violation, series pass
 == lshort
@@ -185,12 +193,6 @@
   only design: f1: f=1 done | r1: r=2{f1.1 w1.1} r=1{w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
 == lclaim
   lclaim_alone_d1: series pass, design violation
-== lhsr
-  lhsr_alone_r2: series violation, design pass
-  lhsr_alone_w1: series violation, design pass
-== lhsw
-  lhsw_alone_r1: series violation, design pass
-  lhsw_alone_w2: series violation, design pass
 == lrw
   lrw_alone_w1: series pass, design violation
 == nomem
@@ -201,6 +203,8 @@
   only design: r1: r=1{w1.1} r=1{w2.1} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
 == pktf
   only design: r1: r=2{w1.1 w1.2} r=1{w2.1} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+== relsig
+  relsig_e1: series pass, design violation
 == room
   only design: f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} r=2{w1.3 w1.4} r=1{w1.5} r=0 done | w1: w=5{w1.1 w1.2 w1.3 w1.4 w1.5} done
   only design: f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} r=3{w1.3 w1.4 w1.5} r=0 done | w1: w=5{w1.1 w1.2 w1.3 w1.4 w1.5} done
@@ -342,6 +346,10 @@
   lquery_alone_n1: base violation, design pass
 == lrd
   lrd_alone_w1: base violation, design pass
+== lrel
+  lrel_alone_f1: base violation, design pass
+== lrelsig
+  lrelsig_served: base violation, design pass
 == lshort
   lshort_alone_f1: base violation, design pass
   lshort_alone_v1: base violation, design pass
@@ -369,6 +377,8 @@
   only design: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [poll:out w!EAGAIN] done
 == pollfirst
   only design: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [pollfirst:out w!EAGAIN] done
+== relsig
+  relsig_e1: base pass, design violation
 == resizenb
   only design: f1: f=1 done | r1: r=1{f1.1} r=0 done | z1: z=0 [epoll:out z!EBUSY] done
 == room
@@ -612,6 +622,12 @@
   eturn_e1: series pass, seriespre violation
 == lclaim
   lclaim_alone_d1: series pass, seriespre violation
+== lhsr
+  lhsr_alone_r2: series pass, seriespre violation
+  lhsr_alone_w1: series pass, seriespre violation
+== lhsw
+  lhsw_alone_r1: series pass, seriespre violation
+  lhsw_alone_w2: series pass, seriespre violation
 == p2pc
   p2pc_c1: series pass, seriespre violation
 == sigfrz
@@ -638,14 +654,299 @@
 == lcsw
   lcsw_alone_w1: series pass, seriesr4 violation
 ######## base vs seriesr3
-== lockd  NEW
+== lockd
   lockd_sched: base pass, seriesr3 violation
-== lockw  NEW
+== lockw
   lockw_sched: base pass, seriesr3 violation
 ######## series vs seriesr3
-== lockw  NEW
+== lockd
+  lockd_sched: series pass, seriesr3 violation
+== lockw
   lockw_sched: series pass, seriesr3 violation
-######## seriespre vs seriesb2
+######## base vs seriesr5
+== aiocs
+  aiocs_e1: base pass, seriesr5 violation
+== aiord
+  aiord_e1: base pass, seriesr5 violation
+== big
+  only seriesr5: r1: r=1{w1.1} r=1{w1.2} r=1{w2.1} r=1{w1.3} r=1{w1.4} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | w2: w=1{w2.1} done
+== csdir
+  csdir_first: base violation, seriesr5 pass
+== edge
+  only seriesr5: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [epoll:out w!EAGAIN] done
+== efault
+  only seriesr5: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=1{w1.1} w=2{w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriesr5: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=1{w1.1} w=2{w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  only seriesr5: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=1{w1.1} w=2{w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriesr5: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=1{w1.1} w=2{w1.2 w1.3} done | w2: w=1{w2.1} done
+  only seriesr5: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriesr5: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  only seriesr5: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriesr5: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  only seriesr5: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=1{w1.1} w=2{w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriesr5: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=1{w1.1} w=2{w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  only seriesr5: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=1{w1.1} w=2{w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriesr5: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=1{w1.1} w=2{w1.2 w1.3} done | w2: w=1{w2.1} done
+  only seriesr5: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriesr5: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  only seriesr5: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriesr5: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  only seriesr5: r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=1{w1.1} w=2{w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriesr5: r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=1{w1.1} w=2{w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  only seriesr5: r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=1{w1.1} w=2{w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriesr5: r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=1{w1.1} w=2{w1.2 w1.3} done | w2: w=1{w2.1} done
+  only seriesr5: r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=1{w1.1} w=2{w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriesr5: r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=1{w1.1} w=2{w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  only seriesr5: r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=1{w1.1} w=2{w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriesr5: r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w1.3} r=0 done | w1: w=1{w1.1} w=2{w1.2 w1.3} done | w2: w=1{w2.1} done
+  only seriesr5: r1: r=2{w1.1 w1.2} r=1{w2.1} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriesr5: r1: r=2{w1.1 w1.2} r=1{w2.1} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  only seriesr5: r1: r=2{w1.1 w1.2} r=1{w2.1} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriesr5: r1: r=2{w1.1 w1.2} r=1{w2.1} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  only seriesr5: r1: r=2{w1.1 w1.2} r=1{w2.1} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriesr5: r1: r=2{w1.1 w1.2} r=1{w2.1} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  only seriesr5: r1: r=2{w1.1 w1.2} r=1{w2.1} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriesr5: r1: r=2{w1.1 w1.2} r=1{w2.1} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  only seriesr5: r1: r=2{w1.1 w1.2} r=2{w2.1 w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriesr5: r1: r=2{w1.1 w1.2} r=2{w2.1 w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  only seriesr5: r1: r=2{w1.1 w1.2} r=2{w2.1 w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriesr5: r1: r=2{w1.1 w1.2} r=2{w2.1 w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  only seriesr5: r1: r=2{w1.1 w1.2} r=2{w2.1 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriesr5: r1: r=2{w1.1 w1.2} r=2{w2.1 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  only seriesr5: r1: r=2{w1.1 w1.2} r=2{w2.1 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriesr5: r1: r=2{w1.1 w1.2} r=2{w2.1 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  only seriesr5: r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriesr5: r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  only seriesr5: r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriesr5: r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} done
+  only seriesr5: r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriesr5: r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  only seriesr5: r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriesr5: r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 [r!EFAULT] done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  only seriesr5: r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriesr5: r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  only seriesr5: r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriesr5: r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} done
+  only seriesr5: r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriesr5: r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  only seriesr5: r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriesr5: r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  only seriesr5: r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriesr5: r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  only seriesr5: r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriesr5: r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 [r!EFAULT] done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} done
+  only seriesr5: r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriesr5: r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} [w!EFAULT] done | w2: w=1{w2.1} done
+  only seriesr5: r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} [w!EFAULT] done
+  only seriesr5: r1: r=2{w2.1 w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} done
+== fill
+  only seriesr5: f1: f=1 done | r1: r=1{w1.1} r=1{f1.1} r=1{w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
+  only seriesr5: f1: f=1 done | r1: r=1{w1.1} r=1{w1.2} r=1{f1.1} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
+  only seriesr5: f1: f=1 done | r1: r=1{w1.1} r=2{f1.1 w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
+== fshort
+  only seriesr5: f1: f=1 f=1 f=1 [epoll:out] done | f2: f=0 done | r1: r=1{f1.1} r=1{f1.2} r=1{f1.3} r=0 done
+  only seriesr5: f1: f=1 f=2 [epoll:out] done | f2: f=0 done | r1: r=1{f1.1} r=1{f1.2} r=1{f1.3} r=0 done
+== iourc
+  iourc_c1: base pass, seriesr5 violation
+== kill
+  only seriesr5: f1: done | r1: r=1{f1.1} done | w1: w=2{w1.1 w1.2} [w!EPIPE] done
+  only seriesr5: f1: done | r1: r=1{f1.1} done | w1: w=2{w1.1 w1.2} done
+  only seriesr5: f1: done | r1: r=1{f1.1} r=2{w1.1 w1.2} done | w1: w=2{w1.1 w1.2} [w!EPIPE] done
+  only seriesr5: f1: done | r1: r=1{f1.1} r=2{w1.1 w1.2} done | w1: w=2{w1.1 w1.2} done
+  only seriesr5: f1: done | r1: r=1{f1.1} r=2{w1.1 w1.2} r=0 done | w1: done
+  only seriesr5: f1: f=1 done | r1: r=1{f1.1} done | w1: w=2{w1.1 w1.2} [w!EPIPE] done
+  only seriesr5: f1: f=1 done | r1: r=1{f1.1} done | w1: w=2{w1.1 w1.2} done
+  only seriesr5: f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} done | w1: w=2{w1.1 w1.2} [w!EPIPE] done
+  only seriesr5: f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} done | w1: w=2{w1.1 w1.2} done
+  only seriesr5: f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} r=0 done | w1: done
+== lclaim
+  lclaim_alone_w1: base violation, seriesr5 pass
+== lcsw
+  lcsw_alone_f1: base violation, seriesr5 pass
+  lcsw_alone_w1: base violation, seriesr5 pass
+== lfifo
+  lfifo_alone_o1: base violation, seriesr5 pass
+== lfill
+  lfill_alone_f1: base violation, seriesr5 pass
+== lmix
+  lmix_alone_f1: base violation, seriesr5 pass
+== lnbrd
+  lnbrd_alone_w1: base violation, seriesr5 pass
+== lockd
+  lockd_sched: base pass, seriesr5 violation
+== lpass2
+  lpass2_alone_w1: base violation, seriesr5 pass
+  lpass2_alone_w2: base violation, seriesr5 pass
+== lquery
+  lquery_alone_g1: base violation, seriesr5 pass
+  lquery_alone_n1: base violation, seriesr5 pass
+== lrd
+  lrd_alone_w1: base violation, seriesr5 pass
+== lrel
+  lrel_alone_f1: base violation, seriesr5 pass
+== lrelsig
+  lrelsig_served: base violation, seriesr5 pass
+== lrw
+  lrw_alone_w1: base violation, seriesr5 pass
+== lshort
+  lshort_alone_f1: base violation, seriesr5 pass
+  lshort_alone_v1: base violation, seriesr5 pass
+== lsigfrz
+  lsigfrz_served: base violation, seriesr5 pass
+== lteefrz
+  lteefrz_served: base violation, seriesr5 pass
+== ltorn
+  ltorn_alone_w1: base violation, seriesr5 pass
+  ltorn_alone_w2: base violation, seriesr5 pass
+== lvmsr
+  lvmsr_alone_w0: base violation, seriesr5 pass
+== nomemm
+  only seriesr5: n1: n=0 done | w1: w=1{w1.1} [w!ENOMEM] done
+  only seriesr5: n1: n=1 done | w1: w=1{w1.1} [w!ENOMEM] done
+== poll
+  only seriesr5: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [poll:out w!EAGAIN] done
+== pollfirst
+  only seriesr5: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [pollfirst:out w!EAGAIN] done
+== resizenb
+  only seriesr5: f1: f=1 done | r1: r=1{f1.1} r=0 done | z1: z=0 [epoll:out z!EBUSY] done
+== rw
+  only seriesr5: r1: r=1{w2.1} r=1{w1.1} r=1{w2.2} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  only seriesr5: r1: r=1{w2.1} r=1{w1.1} r=2{w1.2 w1.3} r=1{w2.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  only seriesr5: r1: r=1{w2.1} r=1{w1.1} r=2{w2.2 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  only seriesr5: r1: r=1{w2.1} r=1{w2.2} r=1{w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  only seriesr5: r1: r=1{w2.1} r=2{w1.1 w1.2} r=1{w2.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  only seriesr5: r1: r=1{w2.1} r=2{w1.1 w1.2} r=2{w2.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  only seriesr5: r1: r=1{w2.1} r=2{w1.1 w2.2} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  only seriesr5: r1: r=1{w2.1} r=2{w2.2 w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  only seriesr5: r1: r=2{w1.1 w1.2} r=1{w2.1} r=1{w1.3} r=1{w2.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  only seriesr5: r1: r=2{w1.1 w1.2} r=1{w2.1} r=1{w2.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  only seriesr5: r1: r=2{w1.1 w1.2} r=1{w2.1} r=2{w1.3 w2.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  only seriesr5: r1: r=2{w1.1 w1.2} r=1{w2.1} r=2{w2.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  only seriesr5: r1: r=2{w1.1 w1.2} r=2{w2.1 w1.3} r=1{w2.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  only seriesr5: r1: r=2{w1.1 w1.2} r=2{w2.1 w2.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  only seriesr5: r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w1.3} r=1{w2.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  only seriesr5: r1: r=2{w2.1 w1.1} r=1{w1.2} r=1{w2.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  only seriesr5: r1: r=2{w2.1 w1.1} r=1{w1.2} r=2{w1.3 w2.2} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  only seriesr5: r1: r=2{w2.1 w1.1} r=1{w1.2} r=2{w2.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  only seriesr5: r1: r=2{w2.1 w1.1} r=1{w2.2} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  only seriesr5: r1: r=2{w2.1 w1.1} r=2{w1.2 w2.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  only seriesr5: r1: r=2{w2.1 w1.1} r=2{w2.2 w1.2} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+  only seriesr5: r1: r=2{w2.1 w2.2} r=1{w1.1} r=2{w1.2 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} w=1{w2.2} done
+== short
+  only seriesr5: f1: f=0 done | r1: r=1{v1.1} r=1{v1.2} r=1{v1.3} r=1{v1.4} r=0 done | v1: v=2{v1.1 v1.2} v=2{v1.3 v1.4} [epoll:out] done
+== sigfl
+  only seriesr5: f1: f=1 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
+== sighand
+  sighand_witness_handler: base pass, seriesr5 violation
+== sigio
+  only seriesr5: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [sigio:out w!EAGAIN] done
+== sigwr
+  only seriesr5: f1: f=1 f=0 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [w!EINTR] done
+== tee
+  only seriesr5: f1: f=1 done | r1: r=1{f1.1} r=1{t1.1} r=1{t1.2} r=0 done | t1: t=1 t=1 [epoll:out t!EAGAIN] done
+  only seriesr5: f1: f=1 done | r1: r=1{f1.1} r=1{t1.1} r=1{t1.2} r=0 done | t1: t=2 [epoll:out t!EAGAIN] done
+######## series vs seriesr5
+== lhsr
+  lhsr_alone_r2: series pass, seriesr5 violation
+  lhsr_alone_w1: series pass, seriesr5 violation
+== lhsw
+  lhsw_alone_r1: series pass, seriesr5 violation
+  lhsw_alone_w2: series pass, seriesr5 violation
+== lockd
+  lockd_sched: series pass, seriesr5 violation
+######## series vs seriesr6a
+== dry
+  only seriesr6a: r1: r=2{w1.1 w1.2} r=2{w2.1 w2.2} r=2{w1.3 w1.4} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | w2: w=2{w2.1 w2.2} done
+  dry_safe: series pass, seriesr6a violation
+  dry_whole: series pass, seriesr6a violation
+  dry_witness_torn: series pass, seriesr6a violation
+== lrelsig
+  lrelsig_live: series pass, seriesr6a violation
+== mix
+  mix_fixed: series pass, seriesr6a violation
+  mix_rel: series pass, seriesr6a violation
+  mix_safe: series pass, seriesr6a violation
+== nomem
+  only seriesr6a: r1: r=1{w1.1} r=1{w1.2} r=1{w1.3} r=1{w2.1} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} done
+  only seriesr6a: r1: r=1{w1.1} r=1{w1.2} r=1{w2.1} r=0 done | w1: w=2{w1.1 w1.2} [w!ENOMEM] done | w2: w=1{w2.1} done
+  only seriesr6a: r1: r=1{w1.1} r=1{w1.2} r=1{w2.1} r=1{w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} done
+  only seriesr6a: r1: r=1{w1.1} r=1{w1.2} r=1{w2.1} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  only seriesr6a: r1: r=1{w2.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [w!ENOMEM] done | w2: w=1{w2.1} done
+  only seriesr6a: r1: r=1{w2.1} r=1{w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} done
+  nomem_safe: series pass, seriesr6a violation
+  nomem_whole: series pass, seriesr6a violation
+== rel2
+  rel2_safe: series pass, seriesr6a violation
+== reld
+  only seriesr6a: d1: d=0 done | f1: f=1 [f!EPIPE] done | w1: [w!EPIPE] done
+  only seriesr6a: d1: d=0 done | f1: f=1 [f!EPIPE] done | w1: w=1{w1.1} done
+  only seriesr6a: d1: d=0 done | f1: f=1 f=1 done | w1: [w!EPIPE] done
+  only seriesr6a: d1: d=0{f1.1 w1.1} d=0 [d!EIO] done | f1: f=1 f=1 done | w1: w=1{w1.1} done
+  only seriesr6a: d1: d=0{f1.1 w1.1} d=0 done | f1: f=1 f=1 done | w1: w=1{w1.1} done
+  only seriesr6a: d1: d=0{f1.1} d=0 [d!EIO] done | f1: f=1 f=1 done | w1: [w!EPIPE] done
+  only seriesr6a: d1: d=0{f1.1} d=0 [d!EIO] done | f1: f=1 f=1 done | w1: w=1{w1.1} done
+  only seriesr6a: d1: d=0{f1.1} d=0 done | f1: f=1 f=1 done | w1: [w!EPIPE] done
+  only seriesr6a: d1: d=0{f1.1} d=0 done | f1: f=1 f=1 done | w1: w=1{w1.1} done
+  only seriesr6a: d1: d=0{f1.1} d=0{w1.1} d=0 [d!EIO] done | f1: f=1 f=1 done | w1: w=1{w1.1} done
+  only seriesr6a: d1: d=0{f1.1} d=0{w1.1} d=0 done | f1: f=1 f=1 done | w1: w=1{w1.1} done
+  only seriesr6a: d1: d=0{w1.1 f1.1} d=0 [d!EIO] done | f1: f=1 f=1 done | w1: w=1{w1.1} done
+  only seriesr6a: d1: d=0{w1.1 f1.1} d=0 done | f1: f=1 f=1 done | w1: w=1{w1.1} done
+  only seriesr6a: d1: d=0{w1.1} d=0 [d!EIO] done | f1: f=1 [f!EPIPE] done | w1: w=1{w1.1} done
+  only seriesr6a: d1: d=0{w1.1} d=0 [d!EIO] done | f1: f=1 f=1 done | w1: w=1{w1.1} done
+  only seriesr6a: d1: d=0{w1.1} d=0 done | f1: f=1 [f!EPIPE] done | w1: w=1{w1.1} done
+  only seriesr6a: d1: d=0{w1.1} d=0 done | f1: f=1 f=1 done | w1: w=1{w1.1} done
+  only seriesr6a: d1: d=0{w1.1} d=0{f1.1} d=0 [d!EIO] done | f1: f=1 f=1 done | w1: w=1{w1.1} done
+  only seriesr6a: d1: d=0{w1.1} d=0{f1.1} d=0 done | f1: f=1 f=1 done | w1: w=1{w1.1} done
+  reld_safe: series pass, seriesr6a violation
+== relsig
+  relsig_safe: series pass, seriesr6a violation
+== relz
+  only seriesr6a: f1: f=1 f=1 f=1 done | r1: r=1{f1.1} r=1{f1.2} r=1{f1.3} r=0 done | z1: [z!EBUSY] done
+  relz_rel: series pass, seriesr6a violation
+  relz_safe: series pass, seriesr6a violation
+######## series vs seriesr6f
+== lrel
+  lrel_live: series pass, seriesr6f violation
+== lrelsig
+  lrelsig_live: series pass, seriesr6f violation
+== rel2
+  only seriesr6f: f1: f=1 f=1 f=1 done | r1: r=1 r=0 done | r2: r=1{f1.1} r=1{f1.2} r=1{f1.3} r=0 done
+  only seriesr6f: f1: f=1 f=1 f=1 done | r1: r=1 r=1 r=0 done | r2: r=1{f1.1} r=1{f1.2} r=1{f1.3} r=0 done
+  only seriesr6f: f1: f=1 f=1 f=1 done | r1: r=1 r=1{f1.3} r=0 done | r2: r=1{f1.1} r=1{f1.2} r=0 done
+  only seriesr6f: f1: f=1 f=1 f=1 done | r1: r=1 r=1{f1.3} r=0 done | r2: r=1{f1.1} r=1{f1.2} r=1 r=0 done
+  only seriesr6f: f1: f=1 f=1 f=1 done | r1: r=1{f1.1} r=1 r=0 done | r2: r=1{f1.2} r=1{f1.3} r=0 done
+  only seriesr6f: f1: f=1 f=1 f=1 done | r1: r=1{f1.1} r=1 r=1 r=0 done | r2: r=1{f1.2} r=1{f1.3} r=0 done
+  only seriesr6f: f1: f=1 f=1 f=1 done | r1: r=1{f1.1} r=1 r=1{f1.3} r=0 done | r2: r=1{f1.2} r=0 done
+  only seriesr6f: f1: f=1 f=1 f=1 done | r1: r=1{f1.1} r=1 r=1{f1.3} r=0 done | r2: r=1{f1.2} r=1 r=0 done
+  only seriesr6f: f1: f=1 f=1 f=1 done | r1: r=1{f1.1} r=1{f1.2} r=0 done | r2: r=1 r=1{f1.3} r=0 done
+  only seriesr6f: f1: f=1 f=1 f=1 done | r1: r=1{f1.1} r=1{f1.2} r=1 r=0 done | r2: r=1 r=1{f1.3} r=0 done
+  only seriesr6f: f1: f=1 f=1 f=1 done | r1: r=1{f1.1} r=1{f1.2} r=1 r=0 done | r2: r=1{f1.3} r=0 done
+  only seriesr6f: f1: f=1 f=1 f=1 done | r1: r=1{f1.1} r=1{f1.2} r=1{f1.3} r=0 done | r2: r=1 r=0 done
+  only seriesr6f: f1: f=1 f=1 f=1 done | r1: r=1{f1.1} r=1{f1.2} r=1{f1.3} r=0 done | r2: r=1 r=1 r=0 done
+  only seriesr6f: f1: f=1 f=1 f=1 done | r1: r=1{f1.1} r=1{f1.3} r=0 done | r2: r=1{f1.2} r=1 r=0 done
+  only seriesr6f: f1: f=1 f=1 f=1 done | r1: r=1{f1.1} r=2 r=0 done | r2: r=1{f1.2} r=1{f1.3} r=0 done
+  only seriesr6f: f1: f=1 f=1 f=1 done | r1: r=1{f1.1} r=2{f1.2 f1.3} r=0 done | r2: r=1 r=0 done
+  only seriesr6f: f1: f=1 f=1 f=1 done | r1: r=1{f1.1} r=2{f1.2} r=0 done | r2: r=1{f1.3} r=0 done
+  only seriesr6f: f1: f=1 f=1 f=1 done | r1: r=1{f1.1} r=2{f1.3} r=0 done | r2: r=1{f1.2} r=0 done
+  only seriesr6f: f1: f=1 f=1 f=1 done | r1: r=1{f1.1} r=2{f1.3} r=0 done | r2: r=1{f1.2} r=1 r=0 done
+  only seriesr6f: f1: f=1 f=1 f=1 done | r1: r=1{f1.2} r=0 done | r2: r=1{f1.1} r=1 r=1{f1.3} r=0 done
+  only seriesr6f: f1: f=1 f=1 f=1 done | r1: r=1{f1.2} r=1 r=0 done | r2: r=1{f1.1} r=1 r=1{f1.3} r=0 done
+  only seriesr6f: f1: f=1 f=1 f=1 done | r1: r=1{f1.2} r=1 r=0 done | r2: r=1{f1.1} r=1{f1.3} r=0 done
+  only seriesr6f: f1: f=1 f=1 f=1 done | r1: r=1{f1.2} r=1{f1.3} r=0 done | r2: r=1{f1.1} r=1 r=0 done
+  only seriesr6f: f1: f=1 f=1 f=1 done | r1: r=1{f1.2} r=1{f1.3} r=0 done | r2: r=1{f1.1} r=1 r=1 r=0 done
+  only seriesr6f: f1: f=1 f=1 f=1 done | r1: r=1{f1.3} r=0 done | r2: r=1{f1.1} r=1{f1.2} r=1 r=0 done
+  only seriesr6f: f1: f=1 f=1 f=1 done | r1: r=2 r=0 done | r2: r=1{f1.1} r=1{f1.2} r=1{f1.3} r=0 done
+  only seriesr6f: f1: f=1 f=1 f=1 done | r1: r=2{f1.1 f1.2} r=1 r=0 done | r2: r=1{f1.3} r=0 done
+  only seriesr6f: f1: f=1 f=1 f=1 done | r1: r=2{f1.1 f1.2} r=1{f1.3} r=0 done | r2: r=1 r=0 done
+  only seriesr6f: f1: f=1 f=1 f=1 done | r1: r=2{f1.2 f1.3} r=0 done | r2: r=1{f1.1} r=1 r=0 done
+  only seriesr6f: f1: f=1 f=1 f=1 done | r1: r=2{f1.2} r=0 done | r2: r=1{f1.1} r=1{f1.3} r=0 done
+  only seriesr6f: f1: f=1 f=1 f=1 done | r1: r=2{f1.3} r=0 done | r2: r=1{f1.1} r=1{f1.2} r=0 done
+  only seriesr6f: f1: f=1 f=1 f=1 done | r1: r=2{f1.3} r=0 done | r2: r=1{f1.1} r=1{f1.2} r=1 r=0 done
+  rel2_safe: series pass, seriesr6f violation
+######## series vs seriesr6g
+== lrelt
+  lrelt_live: series pass, seriesr6g violation
+######## series vs seriesb2
 ######## base vs seriesg1
 == aiord
   aiord_e1: base pass, seriesg1 violation
@@ -818,6 +1119,12 @@
 ######## series vs seriesg1
 == lclaim
   lclaim_alone_d1: series pass, seriesg1 violation
+== lhsr
+  lhsr_alone_r2: series pass, seriesg1 violation
+  lhsr_alone_w1: series pass, seriesg1 violation
+== lhsw
+  lhsw_alone_r1: series pass, seriesg1 violation
+  lhsw_alone_w2: series pass, seriesg1 violation
 == sighand
   sighand_witness_unclaimed: series pass, seriesg1 violation
 ######## base vs seriesg2
@@ -992,6 +1299,12 @@
 ######## series vs seriesg2
 == lclaim
   lclaim_alone_d1: series pass, seriesg2 violation
+== lhsr
+  lhsr_alone_r2: series pass, seriesg2 violation
+  lhsr_alone_w1: series pass, seriesg2 violation
+== lhsw
+  lhsw_alone_r1: series pass, seriesg2 violation
+  lhsw_alone_w2: series pass, seriesg2 violation
 == sighand
   sighand_witness_unclaimed: series pass, seriesg2 violation
 ######## base vs seriesg1a
@@ -1163,6 +1476,12 @@
   only seriesg1a: f1: f=1 done | r1: r=1{f1.1} r=1{t1.1} r=1{t1.2} r=0 done | t1: t=1 t=1 [epoll:out t!EAGAIN] done
   only seriesg1a: f1: f=1 done | r1: r=1{f1.1} r=1{t1.1} r=1{t1.2} r=0 done | t1: t=2 [epoll:out t!EAGAIN] done
 ######## series vs seriesg1a
+== lhsr
+  lhsr_alone_r2: series pass, seriesg1a violation
+  lhsr_alone_w1: series pass, seriesg1a violation
+== lhsw
+  lhsw_alone_r1: series pass, seriesg1a violation
+  lhsw_alone_w2: series pass, seriesg1a violation
 == sighand
   sighand_witness_unclaimed: series pass, seriesg1a violation
 ######## base vs seriesg2a
@@ -1334,6 +1653,12 @@
   only seriesg2a: f1: f=1 done | r1: r=1{f1.1} r=1{t1.1} r=1{t1.2} r=0 done | t1: t=1 t=1 [epoll:out t!EAGAIN] done
   only seriesg2a: f1: f=1 done | r1: r=1{f1.1} r=1{t1.1} r=1{t1.2} r=0 done | t1: t=2 [epoll:out t!EAGAIN] done
 ######## series vs seriesg2a
+== lhsr
+  lhsr_alone_r2: series pass, seriesg2a violation
+  lhsr_alone_w1: series pass, seriesg2a violation
+== lhsw
+  lhsw_alone_r1: series pass, seriesg2a violation
+  lhsw_alone_w2: series pass, seriesg2a violation
 == sighand
   sighand_witness_unclaimed: series pass, seriesg2a violation
 ######## base vs seriesg1ax

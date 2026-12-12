@@ -37,7 +37,8 @@ MODELS = {"base": "PipeBase", "series": "PipeSeries", "design": "PipeDesign",
           "seriesg1a": "PipeSeries", "seriesg2a": "PipeSeries",
           "seriesg1ax": "PipeSeries", "seriesg2ax": "PipeSeries", "seriesg2ac": "PipeSeries",
           "seriesg1ai": "PipeSeries", "seriesg2ai": "PipeSeries", "seriespre": "PipeSeries",
-          "seriesr4": "PipeSeries", "seriesr3": "PipeSeries"}
+          "seriesr4": "PipeSeries", "seriesr3": "PipeSeries", "seriesr5": "PipeSeries",
+          "seriesr6a": "PipeSeries", "seriesr6f": "PipeSeries", "seriesr6g": "PipeSeries"}
 # seriesg1, seriesg2: the series with the fixes of E1 (a read's wait for
 # claimed data restarts on a signal) and C1 (the turn at a claimed tail),
 # the turn kept for its owner when a claim ends (g1) or when the claimer's
@@ -60,10 +61,32 @@ TURNS = {"seriesg1": ("g1", False, "empty", None), "seriesg2": ("g2", False, "em
          # the series before r5 (->confirm() with the pipe lock held)
          "seriesr4": ("g2", True, "i", None),
          # the series before r4: no cond_resched() in a write's fault round
-         "seriesr3": ("g2", True, "i", {"lockw", "lockr", "lockd"})}
-R5ON = {"series"}
+         "seriesr3": ("g2", True, "i", {"lockw", "lockr", "lockd"}),
+         # the series before r6 (102d49454d35): r5 at eb98cefcc584
+         "seriesr5": ("g2", True, "i", None),
+         # the series is r6 at 1d8ea2b824be; seriesr6a is r6 at 102d49454d35,
+         # on the layouts that show what changed between them
+         "seriesr6a": ("g2", True, "i", {"dry", "ldry", "nomem", "hsw", "lhsw", "mix", "rel",
+                                         "lrel", "reld", "relz", "rel2", "relsig", "lrelsig"}),
+         # r6 with the claim count set to what is left of the batch before a
+         # release without the lock, in place of pipe_shrink_wait() taking no
+         # more of it than the pipe holds; the layouts with such releases
+         "seriesr6f": ("g2", True, "i", {"rel", "lrel", "reld", "relz", "rel2", "relsig",
+                                         "lrelsig"}),
+         # r6 with the EOF wakeup of a release gated on the mark
+         "seriesr6g": ("g2", True, "i", {"rel", "lrel", "lrelt", "reld", "relz", "rel2",
+                                         "relsig", "lrelsig"}),
+         "seriesb2": ("g2", True, "i", None)}
+R5ON = {"series", "seriesr5", "seriesr6a", "seriesr6f", "seriesr6g", "seriesb2"}
+R6ON = {"series", "seriesr6a", "seriesr6f", "seriesr6g", "seriesb2"}
+# what differs from the series (EXTRA has the series' values)
+R6SW = {"seriesr6a": dict(POOL_DRY="publish", CLAIM_DROP="keep", VEC="maxu", EMPTY_EOF=False,
+                          DROP_WAKE="none"),
+        "seriesr6g": dict(DROP_WAKE="gated"),
+        "seriesr6f": dict(CLAIM_DROP="fit")}
 # seriesb2: the series with pf-B2 (B2 = TRUE), only the layouts with a
-# vmsplice(), so that diff.py series seriesb2 shows what B2 changes.
+# vmsplice(), so that diff.py series seriesb2 shows what B2 changes; with
+# lepoll and lpoll, which only series and seriesb2 have.
 VLAYOUTS = None
 SHARED_INVS = ["TypeOK", "Integrity", "Accounting", "RoomWaiters", "Claims", "NoBad"]
 LAYOUTS = dict(uio.LAYOUTS)
@@ -73,7 +96,8 @@ for _n, _l in spin.LAYOUTS.items():
 EXTRA = dict(FIX_NOFAULT_FIRST=True, NB_CLAIMED="eagain", SMALL_ONE_HOLD=False,
              LOCK_FIFO=False, OBS=False, ALONE="none", B2=False, SLEEPLOCK=True,
              CLAIM_TURN="none", E1_MODE="none", ASK_IN_WAIT=False, R5=False,
-             SCHED=False, COND_RESCHED=True)
+             SCHED=False, COND_RESCHED=True, R6=False, POOL_DRY="check",
+             CLAIM_DROP="clamp", VEC="ring", EMPTY_EOF=True, DROP_WAKE="eof")
 assert "FIX_NOFAULT_FIRST" not in uio.SWITCHES
 
 
@@ -98,7 +122,8 @@ def write_mc(d, mod, name, lay):
                                                     uio.role(r)[:-1]
                                                     + (", sig |-> %s, hs |-> %s, oe |-> %s, pkt |-> %s, "
                                                        "zb |-> %s, ce |-> %s, nm |-> %s, rs |-> %s, "
-                                                       "mv |-> %s, rx |-> %s, cs |-> %s]")
+                                                       "mv |-> %s, rx |-> %s, cs |-> %s, pd |-> %s, "
+                                                       "sm |-> %s, pt |-> %s]")
                                                     % (tla_val(r.get("sig", False)),
                                                        tla_val(r.get("hs", False)),
                                                        tla_val(r.get("oe", "none")),
@@ -109,7 +134,10 @@ def write_mc(d, mod, name, lay):
                                                        tla_val(r.get("rs", False)),
                                                        tla_val(r.get("mv", False)),
                                                        tla_val(r.get("rx", False)),
-                                                       tla_val(r.get("cs", False)))))
+                                                       tla_val(r.get("cs", False)),
+                                                       tla_val(r.get("pd", False)),
+                                                       tla_val(r.get("sm", False)),
+                                                       tla_val(r.get("pt", False)))))
         first = False
     lines[-1] += "]"
     lines.append("UnfairDef == {%s}" % ", ".join('"%s"' % u for u in lay.get("unfair", ["kill"])))
@@ -151,7 +179,11 @@ def write_cfg(d, mod, name, c, extra):
 
 
 def main():
+    # gen-cfgs.py [model...]: only these
+    only_models = set(sys.argv[1:])
     for model, mod in MODELS.items():
+        if only_models and model not in only_models:
+            continue
         d = os.path.join(HERE, model)
         os.makedirs(d, exist_ok=True)
         for f in os.listdir(d):
@@ -171,11 +203,12 @@ def main():
         focused = {"series": uio, "seriesb2": uio, "seriesg1": uio, "seriesg2": uio,
                    "seriesg1a": uio, "seriesg2a": uio, "seriesg1ax": uio, "seriesg2ax": uio,
                    "seriesg2ac": uio, "seriesg1ai": uio, "seriesg2ai": uio, "seriespre": uio,
-                   "seriesr4": uio, "seriesr3": uio,
+                   "seriesr4": uio, "seriesr3": uio, "seriesr5": uio, "seriesr6a": uio,
+                   "seriesr6f": uio, "seriesr6g": uio,
                    "design": spin}.get(model)
         if focused:
             for name, c in focused.CONFIGS.items():
-                if c["fifo"] is not None or c["layout"] in BIG:
+                if c["fifo"] is not None or (c["layout"] in BIG and model not in BIGOK):
                     continue
                 if any(not v for v in c["sw"].values()):
                     continue
@@ -265,6 +298,12 @@ def main():
                                                 ALONE=c.get("alone", "none")))
                 used.add(c["layout"])
                 n += 1
+        # r6
+        for name, c in r6_configs(mod).items():
+            write_cfg(d, mod, name, c, dict(EXTRA, OBS=c.get("obs", False),
+                                            ALONE=c.get("alone", "none")))
+            used.add(c["layout"])
+            n += 1
         # E1 and C1: the signal layouts and the turn
         for name, c in e1c1_configs().items():
             write_cfg(d, mod, name, c, dict(EXTRA, OBS=c.get("obs", False),
@@ -291,6 +330,12 @@ def main():
                 text = text.replace('  E1_MODE = "none"', '  E1_MODE = "%s"' % TURNS[model][2])
                 if model in R5ON:
                     text = text.replace("  R5 = FALSE", "  R5 = TRUE")
+                if model in R6ON:
+                    text = text.replace("  R6 = FALSE", "  R6 = TRUE")
+                for k, v in R6SW.get(model, {}).items():
+                    old = '  %s = %s' % (k, tla_val(EXTRA[k]))
+                    assert old in text, (f, old)
+                    text = text.replace(old, '  %s = %s' % (k, tla_val(v)))
                 if model == "seriesr3":
                     text = text.replace("  COND_RESCHED = TRUE", "  COND_RESCHED = FALSE")
                 if TURNS[model][1]:
@@ -320,8 +365,9 @@ def main():
 
 FIXED = {s: True for s in uio.SWITCHES}
 # Layouts whose liveness runs take long (three slots, four tasks): checked in
-# the focused models only.
+# the focused models only, and there only in series and seriesb2.
 BIG = {"lepoll", "lpoll"}
+BIGOK = {"series", "seriesb2"}
 
 
 # The layouts of kernel/pipe/mainline that unlocked-io doesn't have, every step
@@ -711,6 +757,135 @@ ELAYOUTS = {
                             z1=dict(S(R("z", 1)), kill=True))),
 }
 MLAYOUTS.update(ELAYOUTS)
+
+
+# r6: a write whose pages may run out in the pool (pd), and a splice() into
+# the pipe from an SMC socket, whose buffers' ->release() may sleep (sm).
+def PD(r):
+    return dict(r, pd=True)
+def SM(r):
+    return dict(r, sm=True)
+R6LAYOUTS = {
+    "dry": dict(
+        desc="a write() of two pages that fits, whose pages may run out in the pool; a "
+             "write() of a page; a read() of 2 units until EOF; 3 slots",
+        slots=3, tasks=dict(w1=PD(R("w", 4)), w2=R("w", 2), r1=R("r", 2, ops=0))),
+    "ldry": dict(
+        desc="liveness: as dry",
+        slots=3, track=False, unfair=uio.ENV,
+        tasks=dict(w1=PD(R("w", 4)), w2=R("w", 2), r1=R("r", 2, ops=0))),
+    "rel": dict(
+        desc="two splice()s of 1 unit into the pipe from an SMC socket with 2 units, whose "
+             "buffers' ->release() may sleep; a write() of 1 unit; a read() of 2 units until "
+             "EOF that may fault; 2 slots",
+        slots=2, tasks=dict(f1=SM(R("f", 1, ops=2, src=2, sock=True)), w1=R("w", 1),
+                            r1=R("r", 2, ops=0, flt="slow"))),
+    "lrel": dict(
+        desc="liveness: two splice()s of 1 unit into the pipe from an SMC socket; a read() "
+             "of 2 units until EOF that may fault; an O_NONBLOCK read() of 1 unit until EOF "
+             "that waits with EPOLLET; 2 slots",
+        slots=2, track=False, unfair=uio.ENV,
+        tasks=dict(f1=SM(R("f", 1, ops=2, src=2, sock=True)),
+                   r1=R("r", 2, ops=0, flt="slow"), r2=R("r", 1, ops=0, nb=True, ew="epoll"))),
+    "reld": dict(
+        desc="two splice()s of 1 unit into the pipe from an SMC socket with 2 units; a "
+             "write() of 1 unit; a splice() of 2 units out of the pipe until EOF; 2 slots",
+        slots=2, tasks=dict(f1=SM(R("f", 1, ops=2, src=2, sock=True)), w1=R("w", 1),
+                            d1=R("d", 2, ops=0))),
+    "rel2": dict(
+        desc="three splice()s of 1 unit into the pipe from an SMC socket with 3 units; two "
+             "read()s until EOF that may fault, of 2 units and of 1 unit; 2 slots",
+        slots=2, tasks=dict(f1=SM(R("f", 1, ops=3, src=3, sock=True)),
+                            r1=R("r", 2, ops=0, flt="slow"), r2=R("r", 1, ops=0, flt="slow"))),
+    "relsig": dict(
+        desc="two splice()s of 1 unit into the pipe from an SMC socket with 2 units; a "
+             "read() of 2 units until EOF that may fault; a read() of 1 unit until EOF "
+             "that takes signals without SA_RESTART and reads again after -EINTR; 2 slots",
+        slots=2, tasks=dict(f1=SM(R("f", 1, ops=2, src=2, sock=True)),
+                            r1=R("r", 2, ops=0, flt="slow"), r2=S(R("r", 1, ops=0)))),
+    "lrelt": dict(
+        desc="liveness: as lrel, with the pipe_poll() of the EPOLLET reader in two steps "
+             "(head and tail, then the claim and the writers)",
+        slots=2, track=False, unfair=uio.ENV,
+        tasks=dict(f1=SM(R("f", 1, ops=2, src=2, sock=True)),
+                   r1=R("r", 2, ops=0, flt="slow"),
+                   r2=dict(R("r", 1, ops=0, nb=True, ew="epoll"), pt=True))),
+    "lrelsig": dict(
+        desc="liveness: as relsig",
+        slots=2, track=False, unfair=uio.ENV,
+        tasks=dict(f1=SM(R("f", 1, ops=2, src=2, sock=True)),
+                   r1=R("r", 2, ops=0, flt="slow"), r2=S(R("r", 1, ops=0)))),
+    # small enough for CanStep() against ENABLED
+    "relen": dict(
+        desc="a splice() of 1 unit into the pipe from an SMC socket with 1 unit; a read() "
+             "of 1 unit that may fault; an O_NONBLOCK read() of 1 unit that waits with "
+             "EPOLLET, whose pipe_poll() is two steps; 1 slot",
+        slots=1, tasks=dict(f1=SM(R("f", 1, src=1, sock=True)), r1=R("r", 1, flt="slow"),
+                            r2=dict(R("r", 1, nb=True, ew="epoll"), pt=True))),
+    "dryen": dict(
+        desc="a write() of a page whose pool may be dry; a read() of 2 units, once; 2 slots",
+        slots=2, tasks=dict(w1=PD(R("w", 2)), r1=R("r", 2))),
+    "relz": dict(
+        desc="three splice()s of 1 unit into the pipe from an SMC socket with 3 units, which "
+             "reserve all the room; a read() of 2 units until EOF that may fault; "
+             "F_SETPIPE_SZ to 1 slot; 2 slots",
+        slots=2, tasks=dict(f1=SM(R("f", 1, ops=3, src=3, sock=True)),
+                            r1=R("r", 2, ops=0, flt="slow"), z1=R("z", 1))),
+}
+MLAYOUTS.update(R6LAYOUTS)
+
+
+def r6_configs(mod):
+    """r6: the pool of a write that runs dry, ->release() without the lock."""
+    out = {}
+    own = ["ClaimOwned"] if mod == "PipeSeries" else []
+    for lay in ["dry", "rel", "reld", "relz", "rel2", "relsig"]:
+        base = dict(layout=lay, sw=FIXED, fifo=None)
+        out[lay + "_safe"] = dict(base, invs=SHARED_INVS + (own if lay != "dry" else []),
+                                  props=[], spec=None, deadlock=True,
+                                  expect="pass: the invariants, no deadlock")
+        out[lay + "_obs"] = dict(base, invs=["TypeOK"], props=[], spec=None, deadlock=False,
+                                 obs=True, expect="pass: prints the outcomes")
+    for lay in ["dry", "nomem", "hsw"]:
+        out[lay + "_whole"] = dict(layout=lay, sw=FIXED, fifo=None, invs=["TypeOK", "WholeWrite"],
+                                   props=[], spec=None, deadlock=False,
+                                   expect="compare: a write that fits goes in whole")
+    # what an empty vector does (eof-with-data) left out
+    for lay in ["reld", "relz", "mix"]:
+        out[lay + "_rel"] = dict(layout=lay, sw=FIXED, fifo=None,
+                                 invs=SHARED_INVS[:-1] + ["NoOtherBad"] + own, props=[], spec=None,
+                                 deadlock=False,
+                                 expect="compare: the invariants but for eof-with-data")
+    if mod == "PipeSeries":
+        for lay in ["relen", "dryen"]:
+            out[lay + "_enabled"] = dict(layout=lay, sw=FIXED, fifo=None,
+                                         invs=["CanStepOK", "CanEnvOK"], props=[], spec=None,
+                                         deadlock=True,
+                                         expect="pass: CanStep() and CanEnv() hold exactly when "
+                                                "TLC finds the steps enabled")
+        out["dry_witness_torn"] = dict(layout="dry", sw=FIXED, fifo=None, invs=["NeverWriteTorn"],
+                                       props=[], spec=None, deadlock=False,
+                                       expect="compare: witness, a write that fits drops the "
+                                              "lock with a part of it in the pipe")
+    out["relsig_e1"] = dict(layout="relsig", sw=FIXED, fifo=None, invs=["TypeOK"],
+                            props=["EintrOnlyEmpty"], spec=None, deadlock=False,
+                            expect="compare: -EINTR only from an empty pipe")
+    out["lrelsig_served"] = dict(layout="lrelsig", sw=FIXED, fifo=None, invs=["TypeOK"],
+                                 props=["SigServed"], spec="LiveSpecSF", deadlock=False,
+                                 alone="r2",
+                                 expect="compare: a signal of the reader is served while the "
+                                        "others may stall")
+    for lay, tasks in [("ldry", ["w1", "w2", "r1"]), ("lrel", ["f1", "r1", "r2"]),
+                       ("lrelt", []), ("lrelsig", ["r2"])]:
+        out[lay + "_live"] = dict(layout=lay, sw=FIXED, fifo=None, invs=["TypeOK"],
+                                  props=["NoLostWakeup"], spec="LiveSpec", deadlock=False,
+                                  expect="pass: comparison")
+        for t in tasks:
+            out["%s_alone_%s" % (lay, t)] = dict(
+                layout=lay, sw=FIXED, fifo=None, invs=["TypeOK"], props=["Done_%s" % t],
+                spec="LiveSpecSF", deadlock=False, alone=t,
+                expect="compare: whether a stall of the others keeps the task from ending")
+    return out
 
 
 R5LAY = {"csrd", "lcsw", "csdir", "sigcs", "aiocs"}
