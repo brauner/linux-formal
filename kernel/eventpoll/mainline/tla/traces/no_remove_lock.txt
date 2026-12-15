@@ -1,0 +1,14 @@
+Invariant ListExclusive is violated.
+The behavior up to this point is:
+  1 Initial    [A |-> "next", B |-> "next"] 
+  2 Dispatch   [A |-> "ad_get", B |-> "next"] 
+  3 Dispatch   [A |-> "ad_get", B |-> "dl_get"] 
+  4 AdGet      [A |-> "ad_lock", B |-> "dl_get"] 
+  5 AdLock     [A |-> "ad_find", B |-> "dl_get"] 
+  6 AdFind     [A |-> "at1", B |-> "dl_get"] 
+  7 At1        [A |-> "at3", B |-> "dl_get"] 
+  8 At3        [A |-> "at4", B |-> "dl_get"] 
+  9 DlGet      [A |-> "at4", B |-> "dl_lock"] 
+ 10 DlLock     [A |-> "at4", B |-> "rm1"] 
+ 11 Rm1        [A |-> "at4", B |-> "rf1"] 
+ 12 Rf1        [A |-> "at4", B |-> "rf2"] 

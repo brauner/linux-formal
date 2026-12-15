@@ -1,0 +1,27 @@
+Invariant NoUAF is violated.
+The behavior up to this point is:
+  1 Initial    [A |-> "next", B |-> "next", C |-> "next"] 
+  2 Dispatch   [A |-> "next", B |-> "cz", C |-> "next"] 
+  3 Dispatch   [A |-> "cz", B |-> "cz", C |-> "next"] 
+  4 Dispatch   [A |-> "cz", B |-> "cz", C |-> "dl_get"] 
+  5 DlGet      [A |-> "cz", B |-> "cz", C |-> "dl_lock"] 
+  6 CloseFd    [A |-> "next", B |-> "cz", C |-> "dl_lock"] 
+  7 CloseFd    [A |-> "next", B |-> "next", C |-> "dl_lock"] 
+  8 Dispatch   [A |-> "next", B |-> "fp_er0", C |-> "dl_lock"] 
+  9 FpEr0      [A |-> "next", B |-> "cp1", C |-> "dl_lock"] 
+ 10 Cp1        [A |-> "next", B |-> "cp2", C |-> "dl_lock"] 
+ 11 Cp2        [A |-> "next", B |-> "rm1", C |-> "dl_lock"] 
+ 12 Rm1        [A |-> "next", B |-> "rm_dy", C |-> "dl_lock"] 
+ 13 DlLock     [A |-> "next", B |-> "rm_dy", C |-> "rm1"] 
+ 14 Rm1        [A |-> "next", B |-> "rm_dy", C |-> "rm_dy"] 
+ 15 RmDy       [A |-> "next", B |-> "rm_dy", C |-> "rf1"] 
+ 16 Rf1        [A |-> "next", B |-> "rm_dy", C |-> "rf2"] 
+ 17 Rf2        [A |-> "next", B |-> "rm_dy", C |-> "rm2"] 
+ 18 RmDy       [A |-> "next", B |-> "rf1", C |-> "rm2"] 
+ 19 Rm2        [A |-> "next", B |-> "rf1", C |-> "dl_unlock"] 
+ 20 Rf1        [A |-> "next", B |-> "rf2", C |-> "dl_unlock"] 
+ 21 DlUnlock   [A |-> "next", B |-> "rf2", C |-> "next"] 
+ 22 Dispatch   [A |-> "next", B |-> "rf2", C |-> "fp_er0"] 
+ 23 FpEr0      [A |-> "next", B |-> "rf2", C |-> "fp_free"] 
+ 24 FpFree     [A |-> "next", B |-> "rf2", C |-> "next"] bad={"release_left"}
+ 25 Rf2        [A |-> "next", B |-> "rm2", C |-> "next"] bad={"uaf_file", "release_left"}

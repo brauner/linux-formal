@@ -1,0 +1,19 @@
+Invariant NoUAF is violated.
+The behavior up to this point is:
+  1 Initial    [A |-> "next", B |-> "next"] 
+  2 Dispatch   [A |-> "cz", B |-> "next"] 
+  3 CloseFd    [A |-> "next", B |-> "next"] 
+  4 Dispatch   [A |-> "next", B |-> "cz"] 
+  5 Dispatch   [A |-> "fp_er0", B |-> "cz"] 
+  6 FpEr0      [A |-> "cp1", B |-> "cz"] 
+  7 Cp1        [A |-> "cp2", B |-> "cz"] 
+  8 Cp2        [A |-> "rm1", B |-> "cz"] 
+  9 Rm1        [A |-> "rm_dy", B |-> "cz"] 
+ 10 RmDy       [A |-> "rf1", B |-> "cz"] 
+ 11 Rf1        [A |-> "rf2", B |-> "cz"] 
+ 12 CloseFd    [A |-> "rf2", B |-> "next"] 
+ 13 Dispatch   [A |-> "rf2", B |-> "fp_er0"] 
+ 14 FpEr0      [A |-> "rf2", B |-> "cp1"] 
+ 15 Cp1        [A |-> "rf2", B |-> "cp2"] 
+ 16 Cp2        [A |-> "rf2", B |-> "fp_free"] 
+ 17 Rf2        [A |-> "rm2", B |-> "fp_free"] bad={"uaf_ep"}

@@ -1,0 +1,12 @@
+Invariant NoEpiFgetFail is violated.
+The behavior up to this point is:
+  1 Initial    [A |-> "next", B |-> "next", C |-> "next"] 
+  2 Dispatch   [A |-> "cz", B |-> "next", C |-> "next"] 
+  3 CloseFd    [A |-> "next", B |-> "next", C |-> "next"] 
+  4 Dispatch   [A |-> "next", B |-> "cz", C |-> "next"] 
+  5 CloseFd    [A |-> "next", B |-> "next", C |-> "next"] 
+  6 Dispatch   [A |-> "next", B |-> "fp_er0", C |-> "next"] 
+  7 FpEr0      [A |-> "next", B |-> "cp1", C |-> "next"] 
+  8 Cp1        [A |-> "next", B |-> "cp2", C |-> "next"] 
+  9 Cp2        [A |-> "next", B |-> "rm1", C |-> "next"] 
+ 10 Rm1        [A |-> "next", B |-> "cp2", C |-> "next"] 

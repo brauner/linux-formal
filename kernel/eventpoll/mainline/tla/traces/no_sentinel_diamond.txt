@@ -1,0 +1,13 @@
+Invariant CheckListSane is violated.
+The behavior up to this point is:
+  1 Initial    [A |-> "next"] 
+  2 Dispatch   [A |-> "ad_get"] 
+  3 AdGet      [A |-> "ad_lock"] 
+  4 AdLock     [A |-> "ad_nest"] 
+  5 AdNest     [A |-> "lc"] 
+  6 Lc         [A |-> "lc"] 
+  7 Lc         [A |-> "lc"] 
+  8 Lc         [A |-> "lc"] 
+  9 Lc         [A |-> "lc"] 
+ 10 Lc         [A |-> "lc"] 
+ 11 Lc         [A |-> "lc"] 

@@ -1,0 +1,16 @@
+Invariant NoAttachRealloc is violated.
+The behavior up to this point is:
+  1 Initial    [A |-> "next", B |-> "next"] 
+  2 Dispatch   [A |-> "ad_get", B |-> "next"] 
+  3 AdGet      [A |-> "ad_lock", B |-> "next"] 
+  4 AdLock     [A |-> "ad_find", B |-> "next"] 
+  5 AdFind     [A |-> "at1", B |-> "next"] 
+  6 Dispatch   [A |-> "at1", B |-> "dl_get"] 
+  7 DlGet      [A |-> "at1", B |-> "dl_lock"] 
+  8 DlLock     [A |-> "at1", B |-> "rm1"] 
+  9 Rm1        [A |-> "at1", B |-> "rf0"] 
+ 10 Rf0        [A |-> "at1", B |-> "rf1"] 
+ 11 At1        [A |-> "at3", B |-> "rf1"] 
+ 12 Rf1        [A |-> "at3", B |-> "rf2"] 
+ 13 Rf2        [A |-> "at3", B |-> "rm2"] 
+ 14 At3        [A |-> "at2", B |-> "rm2"] 

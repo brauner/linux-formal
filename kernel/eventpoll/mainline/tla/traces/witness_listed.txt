@@ -1,0 +1,14 @@
+Invariant NoListed is violated.
+The behavior up to this point is:
+  1 Initial    [A |-> "next", B |-> "next"] 
+  2 Dispatch   [A |-> "ad_get", B |-> "next"] 
+  3 AdGet      [A |-> "ad_lock", B |-> "next"] 
+  4 AdLock     [A |-> "ad_nest", B |-> "next"] 
+  5 AdNest     [A |-> "ad_relock", B |-> "next"] 
+  6 AdRelock   [A |-> "ad_find", B |-> "next"] 
+  7 AdFind     [A |-> "at1", B |-> "next"] 
+  8 At1        [A |-> "at2", B |-> "next"] 
+  9 At2        [A |-> "at3", B |-> "next"] 
+ 10 At3        [A |-> "at4", B |-> "next"] 
+ 11 At4        [A |-> "ad_ins", B |-> "next"] 
+ 12 AdIns      [A |-> "rp", B |-> "next"] 
