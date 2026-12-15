@@ -1,0 +1,18 @@
+Invariant NoHeadFreeRelease is violated.
+The behavior up to this point is:
+  1 Initial    [A |-> "next", B |-> "next", C |-> "next"] 
+  2 Dispatch   [A |-> "cz", B |-> "next", C |-> "next"] 
+  3 CloseFd    [A |-> "next", B |-> "next", C |-> "next"] 
+  4 Dispatch   [A |-> "fp_er0", B |-> "next", C |-> "next"] 
+  5 FpEr0      [A |-> "fp_er1", B |-> "next", C |-> "next"] 
+  6 FpEr1      [A |-> "fp_er2", B |-> "next", C |-> "next"] 
+  7 FpEr2      [A |-> "rf0", B |-> "next", C |-> "next"] 
+  8 Rf0        [A |-> "rf1", B |-> "next", C |-> "next"] 
+  9 Rf1        [A |-> "fp_er3", B |-> "next", C |-> "next"] 
+ 10 FpEr3      [A |-> "fp_er1", B |-> "next", C |-> "next"] 
+ 11 FpEr1      [A |-> "fp_er2", B |-> "next", C |-> "next"] 
+ 12 FpEr2      [A |-> "rf0", B |-> "next", C |-> "next"] 
+ 13 Rf0        [A |-> "rf1", B |-> "next", C |-> "next"] 
+ 14 Rf1        [A |-> "fp_er3", B |-> "next", C |-> "next"] 
+ 15 FpEr3      [A |-> "fp_er1", B |-> "next", C |-> "next"] 
+ 16 FpEr1      [A |-> "fp_free", B |-> "next", C |-> "next"] 

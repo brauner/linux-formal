@@ -1,0 +1,8 @@
+Invariant NoReleaseSlow is violated.
+The behavior up to this point is:
+  1 Initial    [A |-> "next", B |-> "next", C |-> "next"] 
+  2 Dispatch   [A |-> "cz", B |-> "next", C |-> "next"] 
+  3 CloseFd    [A |-> "next", B |-> "next", C |-> "next"] 
+  4 Dispatch   [A |-> "fp_er0", B |-> "next", C |-> "next"] 
+  5 FpEr0      [A |-> "fp_er1", B |-> "next", C |-> "next"] 
+  6 FpEr1      [A |-> "fp_er2", B |-> "next", C |-> "next"] 

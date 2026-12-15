@@ -1,0 +1,15 @@
+Invariant NoAttachLost is violated.
+The behavior up to this point is:
+  1 Initial    [A |-> "next", B |-> "next"] 
+  2 Dispatch   [A |-> "next", B |-> "ad_get"] 
+  3 Dispatch   [A |-> "ad_get", B |-> "ad_get"] 
+  4 AdGet      [A |-> "ad_get", B |-> "ad_lock"] 
+  5 AdGet      [A |-> "ad_lock", B |-> "ad_lock"] 
+  6 AdLock     [A |-> "ad_find", B |-> "ad_lock"] 
+  7 AdFind     [A |-> "at1", B |-> "ad_lock"] 
+  8 AdLock     [A |-> "at1", B |-> "ad_find"] 
+  9 At1        [A |-> "at2", B |-> "ad_find"] 
+ 10 AdFind     [A |-> "at2", B |-> "at1"] 
+ 11 At1        [A |-> "at2", B |-> "at2"] 
+ 12 At2        [A |-> "at2", B |-> "at3"] 
+ 13 At2        [A |-> "at3", B |-> "at3"] 

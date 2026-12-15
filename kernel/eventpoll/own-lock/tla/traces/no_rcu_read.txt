@@ -1,0 +1,22 @@
+Invariant NoUAF is violated.
+The behavior up to this point is:
+  1 Initial    [A |-> "next", B |-> "next"] 
+  2 Dispatch   [A |-> "next", B |-> "cz"] 
+  3 Dispatch   [A |-> "ad_get", B |-> "cz"] 
+  4 CloseFd    [A |-> "ad_get", B |-> "next"] 
+  5 Dispatch   [A |-> "ad_get", B |-> "fp_er0"] 
+  6 FpEr0      [A |-> "ad_get", B |-> "fp_er1"] 
+  7 AdGet      [A |-> "ad_lock", B |-> "fp_er1"] 
+  8 AdLock     [A |-> "ad_nest", B |-> "fp_er1"] 
+  9 FpEr1      [A |-> "ad_nest", B |-> "cp1"] 
+ 10 AdNest     [A |-> "lc", B |-> "cp1"] 
+ 11 Lc         [A |-> "lc", B |-> "cp1"] 
+ 12 Cp1        [A |-> "lc", B |-> "cp2"] 
+ 13 Cp2        [A |-> "lc", B |-> "rm1"] 
+ 14 Rm1        [A |-> "lc", B |-> "rf0"] 
+ 15 Rf0        [A |-> "lc", B |-> "rf1"] 
+ 16 Lc         [A |-> "uw0", B |-> "rf1"] 
+ 17 Uw0        [A |-> "uw", B |-> "rf1"] 
+ 18 Rf1        [A |-> "uw", B |-> "rm2"] 
+ 19 Rm2        [A |-> "uw", B |-> "cp2"] 
+ 20 Uw         [A |-> "uw", B |-> "cp2"] bad={"uaf_epi"}

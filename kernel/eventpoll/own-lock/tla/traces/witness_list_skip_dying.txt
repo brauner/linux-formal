@@ -1,0 +1,11 @@
+Invariant NoListSkipDying is violated.
+The behavior up to this point is:
+  1 Initial    [A |-> "next", B |-> "next", C |-> "next"] 
+  2 Dispatch   [A |-> "ad_get", B |-> "next", C |-> "next"] 
+  3 AdGet      [A |-> "ad_lock", B |-> "next", C |-> "next"] 
+  4 AdLock     [A |-> "ad_nest", B |-> "next", C |-> "next"] 
+  5 AdNest     [A |-> "lc", B |-> "next", C |-> "next"] 
+  6 Dispatch   [A |-> "lc", B |-> "cz", C |-> "next"] 
+  7 CloseFd    [A |-> "lc", B |-> "next", C |-> "next"] 
+  8 Lc         [A |-> "lc", B |-> "next", C |-> "next"] 
+  9 Lc         [A |-> "lc", B |-> "next", C |-> "next"] 
