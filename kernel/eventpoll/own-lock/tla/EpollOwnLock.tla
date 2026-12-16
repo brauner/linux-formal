@@ -117,6 +117,14 @@ Layouts == [
     close_all |-> Lay({"e1", "e2"}, {"f1"}, {"h1"}, <<"i0", "i1", "i2">>,
                     <<<<"e1", "f1">>, <<"e2", "f1">>, <<"e1", "e2">>>>, {<<"f1", "h1">>},
                     ("A" :> <<Close("e1")>>) @@ ("B" :> <<Close("e2")>>) @@ ("C" :> <<Close("f1")>>)),
+    \* two full checks one after the other on epnested_mutex, the second
+    \* listing a file a closing watcher is removed from, next to a DEL and
+    \* close() of a file the first one listed
+    wide |-> Lay({"e1", "e2", "e3"}, {"f1", "f2"}, {"h1", "h2", "h3", "h4"},
+                    <<"i0", "i1", "i2", "i3", "i4">>,
+                    <<<<"e2", "f1">>, <<"e3", "e2">>, <<"e1", "f2">>>>, {<<"f1", "h1">>, <<"f2", "h2">>},
+                    ("A" :> <<Add("e1", "e2")>>) @@ ("B" :> <<Add("e2", "f2")>>) @@
+                    ("C" :> <<Del("e2", "f1"), Close("f1")>>) @@ ("D" :> <<Close("e1")>>)),
     \* ADD and DEL over and over, with close() of the file
     churn |-> Lay({"e1", "e2"}, {"f1"}, {"h1", "h2", "h3", "h4"}, <<"i1", "i2", "i3">>, <<>>, {},
                     ("A" :> <<Add("e1", "f1"), Del("e1", "f1"), Add("e1", "f1")>>) @@

@@ -33,11 +33,12 @@ has no counterpart: here f_ep stays until `__fput()`.
 
 ## Results
 
-All 48 configurations come out as expected, see
+All 54 configurations come out as expected, see
 [`tla/RESULTS.txt`](tla/RESULTS.txt) and [`tla/traces/`](tla/traces/):
 
-- with every protection on, all properties hold in all 13 layouts and
-  every task gets through under weak fairness;
+- with every protection on, all properties hold in all 14 layouts, also
+  with the walks three levels deep, and every task gets through under
+  weak fairness;
 - head->lock around the add and the del (`ListExclusive`), the cmpxchg()
   that installs f_ep (`Registered`), the pin of list_file(), now also on
   the head (`NoUAF`: `__fput()` frees a listed head without it), the RCU

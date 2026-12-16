@@ -17,7 +17,7 @@ of the list, and the decision who frees the head.
 
 | Method | Directory | What it covers |
 |---|---|---|
-| TLA+ (TLC) | [`tla/`](tla/) | EPOLL_CTL_ADD (ep_ctl_lock(), the loop check's walk down under each ep->mtx and up under RCU, ep_attach_file(), list_file(), reverse_path_check(), clear_tfile_check_list() and unlist_file()), EPOLL_CTL_DEL (ep_remove() with epi_fget(), ep_remove_file()), close() of a watched file (`__fput()`, eventpoll_release() and eventpoll_release_file()) and of an eventpoll (ep_clear_and_put()), with the reference count of every file, kfree_rcu() of epitems and eventpolls and RCU readers, in 13 layouts |
+| TLA+ (TLC) | [`tla/`](tla/) | EPOLL_CTL_ADD (ep_ctl_lock(), the loop check's walk down under each ep->mtx and up under RCU, ep_attach_file(), list_file(), reverse_path_check(), clear_tfile_check_list() and unlist_file()), EPOLL_CTL_DEL (ep_remove() with epi_fget(), ep_remove_file()), close() of a watched file (`__fput()`, eventpoll_release() and eventpoll_release_file()) and of an eventpoll (ep_clear_and_put()), with the reference count of every file, kfree_rcu() of epitems and eventpolls and RCU readers, in 14 layouts |
 
 ## What is modelled
 
@@ -59,13 +59,14 @@ of the list, and the decision who frees the head.
 
 ## Results
 
-All 53 configurations come out as expected, see
+All 59 configurations come out as expected, see
 [`tla/RESULTS.txt`](tla/RESULTS.txt), the traces of the violations in
 [`tla/traces/`](tla/traces/), and the shared table in
 [`../README.md`](../README.md). In short:
 
-- with every protection on, all properties hold in all 13 layouts and
-  every task gets through under weak fairness;
+- with every protection on, all properties hold in all 14 layouts, also
+  with the walks three levels deep, and every task gets through under
+  weak fairness;
 - every lock, barrier and recheck is load-bearing but one: f_lock around
   eventpoll_release_file()'s look at the first epitem of its list
   (`no_release_lock` passes), since a concurrent ep_remove() bails in

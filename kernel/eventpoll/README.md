@@ -66,3 +66,7 @@ The layouts (in both specs):
 | `big` | an eventpoll added into a watched one while the files below it go away, are added back, and the watcher closes |
 | `close_all` | every file closed at once |
 | `churn` | ADD and DEL over and over, and close() of the file |
+| `wide` | two full checks one after the other on epnested_mutex, the second listing a file that a closing watcher is removed from, next to a DEL and close() of a file the first one listed |
+
+`big`, `wide`, `diamond` and `walk_close` also run with the walks
+three levels deep (`deep_*`).
