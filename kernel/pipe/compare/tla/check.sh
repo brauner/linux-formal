@@ -50,4 +50,6 @@ java -XX:+UseParallelGC -Xmx${TLC_HEAP:-4g} -Djava.io.tmpdir="$meta/tmp" -cp "$j
      -workers "$workers" -fp "$fp" $deadlock $lnc -checkpoint "${TLC_CHECKPOINT:-10}" $recover -metadir "$meta" \
      -config "$cfg.cfg" "$module.tla" 2>&1 | tee -a "logs/$cfg.log" | \
      grep -E 'Error|violated|Finished|states generated|distinct|Invariant|Temporal|is not|Deadlock|Assertion|Attempted|TLC threw|stack trace|Exception|EXCEPT|MC_|not enabled|line [0-9]+|resuming'
-echo "exit: ${PIPESTATUS[0]}  (full log: logs/$cfg.log)"
+rc=${PIPESTATUS[0]}
+echo "exit: $rc  (full log: logs/$cfg.log)"
+exit $rc
