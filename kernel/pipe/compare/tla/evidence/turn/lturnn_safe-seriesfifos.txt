@@ -1,0 +1,44 @@
+configuration lturnn_safe, model seriesfifos (see classify.md, F9)
+** Invariant NoBad is violated
+  1 Initial     [] max=2 r/w=3/1 rd:- wr:-
+    d1:d_begin r1:r_begin r2:r_begin w1:w_begin
+  2 Next        [] max=2 r/w=3/1 rd:- wr:-
+    w1 w_begin->w_lock
+  3 Next        [] max=2 r/w=3/1 rd:- wr:-
+    r2 r_begin->r_lock
+  4 Next        [] max=2 r/w=3/1 rd:- wr:-
+    r1 r_begin->r_lock
+  5 Next        [w1.1 w1.2] max=2 r/w=3/1 rd:- wr:-
+    w1 w_lock->post; w1 owes rd1,sigr
+  6 Next        [w1.1 w1.2] max=2 r/w=3/1 rd:- wr:-
+    d1 d_begin->d_lock
+  7 Next        [w1.1 w1.2] max=2 clm=1:d1 r/w=3/1 rd:- wr:-
+    d1 d_lock->post
+  8 Next        [w1.1 w1.2] max=2 clm=1:d1 cw r/w=3/1 rd:- wr:-
+    r1 r_lock->post
+  9 Next        [w1.1 w1.2] max=2 clm=1:d1 cw r/w=3/1 rd:- wr:-
+    r1 post->r_wait
+ 10 Next        [w1.1 w1.2] max=2 clm=1:d1 cw r/w=3/1 rd:- wr:-
+    r2 r_lock->post
+ 11 Next        [w1.1 w1.2] max=2 clm=1:d1 cw r/w=3/1 rd:- wr:-
+    d1 post->d_io
+ 12 Next        [w1.1 w1.2] max=2 clm=1:d1 cw r/w=3/1 rd:- wr:-
+    d1 d_io->d_relock
+ 13 Next        [w1.1 w1.2] max=2 turn=r1(kept) cw r/w=3/1 rd:- wr:-
+    d1 d_relock->post; d1 err=EIO; d1 owes sigD,turn
+ 14 Next        [w1.1 w1.2] max=2 turn=r1(kept) cw r/w=3/1 rd:- wr:-
+    d1 post->d_ret
+ 15 Next        [w1.1 w1.2] max=2 turn=r1(kept) cw r/w=3/1 rd:- wr:-
+    r1 r_wait->r_relock
+ 16 Next        [w1.1 w1.2] max=2 turn=r1(kept) cw r/w=3/1 rd:- wr:-
+    d1 d_ret->d_lock
+ 17 Next        [w1.1 w1.2] max=2 turn=r1(kept) cw r/w=3/1 rd:- wr:-
+    d1 d_lock->post
+ 18 Next        [w1.2] max=2 r/w=3/1 rd:- wr:-
+    r1 r_relock->post; r1 owes rd1,rdD,sigD,sigw
+ 19 Next        [w1.2] max=2 r/w=3/1 rd:- wr:-
+    d1 post->d_wait
+ 20 Next        [w1.2] max=2 r/w=3/1 rd:- wr:-
+    d1 d_wait->d_wrelock
+ 21 Next        [w1.2] max=2 clm=1:d1 r/w=3/1 rd:- wr:-
+    d1 d_wrelock->post; BAD turn-overtake

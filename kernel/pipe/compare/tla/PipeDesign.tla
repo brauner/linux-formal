@@ -509,7 +509,10 @@ W_Begin(t) ==
     /\ At(t, "w_begin") /\ Env("begin")
     /\ IF More(t) /\ ~L[t].kill THEN
           LET u == Units(t, L[t].nx, Role[t].n)
-          IN /\ L' = [L EXCEPT ![t].src = u, ![t].opu = u, ![t].nx = @ + Role[t].n,
+          \* without Track every unit is "x": a write that loops for ever
+          \* counts none, or nx would grow without a bound
+          IN /\ L' = [L EXCEPT ![t].src = u, ![t].opu = u,
+                               ![t].nx = IF Track \/ ~Role[t].loop THEN @ + Role[t].n ELSE @,
                                ![t].op = IF Role[t].loop THEN @ ELSE @ + 1,
                                ![t].retry = WRetry(t)]
              /\ Go(t, IF Role[t].ew = "pollfirst" THEN "e_poll" ELSE WRetry(t))

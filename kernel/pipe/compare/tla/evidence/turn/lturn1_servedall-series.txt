@@ -1,0 +1,117 @@
+configuration lturn1_servedall, model series (see classify.md, N9)
+** Temporal properties were violated
+** Back to state 33
+  1 Initial     [] max=1 r/w=3/1 rd:- wr:-
+    d1:d_begin r1:r_begin r2:r_begin w1:w_begin
+  2 Next        [] max=1 r/w=3/1 rd:- wr:-
+    d1 d_begin->d_lock
+  3 Next        [] max=1 r/w=3/1 rd:- wr:-
+    r1 r_begin->r_lock
+  4 Next        [] max=1 r/w=3/1 rd:- wr:-
+    w1 w_begin->w_lock
+  5 Next        [] max=1 r/w=3/1 rd:- wr:-
+    r2 r_begin->r_lock
+  6 Next        [x+] max=1 r/w=3/1 rd:- wr:-
+    w1 w_lock->post; w1 owes rd1,sigr
+  7 Next        [] max=1 r/w=3/1 rd:- wr:-
+    r2 r_lock->post; r2 owes sigw,wr1
+  8 Next        [] max=1 r/w=3/1 rd:- wr:-
+    w1 post->w_ret
+  9 Next        [] max=1 r/w=3/1 rd:- wr:-
+    w1 w_ret->w_begin
+ 10 Next        [] max=1 r/w=3/1 rd:- wr:-
+    w1 w_begin->w_lock
+ 11 Next        [] max=1 r/w=3/1 rd:- wr:-
+    d1 d_lock->post
+ 12 Next        [x+] max=1 r/w=3/1 rd:- wr:-
+    w1 w_lock->post; w1 owes rd1,sigr
+ 13 Next        [x+] max=1 r/w=3/1 rd:- wr:-
+    d1 post->d_wait
+ 14 Next        [x+] max=1 r/w=3/1 rd:- wr:-
+    w1 post->w_ret
+ 15 Next        [x+] max=1 r/w=3/1 rd:- wr:-
+    d1 d_wait->d_wrelock
+ 16 Next        [x+] max=1 clm=1:d1 r/w=3/1 rd:- wr:-
+    d1 d_wrelock->post
+ 17 Next        [x+] max=1 clm=1:d1 r/w=3/1 rd:- wr:-
+    d1 post->d_io
+ 18 Next        [x+] max=1 clm=1:d1 cw r/w=3/1 rd:- wr:-
+    r1 r_lock->post
+ 19 Next        [x+] max=1 clm=1:d1 cw r/w=3/1 rd:- wr:-
+    w1 w_ret->w_begin
+ 20 Next        [x+] max=1 clm=1:d1 cw r/w=3/1 rd:- wr:-
+    w1 w_begin->w_lock
+ 21 Next        [x+] max=1 clm=1:d1 cw r/w=3/1 rd:- wr:-
+    r1 post->r_wait
+ 22 Next        [x+] max=1 clm=1:d1 cw r/w=3/1 rd:r1 wr:-
+ 23 Next        [x+] max=1 clm=1:d1 cw r/w=3/1 rd:r1 wr:-
+    d1 d_io->d_relock
+ 24 Next        [] max=1 r/w=3/1 rd:r1 wr:-
+    d1 d_relock->post; d1 owes rdD
+ 25 Next        [] max=1 r/w=3/1 rd:- wr:-
+    d1 post->d_ret
+ 26 Next        [] max=1 r/w=3/1 rd:- wr:-
+    d1 d_ret->d_begin
+ 27 Next        [x+] max=1 r/w=3/1 rd:- wr:-
+    w1 w_lock->post; w1 owes rd1,sigr
+ 28 Next        [x+] max=1 r/w=3/1 rd:- wr:-
+    w1 post->w_ret
+ 29 Next        [x+] max=1 r/w=3/1 rd:- wr:-
+    w1 w_ret->w_begin
+ 30 Next        [x+] max=1 r/w=3/1 rd:- wr:-
+    r1 r_wait->r_relock
+ 31 Next        [x+] max=1 r/w=3/1 rd:- wr:-
+    d1 d_begin->d_lock
+ 32 Next        [x+] max=1 clm=1:d1 r/w=3/1 rd:- wr:-
+    d1 d_lock->post
+ 33 Next        [x+] max=1 clm=1:d1 cw r/w=3/1 rd:- wr:-
+    r1 r_relock->post
+ 34 Next        [x+] max=1 clm=1:d1 cw r/w=3/1 rd:- wr:-
+    r1 post->r_wait
+ 35 Next        [x+] max=1 clm=1:d1 cw r/w=3/1 rd:r1 wr:-
+ 36 Next        [x+] max=1 clm=1:d1 cw r/w=3/1 rd:r1 wr:-
+    d1 post->d_io
+ 37 Next        [x+] max=1 clm=1:d1 cw r/w=3/1 rd:r1 wr:-
+    w1 w_begin->w_lock
+ 38 Next        [x+] max=1 clm=1:d1 cw r/w=3/1 rd:r1 wr:-
+    r2 post->r_ret
+ 39 Next        [x+] max=1 clm=1:d1 cw r/w=3/1 rd:r1 wr:-
+    d1 d_io->d_relock
+ 40 Next        [x+] max=1 clm=1:d1 cw r/w=3/1 rd:r1 wr:-
+    r2 r_ret->r_begin
+ 41 Next        [] max=1 r/w=3/1 rd:r1 wr:-
+    d1 d_relock->post; d1 owes rdD
+ 42 Next        [] max=1 r/w=3/1 rd:- wr:-
+    d1 post->d_ret
+ 43 Next        [] max=1 r/w=3/1 rd:- wr:-
+    r1 r_wait->r_relock
+ 44 Next        [x+] max=1 r/w=3/1 rd:- wr:-
+    w1 w_lock->post; w1 owes rd1,sigr
+ 45 Next        [x+] max=1 r/w=3/1 rd:- wr:-
+    d1 d_ret->d_begin
+ 46 Next        [x+] max=1 r/w=3/1 rd:- wr:-
+    r2 r_begin->r_lock
+ 47 Next        [x+] max=1 r/w=3/1 rd:- wr:-
+    w1 post->w_ret
+ 48 Next        [x+] max=1 r/w=3/1 rd:- wr:-
+    w1 w_ret->w_begin
+ 49 Next        [x+] max=1 r/w=3/1 rd:- wr:-
+    d1 d_begin->d_lock
+ 50 Next        [] max=1 r/w=3/1 rd:- wr:-
+    r2 r_lock->post; r2 owes sigw,wr1
+ 51 Next        [] max=1 r/w=3/1 rd:- wr:-
+    d1 d_lock->post
+ 52 Next        [] max=1 r/w=3/1 rd:- wr:-
+    w1 w_begin->w_lock
+ 53 Next        [x+] max=1 r/w=3/1 rd:- wr:-
+    w1 w_lock->post; w1 owes rd1,sigr
+ 54 Next        [x+] max=1 r/w=3/1 rd:- wr:-
+    w1 post->w_ret
+ 55 Next        [x+] max=1 r/w=3/1 rd:- wr:-
+    w1 w_ret->w_begin
+ 56 Next        [x+] max=1 r/w=3/1 rd:- wr:-
+    d1 post->d_wait
+ 57 Next        [x+] max=1 r/w=3/1 rd:- wr:-
+    d1 d_wait->d_wrelock
+ 58 Next        [x+] max=1 clm=1:d1 r/w=3/1 rd:- wr:-
+    d1 d_wrelock->post

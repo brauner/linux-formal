@@ -1,0 +1,42 @@
+configuration feedrelu_safe, model series (see classify.md, F8)
+** Invariant Claims is violated
+  1 Initial     [] max=2 r/w=2/1 rd:- wr:-
+    f1:f_begin r1:r_begin s1:s_begin
+  2 Next        [] max=2 r/w=2/1 rd:- wr:-
+    f1 f_begin->f_lock
+  3 Next        [] max=2 r/w=2/1 rd:- wr:-
+    s1 s_begin->s_lock
+  4 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
+    f1 f_lock->post
+  5 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
+    f1 post->f_read
+  6 Next        [] max=0 rsv=2 r/w=2/1 rd:- wr:-
+    f1 f_read->f_link
+  7 Next        [f1.1] max=2 r/w=2/1 rd:- wr:-
+    f1 f_link->post; f1 owes rd1,sigr
+  8 Next        [f1.1] max=2 r/w=2/1 rd:- wr:-
+    f1 post->f_ret
+  9 Next        [f1.1] max=2 r/w=2/1 rd:- wr:-
+    f1 f_ret->f_begin
+ 10 Next        [f1.1] max=2 r/w=2/1 rd:- wr:-
+    f1 f_begin->f_lock
+ 11 Next        [f1.1] max=1 rsv=1 r/w=2/1 rd:- wr:-
+    f1 f_lock->post
+ 12 Next        [f1.1] max=1 rsv=1 r/w=2/1 rd:- wr:-
+    f1 post->f_read
+ 13 Next        [f1.1] max=1 rsv=1 r/w=2/1 rd:- wr:-
+    f1 f_read->f_link
+ 14 Next        [f1.1 | f1.2] max=2 r/w=2/1 rd:- wr:-
+    f1 f_link->post; f1 owes rd1,sigr
+ 15 Next        [f1.2] max=2 r/w=2/1 rd:- wr:-
+    s1 s_lock->post; s1 owes sigw,wr1
+ 16 Next        [f1.2] max=2 r/w=2/1 rd:- wr:-
+    s1 post->s_rel
+ 17 Next        [f1.2] max=2 r/w=2/1 rd:- wr:-
+    r1 r_begin->r_lock
+ 18 Next        [f1.2] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
+    r1 r_lock->post
+ 19 Next        [f1.2] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
+    s1 s_rel->s_rellock
+ 20 Next        [] max=2 clm=1:r1 r/w=2/1 rd:- wr:-
+    s1 s_rellock->post; s1 owes sigw,wr1

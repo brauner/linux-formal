@@ -9,7 +9,8 @@ what userspace sees, and where they break something mainline guarantees:
   ->write_iter() of a splice() out of the pipe and getting vmsplice()'s
   pages, as the code holds it. Line numbers in its comments are those of
   55b53566aca7.
-- `PipeSeries.tla`: work.pipe.mutex.legible a5847e22f0ed, the actions of
+- `PipeSeries.tla`: the series, df92a697492d now (see "The single
+  series" below), the actions of
   [`../../unlocked-io/tla/Pipe.tla`](../../unlocked-io/tla/README.md).
 - `PipeDesign.tla`: the spinlock design on top of it, the actions of
   [`../../spinlock/tla/PipeSpin.tla`](../../spinlock/tla/README.md).
@@ -487,24 +488,294 @@ Results (the classes are in classify.md):
   read can starve next to a splice() that keeps failing and is retried
   at once, in the series before and after the fixes and in the design,
   not in mainline (`iourc_c1`, evidence/turn/iourc_c1-series.txt).
+  io_uring bounds its retries, see "io_uring's retries" below.
+
+## The single series
+
+The series is one series now, df92a697492d: the claims and the rest of
+the series as above, the wakeups after the unlock, turns in arrival
+order, the head a call remembers, and the pipe lock as a spinlock on top
+of all of that. `series/` is that series without the spinlock (the
+pipe mutex), `seriesspin/`, `seriesspinf/` and `seriesspinb/` add the
+spinlock. What changed since r6, as the model has it, follows. The
+switches stay, so the variants of the steps in between can still be
+made, and those that ran keep their results in RESULTS-<variant>.txt.
+
+pipe_release() takes the pipe lock to drop the counts and to wake and
+signal both sides, as mainline does. The model's `Release` was always
+one step, so nothing changes there. A release has no place in the order
+of arrival of a lock that keeps it (`LOCK_FIFO`): it can go ahead of a
+task that queued for the lock first, which only adds interleavings.
+
+### Wakeups after the unlock
+
+- `DEFER`: the wakeups of claims, turns and reservations are owed until
+  the unlock (pipe->wake_pending). The step of the hold records them,
+  the task does them in its step after the unlock (`post`), and the
+  others may run in between. SIGIO to the readers is decided when the
+  claim ends (`UnclW`), not at the end of the hold: a hand-over or a
+  claim later in the same hold doesn't take it back.
+- `COALESCE`: an owed wakeup of rd_wait goes if the hold claimed the
+  tail again, and the mark (claim_waiters) stays.
+- `QUIET`: the same if the hold handed the tail over and wakes the next
+  turn by name. `QUIET_SIG` drops the SIGIO with it, as a prototype did
+  (Q7 in classify.md). With turns in arrival order the tail is handed
+  over at the unlock, which wakes the next turn by name in place of the
+  owed wakeup itself, so `QUIET` has nothing to do there
+  (`eturn_witness_quiet` passes).
+- `TARGET`: a hand-over wakes only the task it names, by
+  wake_up_process() ("turn" in `Post`). `RDSIG` FALSE sends no SIGIO
+  with the wakeup an unclaim owes, as a control (`seriesspinx/`).
+
+`seriesw/` added these to the series at c0d1a8d852ea, and no verdict
+differed from the series' (RESULTS-seriesw.txt). So `seriesw3/` (`DEFER`
+alone) and `seriesw4/` (with `COALESCE` and `QUIET`), made to tell which
+of them a difference came from, never ran.
+
+### Turns in arrival order
+
+A task that has to sleep because the tail is claimed queues one entry
+(`tq`, `Ask`, pipe_ask_turn()). The entry stays where it is while the
+task sleeps and wakes up for a tail claimed again, and goes when its
+task stops sleeping for a claimed tail (`LineWait`, `Leave`): the tail
+was free, the pipe was empty (a read then waits for data in mainline's
+exclusive wait, without an entry, `RdWaitOK`), or a signal or a fatal
+signal ended the wait. Every look of a task in line marks the claim
+(claim_waiters), on an empty pipe too, as pipe_claimed() does
+(`LineMark`). Nobody asks for a free turn any more (`TurnFree`).
+
+At the unlock, when a claim or a turn ended in that lock hold with a
+mark, the tail isn't claimed again and data is left, the first in line
+gets the tail (pipe_hand_over() in __pipe_unlock_wake()). The grant
+marks its wait entry done (WQ_FLAG_DONE) and takes it out of the line,
+the tail is kept for it (`ho`, PIPE_CLAIM_HANDOFF) and it is woken by
+name after the unlock. The other waiters stay asleep, the mark stays and
+so does SIGIO. Otherwise the whole line is woken as before.
+
+An entry in line has a wake function of its own (pipe_turn_wake()). It
+does nothing for a wakeup with a poll key, the ones for data or room.
+Only the wakeups without a key wake it: a claim or a turn that ended
+without a hand-over, and a reader or writer count that changed. A task
+whose entry was taken out of the line only gets the wakeup by name
+(`Asleep2`).
+
+`TURN_ENTRY`: whose turn it is lives in the waiter's own wait entry
+(`gd`, `Owns`), there is no pipe->claim_next. A waiter looks at its own
+entry first: done means the turn is its (it doesn't call pipe_claimed()
+then, so it leaves no mark), then not claimed means a free tail, then a
+signal means it drops out (`LineOK`, `LineLook`). HANDOFF is a claim for
+everybody (`ClaimedFor`). Its relock ends the turn with pipe_unclaim()
+(`EndTurn`), and a task that drops out decides on its own entry too: not
+done, the entry goes; done, it takes the lock and ends the turn, and its
+unlock hands the tail on. Without `TURN_ENTRY` the turn is
+pipe->claim_next (`cnext`) and pipe_claimed() makes an exception for the
+task it names. The two describe the same states.
+
+`seriesfifo/` was that with claim_next, on the series at c0d1a8d852ea
+with the wakeups after the unlock. `seriesfifos/` handed the tail over
+where the single slot did (`FIFO_TURN` "site"): at the end of a
+claimer's call (`Grant`) and when a task that got the tail drops out
+(`T_Drop`), F9 in classify.md. `seriesfifon/` was `seriesfifo/` without
+the pass-on of an exclusive wakeup that isn't used (`FIX_PASS_ON`), as a
+control. Without it a reader that was woken alone and leaves data behind
+doesn't wake the next sleeper for data, which stays asleep: `lrd_live`,
+`lrd_fixed`, `lpass2_live` and `lpass2_fixed` failed there
+(evidence/turn/lrd_live-seriesfifon.txt) and held in `seriesfifo/`.
+`lpass_live` and `lpass_fixed` held in both, and so did `lpass31_live`
+and `lpass31_data`: with one slot the writer wakes the sleeper after
+every write, so they don't need the pass-on.
+
+New checks: `TurnQueued` (a queued task is in its call, once, and isn't
+the one whose turn it is), `TurnOrder` (the tail goes to the first in
+line), turn-overtake in `NoBad` (after a claim or turn ended with data
+left and the whole line was woken, a task in line takes the tail ahead
+of one before it), `NeverTurnRace` (the whole line woken with data
+left), `GrantSane` (one waiter at most has the turn, only while the tail
+is kept for it), `HandoffBacked` (a tail kept for someone has a waiter
+whose entry is done, and that waiter is awake or its wakeup by name is
+still owed), `TurnServed` with `TW` (every sleeper for a claimed tail
+gets through or gets its turn) and `DataServed` (every sleeper for data
+is woken). `TurnHeld` and `HandoffSane` look at the waiters whose entry
+is done. `NoLostWakeup` looks at a sleeper in line as waiting for its
+turn and at a sleeper for data as waiting for data (`WaitFor`). Layouts:
+
+- `lturnk`: a read that may be killed, one that takes signals.
+- `lturnn`, `lturnt`, `lturnz`, `lturnx`, `lturnn2`, `lturnt2`: the
+  first turn goes to a task that claims nothing: a read into memory that
+  is there, tee(), F_SETPIPE_SZ, /dev/fuse.
+- `lturn1` (a write, a splice() out of the pipe and two reads, for ever)
+  and `lpass31` (two reads that may fault, so claim, and a read that
+  sleeps for data, for ever), with one slot and writes of 1 unit. A
+  write that loops for ever without `Track` counts no units (`nx` in
+  `W_Begin`): the count grew without a bound, and with it these layouts.
+
+The liveness configurations check the temporal properties once, at the
+end (`-lncheck final` in check.sh). TLC otherwise checks them again and
+again while it explores, each time on the whole graph so far.
+
+### Why a sleeper in line gets its turn
+
+What `TurnServed` checks, with claimers that come back for ever
+(`lturn1`), follows from three things:
+
+- A task sleeps for a claimed tail only in line, and its entry keeps its
+  place until the task gets the tail, gives up, or the pipe has nothing
+  left for it.
+- Every end of a claim or a turn with data left and someone in line ends
+  in a grant at the unlock: the first in line gets the tail, its entry
+  is marked done and taken out of the line, and it is woken by name.
+  Nobody can take the tail in between, HANDOFF is a claim for everybody
+  but the waiter whose entry is done. A claim ends when its copy is done
+  and a turn when its task takes the tail or gives up, and faults and
+  I/O end.
+- A claimer that comes back finds the tail claimed or kept for someone,
+  so it queues behind those that are in line already. So the task at
+  place k in line gets the tail after at most k grants.
+
+If a claim or a turn ends with nothing left in the pipe nobody is
+granted. Everyone in line is woken, they wait for data in mainline's
+exclusive wait, and who gets the data that comes next is a race, as in
+mainline (`DataServed` checks that such a sleeper is woken).
+`NeverTurnRace` checks that the whole line is never woken while data is
+left. That is by design: the turns stay as they are, and an empty pipe
+is the race for new data, as in mainline, with a fair lock or without
+(N9 in classify.md).
+
+### The head a call remembers
+
+A consumer remembers the head and takes nothing past it for the rest of
+the call (`RHEAD`). A read remembers it the first time it lets go of the
+pipe lock: a fault or a confirm on the way to the batch path, a release
+of a buffer whose ->release() may sleep, the copy of a loss record. It
+goes on through the batch path after that. A splice() out of the pipe,
+the generic splice and vmsplice() to memory remember it at their first
+take (splice_from_pipe_next()). That replaces pipe_tail_bytes() and its
+byte caps (`TailBytes`), the merge into the last buffer included.
+F_SETPIPE_SZ keeps head and tail, so the head a call remembers stays
+good across a resize, and so does the one a read had before a release
+(`SvNext`).
+
+The model counts the buffers up to the remembered head (`rh`). Every
+step that takes buffers out counts them down (`Removed()`), and the
+calls stop there in `RLoop` (the claim batch too), `DHas` and `SFeed`
+(`RhLeft()`). A call that stops at its head with data behind it is
+"capstop" (`NeverCapStop`).
+
+The check: with `Track` every buffer gets an id when it comes in
+(`NewIds()` in `Commit()`, a merge keeps it), and a call remembers the
+id of the last buffer with its head (`rmax`). cap-overrun (in `NoBad`):
+a capped call takes something from a buffer with a larger id, or a step
+makes it claim one. A claim the call already holds may count from a
+tail that moved on while it releases a buffer without the lock
+(`CLAIM_DROP` "clamp", see r6). That covers buffers it doesn't take, so
+it doesn't count. A read that ignores its head fails the check in 16
+steps (evidence/head/rhm_safe-mutation.txt), and a splice() out of the
+pipe next to it passes.
+
+Layouts `rhm` (writes that merge into the last buffer next to a read
+that may fault), `rhd` (a splice() out of the pipe), `rhu` (vmsplice()
+to memory next to an SMC socket's splice()s), `rhz1` and `rhz2`
+(F_SETPIPE_SZ to more and to fewer slots next to a read that may fault).
+`seriesrh/` was `seriesfifo/` with the head.
+
+### The feed
+
+Role `s`: splice() to /dev/null, which stands for the actors of
+__splice_from_pipe() (splice_from_pipe_feed()), and vmsplice() to memory
+whose copies don't fault (`um`, pipe_feed_user()). With the lock held it
+takes the buffers at the tail one at a time. A used-up buffer whose
+->release() may sleep (`sl`) leaves the ring and is released with the
+lock dropped (splice_release_tail(), `SRelTail`, `s_rel`). After that
+the feed goes back to splice_from_pipe_next(), which looks at the claim
+first, or ends the call if it is done (`FEED_HANDBACK`). 3db2cd439e7e
+went on with whatever buffer was at the tail, claimed or not (F8 in
+classify.md). Layouts `feedrel`, `feedrelu` (`um`) and `lfeedrel`.
+
+## The pipe lock as a spinlock
+
+`seriesspin/`, `seriesspinf/` and `seriesspinb/` are the series with the
+pipe lock as a spinlock_t, the end of the single series (4908b6f93d66 on
+b4fe70083e45, and df92a697492d). The switches:
+
+- `SLEEPLOCK` FALSE and `SPIN`: nothing sleeps with the lock held, and
+  the watch queue posts with the pipe lock held, `y_post` is a lock
+  step.
+- The lock is taken in any order, as the configuration says
+  (`LOCK_FIFO`): a test-and-set lock and the pv qspinlock may do that,
+  and for the safety checks it covers the order of arrival too.
+  `seriesspinf/` takes it in the order of arrival, as the native
+  qspinlock does, and runs the liveness configurations only.
+- `HOLD_BYTES`: a read copies at most that much with the lock held and
+  the rest through claims, as after a fault (`RLoop`). A read whose
+  memory doesn't fault then copies without the lock in a step of its own
+  (`R_FCopyTask`). A hold that has room for more of a write than that
+  copies none of it with the lock held: the write takes the way of a
+  fault at the first page of the hold, a reservation round (`WBound`,
+  `WFault`).
+- `HOLD_BUFS` (`seriesspinb/`): a hold walks at most that many buffers.
+  That bounds every reservation (a write's round, splice() and
+  vmsplice() into the pipe), the batch of a splice() out of the pipe,
+  and tee() and splice() between pipes per call (`BufsCap`). A consumer
+  that lets go of the lock still ends at the head it remembered.
+- `HOLD_REL`: past that many released buffers in a hold the feed lets go
+  of the lock once and goes back to splice_from_pipe_next()
+  (`s_hrelock`), as a splice() out of the pipe does after
+  PIPE_HOLD_RELEASE.
+- `KILLABLE` FALSE: nothing waits for the lock killably.
+
+The kernel's bounds are 64 KiB, 256 buffers and 32 releases. The model
+has `HOLD_BYTES` 1, `HOLD_REL` 1 and, in `seriesspinb/`, `HOLD_BUFS` 1,
+so that they bite in pipes of two slots. Witnesses (`SAW`):
+`NeverCoalesce` and `NeverRewake` (`lclaim`), `NeverTurnWake` (`eturn`),
+`NeverBoundSplit` and `NeverBoundSeen` (`dry`, `seriesspinb/`). A write
+that fits but that `HOLD_BUFS` keeps from going in in one round is
+marked (`bs`) and split, so `WholeWrite` looks only at the writes that
+need at most `HOLD_BUFS` slots (B7 in classify.md).
+
+New layouts and checks for SIGIO:
+- `lasync`: a reader that may fault next to an O_NONBLOCK reader with
+  O_ASYNC that waits for SIGIO, `NoLostWakeup`.
+- `asyncho`: an O_ASYNC reader turned away by a claim that is handed
+  over. sigio-lost (in `NoBad`): a hold that ends a claim with data left
+  at the unclaim, and doesn't end with the tail claimed again, sends
+  SIGIO to such a reader, at once or after the unlock.
+
+## io_uring's retries
+
+io_uring reads a pipe with IOCB_NOWAIT, arms a poll on -EAGAIN and
+issues the read again when woken. It bounds that: after APOLL_MAX_RETRY
+arms the read goes to io-wq, where it blocks and asks for its turn like
+any read. Role `rb`: a read that doesn't block blocks after that many
+-EAGAIN in a call (0: never), `iou`: woken, an EPOLLET wait issues the
+read again without looking at the mask (io_uring's oneshot poll). Layout
+`iourcb` is `iourc` with `rb` 2 and `iou`. `iourc` stays for a file that
+is O_NONBLOCK or a read with RWF_NOWAIT, which io_uring ends with
+-EAGAIN after the retries (C2 in classify.md).
 
 ## Performance changes
 
-`seriesb2/` is the series (with `R6`) and `B2`, a performance prototype
+`seriesb2/` was the series (with `R6`) and `B2`, a performance prototype
 for vmsplice() on 5b05601c80d9: after wait_for_space(), want =
 min(pages, pipe_room()); if get_user_pages_fast_only() gets all of them
 (a free choice of the model) they are linked in the same lock hold,
 without a reservation, and only a short call leaves the nospace mark and
 calls pipe_end_reserve(); otherwise the call reserves want slots and goes
-on as before (`VFast`, `VReserveF` in PipeSeries.tla). gen-cfgs.py writes
-every configuration of the series whose layout has a vmsplice() (vms,
-vmsf, short, lshort, lvms, lvmsr, starvev, calmv, calmwv, and lepoll and
-lpoll, which only `series/` and `seriesb2/` have, see `BIGOK`), and
-`diff.py series seriesb2` compares them. No outcome or verdict differs,
-and `lepoll_fixed` and `lpoll_fixed` (`NoLostWakeup` with an EPOLLET and
-a poll() writer next to reservations and a vmsplice()) hold with B2.
-Neither has a task that r6 changes, so they hold for B2 on the series
-before r6 too; the series itself doesn't run them.
+on as before (`VFast`, `VReserveF` in PipeSeries.tla). It ran every
+configuration of the series whose layout has a vmsplice() (vms, vmsf,
+short, lshort, lvms, lvmsr, starvev, calmv, calmwv, lepoll and lpoll),
+and `diff.py series seriesb2` compared them. No outcome or verdict
+differed (RESULTS-seriesb2.txt). B2 is part of the single series now
+(`B2` in `SERIES` in gen-cfgs.py).
+
+`lepoll_fixed` and `lpoll_fixed` (`NoLostWakeup` with a write() that
+waits for room with EPOLLET or poll(), next to reservations and a
+vmsplice()) ran on `seriesb2/` only, because no task in them was one
+that r6 changed. They run on `series/`, `seriesspin/`, `seriesspinf/`
+and `seriesspinb/` now (`BIGOK`), every variant of the single series but
+the SIGIO control. The wakeups after the unlock, coalesced and handed
+over quietly, and the bounded holds of the spinlock change when such a
+waiter is woken, and a waiter with EPOLLET that misses a wakeup sleeps
+although there is room. A prototype before B2 lost such an edge.
 
 pf-A2 (a task whose last copy faulted skips the copy with page faults
 disabled) needs no switch: the series model already lets every copy of a
@@ -550,14 +821,19 @@ layouts of kernel/pipe/mainline that unlocked-io doesn't have:
   (`starve_wf`, `calmw_fifo`, ...): F5 and its controls with the three
   locks, the invariants, `NoLostWakeup`, the fairness checks, and in the
   base model the witnesses that need none of PipeMain's places;
-- in `series/` and `design/`, every configuration of the focused model
-  with every protection on, under its name there.
+- in `series/`, its variants and `design/`, every configuration of the
+  focused model with every protection on, under its name there; those of
+  the two layouts for poll() only in `series/`, `seriesspin/`,
+  `seriesspinf/` and `seriesspinb/` (`BIGOK`, see Performance changes).
 
 ## Checks of the models
 
-- `series/` gives every configuration of unlocked-io the same verdict and
-  every pass the same number of states, and `design/` those of the
-  spinlock model: the shared module changes nothing.
+- When this directory was made (7066ff4), `series/` gave every
+  configuration of unlocked-io the same verdict and every pass the same
+  number of states, and `design/` those of the spinlock model: the
+  shared module changed nothing. From r5 on `series/` has `R5`, from r6
+  on `R6` too, and both change counts. What `series/` gives now is in
+  RESULTS-series.txt.
 - `base/` gives kernel/pipe/mainline's configurations the verdicts they
   have there, 91 of its 97; the other six are witnesses of its own
   bookkeeping of wakeups.

@@ -125,6 +125,59 @@ CONSTANTS
                         \* what is left of the batch, which ends the claim
                         \* when nothing is left (pipe_unclaim() after the
                         \* relock writes 0 over whatever is there then)
+    KILLABLE,           \* a wait for the pipe lock gives up when the task is
+                        \* killed (mutex_lock_killable()); FALSE: it can't
+                        \* fail, a spinlock
+    DEFER,              \* the wakeups of claims, turns and reservations are
+                        \* owed until the unlock and done after it
+                        \* (pipe->wake_pending), SIGIO decided under the lock
+    COALESCE,           \* with DEFER: an owed wakeup of rd_wait goes if the
+                        \* same hold claimed the tail again; the mark
+                        \* (claim_waiters) stays
+    QUIET,              \* with DEFER: the same if the hold handed the tail
+                        \* over to a task it wakes by name
+    QUIET_SIG,          \* with QUIET: the SIGIO the unclaim decided goes too
+                        \* (the prototype); FALSE: only the wakeup of rd_wait
+    TARGET,             \* with DEFER: a hand-over wakes only claim_next, by
+                        \* name, not all of rd_wait
+    HOLD_BYTES,         \* a read copies at most this many units with the
+                        \* lock held, the rest through claims; a hold with
+                        \* room for more of a write than this copies none
+                        \* of it with the lock held but reserves; 0: no bound
+    HOLD_BUFS,          \* at most this many buffers per hold: a batch of a
+                        \* splice() out of the pipe, a reservation, a tee()
+                        \* call; pipe_tail_bytes() walks no further; 0: none
+    SPIN,               \* the pipe lock is a spinlock, which the watch queue
+                        \* posts with as well
+    RDSIG,              \* with DEFER: SIGIO to the readers decided under the
+                        \* lock when an unclaim owes its wakeup
+                        \* (PIPE_WAKE_RDSIG); FALSE: the owed wakeup sends none
+    RHEAD,              \* a call remembers the head when it first takes
+                        \* something and takes no buffer past it (count rh);
+                        \* F_SETPIPE_SZ keeps head and tail; FALSE: byte caps
+                        \* (pipe_tail_bytes()) and a resize renumbers
+    FEED_HANDBACK,      \* a feed (role "s") that released the buffer at the
+                        \* tail with the lock dropped goes back to
+                        \* splice_from_pipe_next(); FALSE: on at the tail
+                        \* (3db2cd439e7e)
+    HOLD_REL,           \* a feed walks at most this many buffers per hold,
+                        \* then lets go of the lock once; 0: no bound
+    SAW,                \* with DEFER: h.saw records what the witnesses look
+                        \* for (a coalesced or quiet wakeup, a turn woken by
+                        \* name, a mark kept by a coalesce that wakes later)
+    FIFO_TURN,          \* with CLAIM_TURN, "unlock" or "site": every sleeper
+                        \* for a claimed tail is in line (tq) in arrival
+                        \* order, and the first in line gets the tail at the
+                        \* unlock that ends a claim or turn ("unlock") or at
+                        \* pipe_hand_over() ("site"); "none": one slot,
+                        \* claim_next, for whoever asks first
+    TURN_ENTRY,         \* with FIFO_TURN "unlock": the grant marks the wait
+                        \* entry of the first in line done as it takes it out
+                        \* of the line (WQ_FLAG_DONE), there is no
+                        \* claim_next; HANDOFF is claimed for everybody and
+                        \* a waiter looks at its own entry first
+    TW,                 \* L.tw: a sleeper for a claimed tail that hasn't got
+                        \* through or its turn yet, for TurnServed
     ASK_IN_WAIT,        \* with CLAIM_TURN: a sleeper that finds the tail
                         \* claimed and nobody's turn leaves its wait to ask
     ALONE               \* a task whose own environment steps all happen
@@ -148,6 +201,7 @@ vars == <<pc, L, p, q, ev, sg, h, tog, mq, obs>>
 
 NoTask == "-"
 Min(a, b) == IF a < b THEN a ELSE b
+Max0(n) == IF n > 0 THEN n ELSE 0
 Range(s) == {s[i] : i \in DOMAIN s}
 CeilDiv(a, b) == (a + b - 1) \div b
 PIPE_DEF_BUFFERS == 16
@@ -173,6 +227,10 @@ Cat(ss) == IF ss = <<>> THEN <<>> ELSE Head(ss) \o Cat(Tail(ss))
 (*   src   the units the source of a splice into the pipe has             *)
 (*   sock  the source is a socket with ->splice_read(): all the room       *)
 (*   kill  the task may get a fatal signal                                 *)
+(*   rb    a read that doesn't block blocks after this many -EAGAIN in a   *)
+(*         call (io_uring: APOLL_MAX_RETRY poll arms, then io-wq); 0: never *)
+(*   iou   woken, an EPOLLET wait issues the read again without looking at *)
+(*         the mask (io_uring's oneshot poll arm)                          *)
 (*   loop  the task never stops                                            *)
 (***************************************************************************)
 Kinds == {"w", "r", "d", "f", "v", "t", "z"}
@@ -180,7 +238,7 @@ RoleOK == \A t \in Tasks : Role[t].k \in Kinds
 
 \* /dev/fuse takes from the read end; FIONREAD asks on a read end and
 \* F_GETPIPE_SZ on a write end (either works in the kernel).
-ReadEnd(t) == Role[t].k \in {"r", "d", "x", "n", "k"}
+ReadEnd(t) == Role[t].k \in {"r", "d", "x", "n", "k", "s"}
 WriteEnd(t) == Role[t].k \in {"w", "f", "v", "t", "z", "g", "y"}
 
 \* A unit of data: who made it and its number, or just "x".
@@ -208,15 +266,15 @@ Units(t, from, n) == [i \in 1..n |-> Unit(t, from + i)]
 \* socket's: lock_sock()), made by a splice() into the pipe whose role has
 \* sm.
 Buf(d, m) == [d |-> d, sp |-> PG - Len(d), m |-> m, k |-> FALSE, ce |-> FALSE, wh |-> FALSE,
-              ls |-> FALSE, cs |-> FALSE, sl |-> FALSE]
+              ls |-> FALSE, cs |-> FALSE, sl |-> FALSE, id |-> 0]
 PBuf(d) == [d |-> d, sp |-> PG - Len(d), m |-> FALSE, k |-> TRUE, ce |-> FALSE, wh |-> FALSE,
-            ls |-> FALSE, cs |-> FALSE, sl |-> FALSE]
+            ls |-> FALSE, cs |-> FALSE, sl |-> FALSE, id |-> 0]
 CBuf(d) == [d |-> d, sp |-> PG - Len(d), m |-> FALSE, k |-> FALSE, ce |-> TRUE, wh |-> FALSE,
-            ls |-> FALSE, cs |-> TRUE, sl |-> FALSE]
+            ls |-> FALSE, cs |-> TRUE, sl |-> FALSE, id |-> 0]
 SBuf(d) == [d |-> d, sp |-> PG - Len(d), m |-> FALSE, k |-> FALSE, ce |-> FALSE, wh |-> FALSE,
-            ls |-> FALSE, cs |-> TRUE, sl |-> FALSE]
+            ls |-> FALSE, cs |-> TRUE, sl |-> FALSE, id |-> 0]
 WBuf(d) == [d |-> d, sp |-> PG - Len(d), m |-> FALSE, k |-> FALSE, ce |-> FALSE, wh |-> TRUE,
-            ls |-> FALSE, cs |-> FALSE, sl |-> FALSE]
+            ls |-> FALSE, cs |-> FALSE, sl |-> FALSE, id |-> 0]
 MBuf(d) == [Buf(d, FALSE) EXCEPT !.sl = TRUE]
 ClearCs(r, n) == [i \in DOMAIN r |-> IF i <= n THEN [r[i] EXCEPT !.cs = FALSE] ELSE r[i]]
 SetMin(S) == CHOOSE x \in S : \A y \in S : x <= y
@@ -238,29 +296,90 @@ ClaimedMark(pp) ==
 \* The turn at a claimed tail (CLAIM_TURN, the series only): cnext is the
 \* task that gets the tail next (pipe->claim_next), ho says the tail is kept
 \* for it (pipe->claimed == PIPE_CLAIM_HANDOFF, which claims no buffers).
-\* pipe_claimed() as t sees it: a claim, or a tail kept for someone else.
-ClaimedFor(pp, t) == pp.clm > 0 \/ (pp.ho /\ pp.cnext # t)
+\* TURN_ENTRY: no cnext; gd holds the tasks whose wait entry the grant
+\* marked done, and a task looks only at its own (Owns).
+Owns(pp, t) == IF TURN_ENTRY THEN t \in pp.gd ELSE pp.cnext = t
+\* pipe_claimed() as t sees it: a claim, or a tail kept for someone else;
+\* with TURN_ENTRY a tail kept for anyone, t included.
+ClaimedFor(pp, t) == pp.clm > 0 \/ (pp.ho /\ (TURN_ENTRY \/ pp.cnext # t))
 ReadableFor(pp, t) == IF ~Empty(pp) THEN ~ClaimedFor(pp, t) ELSE pp.writers = 0
 MarkFor(pp, t) == IF ClaimedFor(pp, t) /\ FIX_CLAIM_MARK THEN [pp EXCEPT !.cw = TRUE] ELSE pp
-\* With ASK_IN_WAIT a sleeper also leaves its wait to ask for the turn.
-TurnFree(pp) == CLAIM_TURN # "none" /\ ASK_IN_WAIT /\ pp.clm > 0 /\ pp.cnext = NoTask
+\* With ASK_IN_WAIT a sleeper also leaves its wait to ask for the turn
+\* (none with FIFO_TURN: its entry stays queued).
+TurnFree(pp) == FIFO_TURN = "none" /\ CLAIM_TURN # "none" /\ ASK_IN_WAIT /\ pp.clm > 0 /\ pp.cnext = NoTask
 \* pipe_ask_turn(), right before the unlock of a sleep for a claimed tail.
-Ask(pp, t) == IF CLAIM_TURN # "none" /\ pp.clm > 0 /\ pp.cnext = NoTask
-              THEN [pp EXCEPT !.cnext = t] ELSE pp
+\* FIFO_TURN: a turn entry at the end of the queue, once, which stays
+\* queued across the retries of the call.
+Ask(pp, t) ==
+    IF FIFO_TURN # "none"
+    THEN IF CLAIM_TURN # "none" /\ ClaimedFor(pp, t) /\ ~Owns(pp, t) /\ t \notin Range(pp.tq)
+         THEN [pp EXCEPT !.tq = Append(@, t)] ELSE pp
+    ELSE IF CLAIM_TURN # "none" /\ pp.clm > 0 /\ pp.cnext = NoTask
+         THEN [pp EXCEPT !.cnext = t] ELSE pp
+\* The entry of a task that stops waiting: it got through, or left.
+Leave(pp, t) == IF FIFO_TURN # "none" THEN [pp EXCEPT !.tq = SelectSeq(@, LAMBDA x : x # t)] ELSE pp
+\* In line: queued, or the turn is kept for it.
+InLine(pp, t) == FIFO_TURN # "none" /\ (t \in Range(pp.tq) \/ (pp.ho /\ Owns(pp, t)))
+\* TURN_ENTRY: a waiter whose own entry was marked done has the turn and
+\* doesn't look at the claim (WQ_FLAG_DONE before pipe_claimed()).
+TurnMine(pp, t) == TURN_ENTRY /\ Owns(pp, t)
+LineOK(pp, t) == TurnMine(pp, t) \/ ~ClaimedFor(pp, t)
+LineLook(pp, t) == IF TurnMine(pp, t) THEN pp ELSE MarkFor(pp, t)
+\* What a sleep on rd_wait waits for: in line, that the tail isn't claimed
+\* for it any more (pipe_wait_unclaimed()); else, with FIFO_TURN, data or no
+\* writers (mainline's exclusive wait, which also wakes for claimed data);
+\* with one slot, pipe_readable() or a free turn.
+\* The look of such a sleep: pipe_readable() marks a claim only for a pipe
+\* that isn't empty; in line, pipe_claimed() marks it whatever the pipe
+\* holds (an empty pipe whose claim counts from a tail that moved on).
+LineMark(pp, t) == IF TurnMine(pp, t) \/ (Empty(pp) /\ ~InLine(pp, t)) THEN pp ELSE MarkFor(pp, t)
+RdWaitOK(pp, t) ==
+    IF FIFO_TURN = "none" THEN ReadableFor(pp, t) \/ TurnFree(pp)
+    ELSE IF InLine(pp, t) THEN LineOK(pp, t)
+    ELSE ~Empty(pp) \/ pp.writers = 0
 \* pipe_end_turn() of t, with the lock back after its wait, and the end of
 \* pipe_drop_turn(): if the tail was kept for it, pipe_unclaim(), which
 \* wakes and sends SIGIO to whoever left the mark.
+\* The wakeup of pipe_unclaim() for those who left the mark, on pp as it is
+\* right after the unclaim: SIGIO to the readers if pipe_readable() says so
+\* there, not at the end of the hold (a hand-over or a claim may follow in
+\* the same hold).  DEFER owes the wakeup (rdD) and the SIGIO (sigD).
+\* "udata": the unclaim left data in the pipe, see SigioOnClaimEnd.
+UnclW(pp) ==
+    (IF DEFER THEN {"rdD"} \cup (IF RDSIG /\ Readable(pp) THEN {"sigD"} ELSE {})
+     ELSE {"uncl1"} \cup (IF Readable(pp) THEN {"sigr"} ELSE {}))
+    \cup (IF ~Empty(pp) THEN {"udata"} ELSE {})
+Disown(pp, t) == IF TURN_ENTRY THEN [pp EXCEPT !.gd = @ \ {t}] ELSE [pp EXCEPT !.cnext = NoTask]
+\* TURN_ENTRY: pipe_end_turn() sees its own entry marked done and calls
+\* pipe_unclaim(), which writes over whatever claimed holds (GrantSane and
+\* HandoffSane say that it is the tail kept for t).
 EndTurn(pp, t) ==
-    IF pp.cnext # t THEN [p |-> pp, W |-> {}]
-    ELSE IF pp.ho THEN [p |-> [pp EXCEPT !.cnext = NoTask, !.ho = FALSE, !.cw = FALSE],
-                        W |-> IF pp.cw THEN {"uncl"} ELSE {}]
-    ELSE [p |-> [pp EXCEPT !.cnext = NoTask], W |-> {}]
+    IF ~Owns(pp, t) THEN [p |-> pp, W |-> {}]
+    ELSE IF TURN_ENTRY
+    THEN LET pp1 == [Disown(pp, t) EXCEPT !.ho = FALSE, !.clm = 0, !.cown = NoTask, !.cw = FALSE]
+         IN [p |-> pp1, W |-> IF pp.cw THEN UnclW(pp1) ELSE {}]
+    ELSE IF pp.ho THEN LET pp1 == [Disown(pp, t) EXCEPT !.ho = FALSE, !.cw = FALSE]
+                       IN [p |-> pp1, W |-> IF pp.cw THEN UnclW(pp1) ELSE {}]
+    ELSE [p |-> Disown(pp, t), W |-> {}]
 \* Keep the tail for cnext if nothing is claimed and the pipe has data:
 \* when a claim ends ("g1", in pipe_unclaim()) or when a claimer's call
-\* ends ("g2", pipe_hand_over()); wake_up_all(), no SIGIO.
+\* ends ("g2", pipe_hand_over()); wake_up_all(), no SIGIO.  DEFER owes the
+\* wakeup, TARGET makes it one of cnext by name (turn).
+\* FIFO_TURN "site": the first in line gets the tail, its entry goes;
+\* "unlock" has no pipe_hand_over(), see Commit().
 Grant(pp, when) ==
-    IF CLAIM_TURN = when /\ pp.cnext # NoTask /\ pp.clm = 0 /\ ~pp.ho /\ ~Empty(pp)
-    THEN [p |-> [pp EXCEPT !.ho = TRUE], W |-> {"rdA"}]
+    IF FIFO_TURN = "unlock" THEN [p |-> pp, W |-> {}]
+    ELSE IF FIFO_TURN = "site"
+    THEN IF CLAIM_TURN = when /\ pp.tq # <<>> /\ pp.cnext = NoTask /\ pp.clm = 0 /\ ~pp.ho
+            /\ ~Empty(pp)
+         THEN LET u == Head(pp.tq)
+              IN [p |-> [pp EXCEPT !.ho = TRUE, !.cnext = u, !.tq = Tail(@)],
+                  W |-> IF ~DEFER THEN {"rdA"} ELSE IF TARGET THEN {"turn", "@" \o u} ELSE {"rdD"}]
+         ELSE [p |-> pp, W |-> {}]
+    ELSE IF CLAIM_TURN = when /\ pp.cnext # NoTask /\ pp.clm = 0 /\ ~pp.ho /\ ~Empty(pp)
+    THEN [p |-> [pp EXCEPT !.ho = TRUE],
+          \* "@" \o cnext: the task the hand-over named, see TurnMoved
+          W |-> IF ~DEFER THEN {"rdA"} ELSE IF TARGET THEN {"turn", "@" \o pp.cnext} ELSE {"rdD"}]
     ELSE [p |-> pp, W |-> {}]
 \* pipe_unclaim() once what was used is gone (pp, from EndClaim()): with
 \* "g1" it keeps the tail for cnext, and the mark (cw0) stays for the end
@@ -268,7 +387,7 @@ Grant(pp, when) ==
 Unclaim(cw0, pp, told) ==
     LET gr == Grant(pp, "g1")
     IN IF gr.W # {} THEN [p |-> [gr.p EXCEPT !.cw = cw0], W |-> gr.W]
-       ELSE [p |-> pp, W |-> IF told THEN {"uncl"} ELSE {}]
+       ELSE [p |-> pp, W |-> IF told THEN UnclW(pp) ELSE {}]
 
 \* pipe_set_nospace(): room_nospace, and room_async if writers want SIGIO.
 SetNospace(pp) ==
@@ -324,15 +443,30 @@ DeqAll(qq, t) ==
 (*   "sigr"/"sigw" kill_fasync() of the readers / the writers             *)
 (*   "uncl"       the wakeup of pipe_unclaim(): "rdA", and SIGIO to the    *)
 (*                readers if the pipe is readable                          *)
+(*   "uncl1"      the same with the SIGIO decided at the unclaim ("sigr")  *)
+(*   "rdD"/"wrD"/"sigD"  owed until the unlock (DEFER): "rdA", "wrA", and  *)
+(*                SIGIO to the readers decided under the lock              *)
+(*   "turn"       the next turn woken by name (TARGET), see Post           *)
 (***************************************************************************)
+\* FIFO_TURN: an entry in line has its own wake function, which does
+\* nothing for a wakeup with a poll key ("rd1": data or room); only the
+\* keyless wake_up_all()s wake it ("rdA", "rdD": a claim or turn that
+\* ended without a hand-over, a reader or writer count that changed).  The
+\* task the tail is kept for has no entry left and only gets the wakeup by
+\* name.
+Asleep2(pp, all) ==
+    IF FIFO_TURN = "none" THEN {}
+    ELSE (IF all THEN {} ELSE Range(pp.tq))
+         \cup (IF TURN_ENTRY THEN pp.gd ELSE IF pp.ho THEN {pp.cnext} ELSE {})
 Wakes(qq, evv, sgg, pp, W) ==
-    LET rdA == "rdA" \in W \/ "uncl" \in W
+    LET rdA == "rdA" \in W \/ "uncl" \in W \/ "uncl1" \in W \/ "rdD" \in W
         rdH == rdA \/ "rd1" \in W
-        wrA == "wrA" \in W
+        wrA == "wrA" \in W \/ "wrD" \in W
         wrH == wrA \/ "wr1" \in W
-        sigR == "sigr" \in W \/ ("uncl" \in W /\ Readable(pp))
+        sigR == "sigr" \in W \/ "sigD" \in W \/ ("uncl" \in W /\ Readable(pp))
         sigW == "sigw" \in W
-    IN [q  |-> [rd |-> IF rdH THEN AfterWake(qq.rd, rdA) ELSE qq.rd,
+    IN [q  |-> [rd |-> IF rdH THEN [AfterWake(qq.rd, rdA) EXCEPT !.ne = qq.rd.ne \cap Asleep2(pp, rdA)]
+                       ELSE qq.rd,
                 wr |-> IF wrH THEN AfterWake(qq.wr, wrA) ELSE qq.wr],
         ev |-> [t \in Tasks |-> evv[t] \/ (rdH /\ t \in qq.rd.pl)
                                        \/ (wrH /\ t \in qq.wr.pl)],
@@ -341,7 +475,7 @@ Wakes(qq, evv, sgg, pp, W) ==
 
 \* pipe_unclaim() reads pipe_readable(), which marks a new claim.
 UnclMark(pp, W) ==
-    IF "uncl" \in W /\ ~Empty(pp) THEN ClaimedMark(pp) ELSE pp
+    IF ("uncl" \in W \/ "uncl1" \in W) /\ ~Empty(pp) THEN ClaimedMark(pp) ELSE pp
 
 (***************************************************************************)
 (* Locals.  The same record for every task, unused fields stay as here.   *)
@@ -359,7 +493,9 @@ L0 == [op |-> 0, nx |-> 0, src |-> <<>>, opu |-> <<>>, len |-> 0,
        vp |-> <<>>, vmax |-> 0, retry |-> "",
        tu |-> -1, tm |-> -1, kill |-> FALSE, sig |-> FALSE, cebuf |-> FALSE, lf |-> FALSE,
        hr |-> FALSE, hrc |-> FALSE, wcl |-> FALSE, dnext |-> "", csbuf |-> FALSE, cff |-> FALSE,
-       rnd |-> 0, nb |-> 0, zr |-> FALSE, xa |-> 0, dio |-> 0, sv |-> 0,
+       rnd |-> 0, nb |-> 0, zr |-> FALSE, xa |-> 0, dio |-> 0, sv |-> 0, wtask |-> NoTask,
+       ta |-> FALSE, bs |-> FALSE, fr |-> 0, tries |-> 0, tw |-> FALSE, te |-> FALSE,
+       rh |-> -1, rmax |-> -1,
        stk |-> <<>>, cpd0 |-> 0, got |-> <<>>]
 
 \* Where an operation starts.
@@ -375,6 +511,7 @@ BeginPc(t) == CASE Role[t].k = "w" -> "w_begin"
                 [] Role[t].k = "o" -> "o_begin"
                 [] Role[t].k = "y" -> "y_begin"
                 [] Role[t].k = "k" -> "k_begin"
+                [] Role[t].k = "s" -> "s_begin"
 
 Init ==
     /\ pc = [t \in Tasks |-> BeginPc(t)]
@@ -382,7 +519,7 @@ Init ==
     /\ p = [ring |-> <<>>, slots |-> Slots0, maxu |-> Slots0, rsv |-> 0,
             clm |-> 0, cown |-> NoTask, cw |-> FALSE, cflt |-> FALSE, nsp |-> FALSE,
             nas |-> FALSE, rw |-> 0, rsvw |-> FALSE, rc |-> 0, wc |-> 0, nl |-> FALSE,
-            cnext |-> NoTask, ho |-> FALSE,
+            cnext |-> NoTask, ho |-> FALSE, tq |-> <<>>, lr |-> FALSE, nid |-> 0, gd |-> {},
             readers |-> Cardinality({t \in Tasks : ReadEnd(t)}),
             writers |-> Cardinality({t \in Tasks : WriteEnd(t)}),
             fasw |-> {t \in Tasks : WriteEnd(t) /\ Role[t].ew = "sigio"},
@@ -393,7 +530,7 @@ Init ==
             wr |-> [Q0 EXCEPT !.pl = {t \in Tasks : WriteEnd(t) /\ Role[t].ew = "epoll"}]]
     /\ ev = [t \in Tasks |-> FALSE]
     /\ sg = [t \in Tasks |-> FALSE]
-    /\ h = [ins |-> <<>>, con |-> <<>>, bad |-> {}]
+    /\ h = [ins |-> <<>>, con |-> <<>>, bad |-> {}, saw |-> {}]
     /\ tog = [t \in Tasks |-> 0]
     /\ mq = <<>>
     /\ obs = [t \in Tasks |-> [s |-> <<>>, f |-> {}]]
@@ -535,6 +672,11 @@ RndUp(s) == IF SCHED THEN [s EXCEPT !.l.rnd = @ + 1] ELSE s
 \* rest is in.  A write() that adds units while some of its call were taken
 \* out already, without having had to stop for room (split), was seen in
 \* parts.
+\* The same for a write that HOLD_BUFS splits although it fits (bs): it
+\* goes in a round at a time, and a reader may take a part of it first.
+BoundSeen(t, s) ==
+    /\ Track /\ Role[t].k = "w" /\ s.app # <<>> /\ s.l.bs
+    /\ \E i \in DOMAIN h.con : h.con[i] \in Range(s.l.opu)
 WriteSeen(t, s) ==
     /\ Track /\ Role[t].k = "w" /\ s.app # <<>> /\ ~s.l.split
     /\ \E i \in DOMAIN h.con : h.con[i] \in Range(s.l.opu)
@@ -546,17 +688,165 @@ WriteSeen(t, s) ==
 InRel(u) == pc[u] \in {"r_rel", "r_rellock"} \/ (pc[u] = "post" /\ L[u].after = "r_rel")
 Resized(t, s) == Role[t].k = "z" /\ s.nxt = "post" /\ s.l.after = "z_ret" /\ s.l.err = ""
 SvNext(u, t, s) ==
-    IF Resized(t, s) \/ L[u].sv < 0 THEN -1
+    IF (Resized(t, s) /\ ~RHEAD) \/ L[u].sv < 0 THEN -1
     ELSE LET n == L[u].sv - (IF ReadEnd(t) THEN Len(p.ring) - Len(s.p.ring) ELSE 0)
          IN IF n < 0 THEN -1 ELSE n
+\* DEFER: the wakeups a hold owes are done after the unlock (Post); an owed
+\* wakeup of rd_wait goes if the hold claimed the tail again (COALESCE) or
+\* handed it over to a task it wakes by name (QUIET), and the mark stays
+\* (__pipe_unlock_wake()).
+DeferTags == {"rdD", "sigD", "wrD", "turn"}
+Owed(s) ==
+    LET d == s.now \cap DeferTags
+        co == "rdD" \in d /\ COALESCE /\ s.p.clm > 0
+        qu == "rdD" \in d /\ QUIET /\ s.p.ho /\ "turn" \in d
+    IN [d |-> IF co \/ (qu /\ QUIET_SIG) THEN d \ {"rdD", "sigD"}
+              ELSE IF qu THEN d \ {"rdD"} ELSE d,
+        cw |-> co \/ qu,
+        saw |-> (IF co THEN {"coalesce"} ELSE {}) \cup (IF qu THEN {"quiet"} ELSE {})]
+\* An O_ASYNC reader whose last read() got -EAGAIN because the tail was
+\* claimed (or kept for another) and that waits for SIGIO (L.ta, set in
+\* ROut()).
+WaitsForSigio(u) ==
+    /\ u \in p.fasr /\ L[u].ta /\ L[u].err = "EAGAIN" /\ ~sg[u]
+    /\ pc[u] \in {"post", "r_ret", "e_sig"}
+\* A hold that ends a claim with data left at the unclaim ("udata") and
+\* doesn't end with the tail claimed again sends SIGIO to the readers, now
+\* or after the unlock, if one of them was turned away and waits for it.
+SigioLost(t, s, now1, owd) ==
+    /\ "udata" \in s.now /\ s.p.clm = 0
+    /\ \E u \in Tasks \ {t} : WaitsForSigio(u)
+    /\ ~({"sigr", "sigD"} \cap (now1 \cup owd \cup s.l.post) # {})
+\* The task woken by name after the unlock is claim_next as the unlock finds
+\* it (__pipe_unlock_wake() of the candidate takes it from there, where the
+\* prototype kept the task pipe_hand_over() named): the two have to be the
+\* same, nothing in between may change claim_next.
+TurnMoved(s) == ~TURN_ENTRY /\ \E u \in Tasks : ("@" \o u) \in s.now /\ u # s.p.cnext
+\* RHEAD.  Removed: the buffers a step of a consumer took out of the ring
+\* (whole, from the tail).  Took: the step took units or claimed buffers.
+Removed(t, s) == IF ReadEnd(t) THEN Max0(Len(p.ring) - Len(s.p.ring)) ELSE 0
+\* The calls with a cap: read(), a splice() out of the pipe
+\* (iter_file_splice_write(), splice_to_socket()), the generic splice and
+\* vmsplice() to memory (the feed: splice_from_pipe_next()).
+Capped(t) == Role[t].k \in {"r", "d", "s"}
+Took(t, s) == s.rem # <<>> \/ s.lossu # <<>> \/ (s.p.clm > 0 /\ s.p.cown = t /\ ~(p.clm > 0 /\ p.cown = t))
+\* When a call remembers the head: read() the first time it lets go of the
+\* lock (a fault or a confirm on the way to the batch path, a sleeping
+\* release, the copy of a loss record); the others while they have taken
+\* nothing, so at their first take.
+Remembers(t, s) ==
+    IF Role[t].k = "r"
+    THEN s.nxt = "post" /\ s.l.after \in {"r_fcopy", "r_rel", "r_lfault"}
+    ELSE Took(t, s)
+\* How many more buffers t may take in this hold: no limit before it took
+\* anything (the head it remembers is the ring's now), else what its
+\* remembered head leaves, less what it took in this hold already.
+RhLeft(s) == IF ~RHEAD \/ s.l.rh < 0 THEN Len(s.p.ring) ELSE s.l.rh - Max0(Len(p.ring) - Len(s.p.ring))
+\* The check, with Track: the id of the last buffer when the call first took
+\* something (rmax); it takes nothing from a buffer with a larger id, that
+\* is, from none that came after the head it remembered, and claims none
+\* for a batch.  Buffers get their ids when they come in (Commit()), a
+\* merge keeps the id.  A claim the call already held may count from a tail
+\* that moved on while it releases a buffer without the lock (CLAIM_DROP
+\* "keep" and "clamp"): that covers buffers it doesn't take, so only a
+\* claim the step took or made bigger counts.
+LastId(r) == IF r = <<>> THEN 0 ELSE r[Len(r)].id
+Ids(r) == {r[i].id : i \in DOMAIN r}
+TookFrom(s, x) ==
+    \E i \in DOMAIN p.ring :
+        /\ p.ring[i].id = x
+        /\ \/ x \notin Ids(s.p.ring)
+           \/ \E j \in DOMAIN s.p.ring : s.p.ring[j].id = x /\ Len(s.p.ring[j].d) < Len(p.ring[i].d)
+CapOverrun(t, s) ==
+    LET m == IF s.l.rmax >= 0 THEN s.l.rmax ELSE -1
+    IN /\ RHEAD /\ Track /\ Capped(t) /\ m >= 0
+       /\ \/ \E x \in Ids(p.ring) : x > m /\ TookFrom(s, x)
+          \/ /\ s.p.clm > 0 /\ s.p.cown = t
+             /\ ~(p.clm > 0 /\ p.cown = t /\ s.p.clm <= p.clm)
+             /\ \E i \in 1..Min(s.p.clm, Len(s.p.ring)) : s.p.ring[i].id > m
+\* The ids of the buffers a step added, in order from p.nid.
+NewIds(pp) ==
+    LET fresh == {i \in DOMAIN pp.ring : pp.ring[i].id = 0}
+        rank(i) == Cardinality({j \in fresh : j <= i})
+    IN IF ~(RHEAD /\ Track) THEN pp
+       ELSE [pp EXCEPT !.ring = [i \in DOMAIN @ |-> IF i \in fresh
+                                                    THEN [@[i] EXCEPT !.id = pp.nid + rank(i)]
+                                                    ELSE @[i]],
+                       !.nid = @ + Cardinality(fresh)]
+\* FIFO_TURN: t is in line and takes the tail while others are in line
+\* before it, after a claim or turn ended with data left and the whole line
+\* was woken without a grant (lr): it isn't the first in line, the tail
+\* isn't kept for it, it held no claim when the hold began, and it takes
+\* units or claims.  A line woken for an empty pipe races for what comes
+\* next, as today.
+Overtakes(t, s) ==
+    /\ FIFO_TURN # "none" /\ p.lr /\ t \in Range(p.tq) /\ Head(p.tq) # t
+    /\ ~(p.ho /\ Owns(p, t)) /\ ~(p.clm > 0 /\ p.cown = t)
+    /\ \/ s.rem # <<>> \/ s.lossu # <<>>
+       \/ (s.p.clm > 0 /\ s.p.cown = t)
+\* A hold that ends with a sleep for a claimed tail (pipe_wait_unclaimed(),
+\* pipe_double_wait_unclaimed()): the turn entry stays where it is.  Any
+\* other end takes it out: the tail was free, or the pipe empty, and a read
+\* waits for data in mainline's exclusive wait without an entry.
+LineWait(s, t) ==
+    LET nx == IF s.nxt = "post" THEN s.l.after ELSE s.nxt
+    IN \/ nx \in {"k_cwait", "z_wcl", "x_wcl"}
+       \/ nx \in {"r_wait", "d_wait", "s_wait"} /\ ClaimedFor(s.p, t)
 Commit(t, s) ==
-    LET wk == Wakes(q, ev, sg, s.p, s.now)
-        lt == RndNext(t, [s.l EXCEPT !.got = IF OBS THEN @ \o s.lossu \o s.rem ELSE @])
-    IN /\ p' = UnclMark(s.p, s.now)
-       /\ L' = IF R6 /\ \E u \in Tasks : u # t /\ InRel(u)
-               THEN [u \in Tasks |-> IF u = t THEN lt
-                                     ELSE IF InRel(u) THEN [L[u] EXCEPT !.sv = SvNext(u, t, s)]
-                                     ELSE L[u]]
+    LET defer == DEFER /\ s.nxt = "post"
+        ow == IF defer THEN Owed(s) ELSE [d |-> {}, cw |-> FALSE, saw |-> {}]
+        now1 == IF defer THEN s.now \ DeferTags ELSE s.now
+        pp0 == IF ow.cw THEN [s.p EXCEPT !.cw = TRUE] ELSE s.p
+        pp1 == IF LineWait(s, t) THEN pp0 ELSE Leave(pp0, t)
+        \* FIFO_TURN "unlock", __pipe_unlock_wake(): a claim or turn ended in
+        \* this hold with a mark (the readers owed), the tail isn't claimed
+        \* again, data is left and someone is in line: the first in line gets
+        \* the tail and is woken by name, the others stay asleep (the mark
+        \* stays), SIGIO stays
+        grant == defer /\ FIFO_TURN = "unlock" /\ "rdD" \in ow.d /\ pp1.clm = 0 /\ ~pp1.ho
+                 /\ ~Empty(pp1) /\ pp1.tq # <<>>
+        who == IF grant THEN Head(pp1.tq) ELSE NoTask
+        \* TURN_ENTRY: the entry is marked done as it leaves the line, and
+        \* the task is kept in a local for the wakeup after the unlock
+        pp == IF ~grant THEN pp1
+              ELSE IF TURN_ENTRY THEN [pp1 EXCEPT !.gd = @ \cup {who}, !.ho = TRUE, !.tq = Tail(@),
+                                                  !.cw = TRUE]
+              ELSE [pp1 EXCEPT !.cnext = who, !.ho = TRUE, !.tq = Tail(@), !.cw = TRUE]
+        owd == IF grant THEN (ow.d \ {"rdD"}) \cup {"turn"} ELSE ow.d
+        \* the whole line woken although data is left and nothing claims it:
+        \* they race (lr), until the tail is taken or the line is gone
+        race == FIFO_TURN # "none" /\ "rdD" \in owd /\ pp.tq # <<>> /\ ~Empty(pp)
+                /\ pp.clm = 0 /\ ~pp.ho
+        lrn == IF race THEN TRUE
+               ELSE pp.lr /\ pp.tq # <<>> /\ ~Empty(pp) /\ pp.clm = 0 /\ ~pp.ho
+                    /\ s.rem = <<>> /\ s.lossu = <<>>
+        wk == Wakes(q, ev, sg, pp, now1)
+        rm == Removed(t, s)
+        \* TW: a claim or turn ended in this step with nothing left in the
+        \* pipe; those waiting in line race for new data now (te)
+        emptied == ((p.clm > 0 /\ s.p.clm = 0) \/ (p.ho /\ ~s.p.ho)) /\ Empty(s.p)
+        lt == RndNext(t, [s.l EXCEPT !.got = IF OBS THEN @ \o s.lossu \o s.rem ELSE @,
+                                     !.post = @ \cup owd,
+                                     !.wtask = IF "turn" \notin owd THEN @
+                                               ELSE IF TURN_ENTRY THEN who ELSE pp.cnext,
+                                     !.tw = IF ~TW THEN @ ELSE LineWait(s, t),
+                                     !.te = IF TW /\ LineWait(s, t) THEN @ \/ (emptied /\ L[t].tw)
+                                            ELSE FALSE,
+                                     \* RHEAD: remember the head at the first take,
+                                     \* then count down what goes out of the ring
+                                     !.rh = IF ~RHEAD \/ ~Capped(t) THEN @
+                                            ELSE IF @ < 0
+                                                 THEN (IF Remembers(t, s) THEN Max0(Len(p.ring) - rm)
+                                                       ELSE -1)
+                                            ELSE Max0(@ - rm),
+                                     !.rmax = IF ~(RHEAD /\ Track /\ Capped(t)) \/ @ >= 0 THEN @
+                                              ELSE IF Remembers(t, s) THEN LastId(p.ring) ELSE -1])
+        lu(u) == LET l0 == IF R6 /\ InRel(u) THEN [L[u] EXCEPT !.sv = SvNext(u, t, s)] ELSE L[u]
+                     l1 == IF RHEAD /\ l0.rh >= 0 THEN [l0 EXCEPT !.rh = Max0(@ - rm)] ELSE l0
+                 IN IF TW /\ emptied /\ l1.tw THEN [l1 EXCEPT !.te = TRUE] ELSE l1
+    IN /\ p' = NewIds([UnclMark(pp, now1) EXCEPT !.lr = lrn])
+       /\ L' = IF (R6 /\ \E u \in Tasks : u # t /\ InRel(u)) \/ RHEAD \/ TW
+               THEN [u \in Tasks |-> IF u = t THEN lt ELSE lu(u)]
                ELSE [L EXCEPT ![t] = lt]
        \* a section that ends with the unlock may first sleep with the mutex
        \* held ("hs"), until the environment ends the sleep (MSleepEnd); r6
@@ -569,7 +859,15 @@ Commit(t, s) ==
        /\ h' = [h EXCEPT !.ins = IF Track THEN @ \o s.app ELSE @,
                          !.con = IF Track THEN @ \o s.rem \o s.drop ELSE @,
                          !.bad = @ \cup s.bad
-                                   \cup (IF WriteSeen(t, s) THEN {"write-seen"} ELSE {})]
+                                   \cup (IF WriteSeen(t, s) THEN {"write-seen"} ELSE {})
+                                   \cup (IF SigioLost(t, s, now1, ow.d) THEN {"sigio-lost"} ELSE {})
+                                   \cup (IF TurnMoved(s) THEN {"turn-moved"} ELSE {})
+                                   \cup (IF Overtakes(t, s) THEN {"turn-overtake"} ELSE {})
+                                   \cup (IF CapOverrun(t, s) THEN {"cap-overrun"} ELSE {}),
+                         !.saw = IF SAW THEN @ \cup ow.saw
+                                             \cup (IF BoundSeen(t, s) THEN {"bseen"} ELSE {})
+                                             \cup ({"capstop"} \cap s.now)
+                                 ELSE @]
 
 AddBuf(s, d, m) == [s EXCEPT !.p.ring = Append(@, IF s.l.cebuf THEN CBuf(d)
                                                  ELSE IF s.l.csbuf THEN SBuf(d)
@@ -698,14 +996,24 @@ Go(t, l) == pc' = [pc EXCEPT ![t] = l]
 Env(kind) == TRUE   \* a marker for the environment steps, see EnvStep()
 
 \* The wakeups after an unlock.
+\* "turn": wake_up_process() of the task whose turn it is.
+RdAsleep(qq) == qq.rd.ne \cup Range(qq.rd.ex)
 Post(t) ==
     /\ At(t, "post")
     /\ LET wk == Wakes(q, ev, sg, p, L[t].post)
+           tk == "turn" \in L[t].post /\ L[t].wtask # NoTask
+           q1 == IF tk THEN DeqAll(wk.q, L[t].wtask) ELSE wk.q
+           woke == RdAsleep(q) \ RdAsleep(q1)
        IN /\ p' = UnclMark(p, L[t].post)
-          /\ q' = wk.q /\ ev' = wk.ev /\ sg' = wk.sg
-    /\ L' = [L EXCEPT ![t].post = {}]
+          /\ q' = q1
+          /\ ev' = wk.ev /\ sg' = wk.sg
+          /\ h' = IF SAW
+                  THEN [h EXCEPT !.saw = @ \cup (IF tk /\ L[t].wtask \in woke THEN {"turn"} ELSE {})
+                                          \cup (IF "rdD" \in L[t].post /\ "coalesce" \in h.saw
+                                                /\ woke # {} THEN {"rewake"} ELSE {})]
+                  ELSE h
+    /\ L' = [L EXCEPT ![t].post = {}, ![t].wtask = NoTask]
     /\ Go(t, L[t].after)
-    /\ UNCHANGED h
 
 \* prepare_to_wait_event() and the condition in one step: the task is on
 \* the queue before it looks.  ok: the condition, pp: the pipe after the
@@ -866,8 +1174,9 @@ Sleeping(t) == KernelWait(t) \/ EdgeWait(t)
 \* The condition the sleep is for, as the task would see it now.
 WaitFor(t) ==
     CASE pc[t] \in {"w_wait", "f_wait", "v_wait", "t_wait"} -> Writable(p)
-      [] pc[t] \in {"r_wait", "d_wait", "k_iwait"} -> ReadableFor(p, t)
-      [] pc[t] \in {"z_wcl", "r_wcl", "x_wcl", "k_cwait"} -> ~ClaimedFor(p, t)
+      [] pc[t] \in {"r_wait", "d_wait", "k_iwait", "s_wait"} ->
+            IF InLine(p, t) THEN LineOK(p, t) ELSE ReadableFor(p, t)
+      [] pc[t] \in {"z_wcl", "r_wcl", "x_wcl", "k_cwait"} -> LineOK(p, t)
       [] pc[t] = "o_wait" -> PartnerCnt(t) # L[t].nsp
       [] pc[t] = "z_wrs" -> ~p.rsvw
       [] pc[t] \in {"e_wait", "e_psleep", "e_sig"} ->
@@ -891,13 +1200,67 @@ Done(t) == <>(pc[t] = "done")
 \* The turn at a claimed tail belongs to a task that sleeps for that tail
 \* or is about to end or drop it; a tail kept for someone has data and no
 \* claim (CLAIM_TURN).
-TurnPcs == {"r_wait", "r_relock", "r_intr", "d_wait", "d_wrelock", "z_wcl", "z_intr",
+TurnPcs == {"r_wait", "r_relock", "r_intr", "d_wait", "d_wrelock", "s_wait", "s_wrelock", "z_wcl", "z_intr",
             "z_lock", "x_wcl", "x_intr", "x_lock", "tdrop", "k_cwait", "k_lock", "k_intr"}
+\* Whose turn it is: claim_next, or with TURN_ENTRY the waiters whose
+\* entry the grant marked done.
+TurnOwners == IF TURN_ENTRY THEN p.gd ELSE {p.cnext} \ {NoTask}
 TurnHeld ==
-    p.cnext # NoTask =>
-        LET u == p.cnext
-        IN pc[u] \in TurnPcs \/ (pc[u] \in {"post", "hs"} /\ L[u].after \in TurnPcs)
-HandoffSane == p.ho => p.cnext # NoTask /\ p.clm = 0 /\ ~Empty(p)
+    \A u \in TurnOwners :
+        pc[u] \in TurnPcs \/ (pc[u] \in {"post", "hs"} /\ L[u].after \in TurnPcs)
+HandoffSane == p.ho => TurnOwners # {} /\ p.clm = 0 /\ ~Empty(p)
+\* TURN_ENTRY: one waiter at most has the turn, only while the tail is kept
+\* for it (HANDOFF), and nothing is left of claim_next.
+GrantSane == TURN_ENTRY => /\ Cardinality(p.gd) <= 1 /\ (p.gd # {} => p.ho)
+                          /\ p.cnext = NoTask
+\* TURN_ENTRY: a tail kept for someone (HANDOFF) has a waiter whose entry
+\* was marked done, and that waiter is awake or its wakeup by name is
+\* still owed by the task that granted it.
+TurnWakeOwed(u) == \E g \in Tasks : pc[g] \in {"post", "hs"} /\ "turn" \in L[g].post /\ L[g].wtask = u
+HandoffBacked == TURN_ENTRY => (p.ho => \E u \in p.gd : ~Asleep(u) \/ TurnWakeOwed(u))
+\* A hand-over grants the turn to the task that queued first.
+Pos(sq, x) == CHOOSE i \in DOMAIN sq : sq[i] = x
+TurnOrder ==
+    [][\A t \in Tasks : (p'.ho /\ Owns(p', t) /\ ~(p.ho /\ Owns(p, t)))
+                          => (FIFO_TURN # "none" =>
+                                /\ t \in Range(p.tq)
+                                /\ \A u \in Range(p'.tq) \cap Range(p.tq) : Pos(p.tq, t) < Pos(p.tq, u))]_vars
+\* Every sleeper for a claimed tail gets through or gets its turn (TW).
+\* The promise of turns in arrival order: a sleeper in line gets through,
+\* gets its turn, or saw a claim or turn end with nothing left in the pipe
+\* while it waited (te): then it races for the data that comes next, as
+\* in mainline.  TurnServedAll asks for more, and fails for a claimer that
+\* comes back for ever and empties the pipe each time.
+TurnServed == \A t \in Tasks : L[t].tw ~> (~L[t].tw \/ L[t].te)
+TurnServedAll == \A t \in Tasks : L[t].tw ~> ~L[t].tw
+\* A read that is in a call ends it.  The same race for new data can keep
+\* a read from it in every model: in line in the series, waiting for the
+\* pipe mutex or for data in mainline.
+InRead(t) == Role[t].k = "r" /\ pc[t] \notin {"r_begin", "r_ret", "fin", "done"}
+ReadsEnd == \A t \in Tasks : InRead(t) ~> ~InRead(t)
+\* FIFO_TURN: a sleeper for data while the pipe has data, claimed or not,
+\* gets woken (and so in line or to the data); for layouts whose faults
+\* and I/O end.
+DataAsleep(t) == Asleep(t) /\ pc[t] \in {"r_wait", "d_wait", "s_wait", "k_iwait"}
+                 /\ ~InLine(p, t) /\ ~Empty(p)
+DataServed == \A t \in Tasks : DataAsleep(t) ~> ~DataAsleep(t)
+\* Witnesses of the owed wakeups (DEFER, SAW): each has to fail.  A wakeup
+\* of rd_wait that goes because the hold claimed the tail again, or handed
+\* it over to a task woken by name; that task woken; and, after such a
+\* coalesce, an owed wakeup of rd_wait that wakes a sleeper.
+NeverCoalesce == "coalesce" \notin h.saw
+NeverQuiet == "quiet" \notin h.saw
+NeverTurnWake == "turn" \notin h.saw
+NeverRewake == "rewake" \notin h.saw
+\* RHEAD: a call stops at the head it remembered with data behind it
+NeverCapStop == "capstop" \notin h.saw
+\* FIFO_TURN: never a whole line woken while data is left and nothing claims
+\* it (it has to fail for "site" after a turn holder that claims nothing)
+NeverTurnRace == ~p.lr
+\* Witnesses of HOLD_BUFS for a write that fits: it reserves fewer slots
+\* than it has pages, and a reader takes a part of it before the rest is in.
+NeverBoundSplit == \A t \in Tasks : ~L[t].bs
+NeverBoundSeen == "bseen" \notin h.saw
 
 \* E1: a read() gets -EINTR only from an empty pipe, where it decides: the
 \* step after the interrupted wait ("empty", "claimed"), or the wait's last
@@ -966,7 +1329,10 @@ K_Begin(t) ==
     /\ At(t, "k_begin") /\ Env("begin")
     /\ IF More(t) /\ ~L[t].kill
        THEN L' = [L EXCEPT ![t].op = IF Role[t].loop THEN @ ELSE @ + 1, ![t].err = "",
-                           ![t].len = Role[t].n, ![t].ret = 0, ![t].retry = "k_prep"]
+                           \* HOLD_BUFS: no more pages per call
+                           ![t].len = IF HOLD_BUFS > 0 THEN Min(Role[t].n, HOLD_BUFS * PG)
+                                      ELSE Role[t].n,
+                           ![t].ret = 0, ![t].retry = "k_prep"]
             /\ Go(t, "k_prep")
        ELSE Go(t, "fin") /\ UNCHANGED L
     /\ UNCHANGED <<p, q, ev, sg, h>>
@@ -978,12 +1344,14 @@ K_Intr(t) ==
     /\ LET rsys == L[t].err = "ERESTARTSYS"
            rst == ~L[t].kill /\ (~rsys \/ Role[t].rs)
            nxt == IF rst THEN "k_prep" ELSE "k_ret"
-           own == p.cnext = t
+           own == Owns(p, t)
        IN /\ L' = [L EXCEPT ![t].err = IF L[t].kill THEN "ERESTARTSYS" ELSE IF rst THEN ""
                                                          ELSE "EINTR",
-                            ![t].sig = FALSE, ![t].dnext = IF own THEN nxt ELSE @]
+                            ![t].sig = FALSE, ![t].dnext = IF own THEN nxt ELSE @,
+                            ![t].tw = FALSE, ![t].te = FALSE]
           /\ Go(t, IF own THEN "tdrop" ELSE nxt)
-    /\ UNCHANGED <<p, q, ev, sg, h>>
+          /\ p' = Leave(p, t)
+    /\ UNCHANGED <<q, ev, sg, h>>
 K_Ret(t) ==
     /\ At(t, "k_ret")
     /\ Go(t, IF L[t].kill THEN "fin" ELSE NextOp(t))
@@ -1000,17 +1368,17 @@ KTask(t, Cm(_, _), free, killable) ==
              /\ UNCHANGED <<p, q, ev, sg, h>>
           \/ Cm(t, KIPrep(S0(t)))
     \/ /\ At(t, "k_iwait")
-       /\ Wait(t, "rd", FALSE, ReadableFor(p, t) \/ TurnFree(p),
+       /\ Wait(t, "rd", FALSE, RdWaitOK(p, t),
                IF Empty(p) THEN p ELSE MarkFor(p, t), "k_ilock", "k_ilock")
     \/ /\ At(t, "k_lock") /\ free
        /\ \/ /\ killable /\ L[t].kill
              /\ L' = [L EXCEPT ![t].err = "ERESTARTSYS",
-                               ![t].dnext = IF p.cnext = t THEN "k_ret" ELSE @]
-             /\ Go(t, IF p.cnext = t THEN "tdrop" ELSE "k_ret")
+                               ![t].dnext = IF Owns(p, t) THEN "k_ret" ELSE @]
+             /\ Go(t, IF Owns(p, t) THEN "tdrop" ELSE "k_ret")
              /\ UNCHANGED <<p, q, ev, sg, h>>
           \/ LET et == EndTurn(p, t) IN Cm(t, KLock([S0(t) EXCEPT !.p = et.p, !.now = et.W]))
     \/ /\ At(t, "k_cwait")
-       /\ Wait(t, "rd", FALSE, ~ClaimedFor(p, t) \/ TurnFree(p), MarkFor(p, t), "k_lock", "k_intr")
+       /\ Wait(t, "rd", FALSE, LineOK(p, t) \/ TurnFree(p), LineLook(p, t), "k_lock", "k_intr")
     \/ K_Intr(t)
     \/ K_Ret(t)
 
@@ -1058,10 +1426,9 @@ NoEagainWithData == [][\A t \in Tasks : EagainStep(t) => Empty(p)]_vars
 (* returns nothing to userspace.  At the end of a layout obs together with *)
 (* which tasks are done is what the diff of two models compares.          *)
 (***************************************************************************)
-Max0(n) == IF n > 0 THEN n ELSE 0
 ObsRec(t) ==
     [c |-> Role[t].k, r |-> L[t].ret,
-     d |-> IF Role[t].k \in {"r", "d", "x", "k"} THEN L[t].got
+     d |-> IF Role[t].k \in {"r", "d", "x", "k", "s"} THEN L[t].got
            ELSE SubSeq(L[t].opu, 1, Min(Max0(L[t].ret), Len(L[t].opu)))]
 \* The environment steps of t that are fair: those of every task but the
 \* ones in Unfair; with ALONE all of ALONE's but a kill, and every task's
@@ -1073,7 +1440,7 @@ FairEnv(t, K) ==
                           \/ (ALONE # "none" /\ k = "begin")}
 
 RetPcs == {"w_ret", "r_ret", "d_ret", "f_ret", "v_ret", "t_ret", "z_ret", "x_ret", "q_ret", "o_ret",
-           "y_ret", "k_ret"}
+           "y_ret", "k_ret", "s_ret"}
 \* What epoll_wait() (EPOLLET), poll() or SIGIO told a caller that doesn't
 \* block when it goes back to its call: for a read end EPOLLIN or EPOLLHUP,
 \* for a write end EPOLLOUT or EPOLLERR, as pipe_poll() sees the pipe then.

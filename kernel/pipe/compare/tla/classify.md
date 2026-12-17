@@ -206,7 +206,20 @@ are now `seriespre/` (`base-seriespre`, `series-seriespre`).
   included, can get -EAGAIN every time next to a consumer that fails and
   tries again at once, where today it sleeps on the pipe lock and gets
   its turn.", and Documentation/filesystems/splice.rst the same in its
-  section on turns.
+  section on turns. Accepted by precedent: non-blocking callers have no
+  queueing guarantee in the kernel's locks and message queues. A POSIX
+  message queue hands a message to the first blocking receiver, and an
+  O_NONBLOCK mq_receive() gets -EAGAIN for as long as one waits
+  (ipc/mqueue.c); the same goes for msgrcv() with IPC_NOWAIT
+  (ipc/msg.c), an O_NONBLOCK read of a tty while a blocking reader holds
+  atomic_read_lock (drivers/tty/n_tty.c), and the trylocks of rwsems and
+  spinlocks, which defer to queued waiters. io_uring adds its own
+  bounded fallback: after APOLL_MAX_RETRY poll arms it issues the read
+  from io-wq, where it blocks and asks for its turn (`iourcb`:
+  `iourcb_c1` and `iourcb_live` pass in the series, `iourcb_c1` fails
+  without the bound). `iourc` stays for a file that is O_NONBLOCK and a
+  read with RWF_NOWAIT, which io_uring ends with -EAGAIN after the
+  retries.
 - **E2, E1 stays for aio and io-wq.** aio_rw_done() and
   io_fixup_restart_res() turn every restart code into -EINTR, so an aio
   read (or io_uring's blocking read in io-wq, cancelled) next to a
@@ -323,6 +336,87 @@ are now `seriespre/` (`base-seriespre`, `series-seriespre`).
   (`seriesr6g/`) loses the edge of a pipe_poll() that read head and tail
   before the release and marks after it (`lrelt_live`, evidence/r6/
   lrelt_live-seriesr6g.txt).
+
+- **Q7, SIGIO dropped with a hand-over (the spinlock prototype,
+  fixed).** With the wakeups owed until the unlock, the prototype
+  dropped the SIGIO to the readers together with the owed wakeup of
+  rd_wait when the hold handed the tail over and woke the next turn by
+  name (`QUIET_SIG`). An O_ASYNC reader that got -EAGAIN because the
+  tail was claimed waited for a SIGIO that never came: the claim ended
+  with data left and only the next turn was woken (sigio-lost:
+  `asyncho_safe`, evidence/spin/asyncho_safe-seriesspinq.txt, 12 steps,
+  on the series at c0d1a8d852ea). The series keeps that SIGIO. Without
+  the SIGIO that the unclaim decides, `lasync_live` fails (`RDSIG`
+  FALSE, `seriesspinx/`, evidence/spin/lasync_live-seriesspinx.txt).
+  With turns in arrival order the grant at the unlock turns the owed
+  wakeup into the one by name and keeps the SIGIO, so `QUIET_SIG` has
+  nothing left to drop there and `asyncho_safe` passes in
+  `seriesspinq/`.
+- **F8, the feed takes a claimed buffer after a release (3db2cd439e7e,
+  fixed).** splice_from_pipe_feed() released a used-up buffer whose
+  ->release() may sleep with the lock dropped and then went on with
+  whatever buffer was at the tail. A read could claim that buffer in the
+  meantime and copy from it, and the feed took it out from under the
+  claim (`Claims`: `feedrel_safe`, `feedrelu_safe`, 20 steps,
+  evidence/spin/feedrel_safe-series.txt). Since c0d1a8d852ea the feed
+  goes back to splice_from_pipe_next() after the release, which looks at
+  the claim first (`FEED_HANDBACK`): "So after such a release a consumer
+  checks whether the tail has been claimed before it takes the next
+  buffer." (pipe: release buffers without the pipe lock if ->release()
+  may sleep). The same message names the use-after-free that this was.
+- **B7, a reservation takes PIPE_HOLD_BUFS slots at most (by design,
+  documented).** With `HOLD_BUFS` (`seriesspinb/`) a write() that fits
+  but has more pages than that goes into a bigger pipe in pieces, and a
+  reader can see the first piece before the rest is in
+  (`dry_witness_boundsplit`, `dry_witness_boundseen`). `WholeWrite`
+  looks only at the writes that need at most `HOLD_BUFS` slots. The
+  second piece may have to wait for room: `lrw_alone_w1` fails, a reader
+  that stalls in its fault with both buffers claimed keeps it waiting
+  (evidence/spin/lrw_alone_w1-seriesspinb.txt), as in mainline and the
+  design, where the series let the write go in whole. The other way
+  round a splice() or vmsplice() into the pipe that stalls holds one
+  slot at most, so `ledge_alone_w1`, `lfill_alone_w1`, `lmix_alone_w1`,
+  `lresize_alone_z1`, `lspl_alone_w0`, `ltee_alone_t1` and
+  `lvms_alone_w1` pass, which fail in every other model. For the same
+  reason `resize_witness_shrinkwaits` is not reached: a shrink to one
+  slot never waits for a reservation that holds one slot at most (it is
+  reached in `seriesspin/`). "And a write() of more than PIPE_HOLD_BUFS
+  pages shows up in pieces of that size." (pipe: bound how many buffers
+  one lock hold walks). The kernel's bound is what the biggest pipe of
+  an unprivileged user has, 256 pages, the model's is 1 slot.
+- **F9, a turn handed over at the call site is overtaken (the form not
+  taken).** With turns in arrival order granted at pipe_hand_over()
+  (`FIFO_TURN` "site"), a turn holder that claims nothing ends its turn
+  without a grant: the whole line is woken with data left, and a task
+  further back takes the tail ahead of the first in line (turn-overtake:
+  `lturnn_safe`, `lturnt_safe`, `lturnx_safe`; evidence/turn/
+  lturnn_safe-seriesfifos.txt, 21 steps). The series grants the turn at
+  the unlock that ends a claim or a turn ("unlock"), where
+  `NeverTurnRace` holds.
+
+- **N9, a claimer that empties the pipe each time can starve a sleeper
+  in line (by design, as in mainline; decided: the turns stay as they
+  are, and an empty pipe is the race for new data, with a fair lock or
+  without).** Turns in arrival order cover the sleepers behind a claim:
+  every end of a claim or a turn with data left grants the tail to the
+  first in line. A claim or a turn that ends with nothing left grants
+  nothing: the line is woken and races for the data that comes next,
+  which mainline never ordered either. In `lturn1` (one slot, a write, a
+  splice() out of the pipe and two reads, for ever) every claim empties
+  the pipe. The read in line is woken each time, and the splice() that
+  comes back, or the other read, takes the next unit first
+  (`lturn1_servedall`, `TurnServedAll`;
+  evidence/turn/lturn1_served-seriesfifo.txt with claim_next,
+  evidence/turn/lturn1_servedall-series.txt with the turn in the
+  waiter's entry). Mainline starves a read the same way, with an unfair
+  lock and with every step strongly fair: woken for the data, it gets
+  the pipe mutex after the splice() took the data (`lturn1_reads` and
+  `lturn1_readssf` in `base/`, `ReadsEnd`,
+  evidence/turn/lturn1_reads-base.txt and
+  evidence/turn/lturn1_readssf-base.txt), and the series fails both as
+  well. `TurnServed` asks for the promise made: a sleeper in line gets
+  through, gets its turn, or sees a claim or a turn end with nothing
+  left while it waits (`te`).
 
 ## Pre-existing, in all three models
 

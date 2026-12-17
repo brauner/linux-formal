@@ -19,7 +19,7 @@ kernel/pipe/mainline that unlocked-io doesn't have.  The configurations:
   <layout>_done_<task>   LiveSpecSF, Done_<task>
   mainline  kernel/pipe/mainline's configurations under their names
 """
-import importlib.util, os, sys
+import importlib.util, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location(
@@ -33,13 +33,14 @@ spin = importlib.util.module_from_spec(spec2)
 spec2.loader.exec_module(spin)
 
 MODELS = {"base": "PipeBase", "series": "PipeSeries", "design": "PipeDesign",
-          "seriesb2": "PipeSeries", "seriesg1": "PipeSeries", "seriesg2": "PipeSeries",
+          "seriesg1": "PipeSeries", "seriesg2": "PipeSeries",
           "seriesg1a": "PipeSeries", "seriesg2a": "PipeSeries",
           "seriesg1ax": "PipeSeries", "seriesg2ax": "PipeSeries", "seriesg2ac": "PipeSeries",
           "seriesg1ai": "PipeSeries", "seriesg2ai": "PipeSeries", "seriespre": "PipeSeries",
           "seriesr4": "PipeSeries", "seriesr3": "PipeSeries", "seriesr5": "PipeSeries",
           "seriesr6a": "PipeSeries", "seriesr6c": "PipeSeries", "seriesr6f": "PipeSeries",
-          "seriesr6g": "PipeSeries"}
+          "seriesr6g": "PipeSeries", "seriesspin": "PipeSeries",
+          "seriesspinf": "PipeSeries", "seriesspinb": "PipeSeries", "seriesspinx": "PipeSeries"}
 # seriesg1, seriesg2: the series with the fixes of E1 (a read's wait for
 # claimed data restarts on a signal) and C1 (the turn at a claimed tail),
 # the turn kept for its owner when a claim ends (g1) or when the claimer's
@@ -65,7 +66,7 @@ TURNS = {"seriesg1": ("g1", False, "empty", None), "seriesg2": ("g2", False, "em
          "seriesr3": ("g2", True, "i", {"lockw", "lockr", "lockd"}),
          # the series before r6 (102d49454d35): r5 at eb98cefcc584
          "seriesr5": ("g2", True, "i", None),
-         # the series is r6 at 8edfb2003359; seriesr6a is r6 at 102d49454d35,
+         # the series is c0d1a8d852ea (r6 since 8edfb2003359); seriesr6a is r6 at 102d49454d35,
          # on the layouts that show what changed between them
          "seriesr6a": ("g2", True, "i", {"dry", "ldry", "nomem", "hsw", "lhsw", "mix", "rel",
                                          "lrel", "reld", "relz", "rel2", "relsig", "lrelsig"}),
@@ -81,18 +82,39 @@ TURNS = {"seriesg1": ("g1", False, "empty", None), "seriesg2": ("g2", False, "em
          # r6 with the EOF wakeup of a release gated on the mark
          "seriesr6g": ("g2", True, "i", {"rel", "lrel", "lrelt", "reld", "relz", "rel2",
                                          "relsig", "lrelsig"}),
-         "seriesb2": ("g2", True, "i", None)}
-R5ON = {"series", "seriesr5", "seriesr6a", "seriesr6c", "seriesr6f", "seriesr6g", "seriesb2"}
-R6ON = {"series", "seriesr6a", "seriesr6c", "seriesr6f", "seriesr6g", "seriesb2"}
-# what differs from the series (EXTRA has the series' values)
+         # the pipe lock a spinlock (seriesspin), taken in the order of
+         # arrival (seriesspinf), with a bound on the buffers of a hold too,
+         # as in pipes of more slots than it (seriesspinb); without SIGIO in
+         # the wakeup an unclaim owes (seriesspinx)
+         "seriesspin": ("g2", True, "i", None), "seriesspinf": ("g2", True, "i", None),
+         "seriesspinb": ("g2", True, "i", None), "seriesspinx": ("g2", True, "i", None)}
+SPINV = {"seriesspin", "seriesspinf", "seriesspinb", "seriesspinx"}
+R5ON = {"series", "seriesr5", "seriesr6a", "seriesr6c", "seriesr6f", "seriesr6g"} | SPINV
+R6ON = {"series", "seriesr6a", "seriesr6c", "seriesr6f", "seriesr6g"} | SPINV
+# what differs from EXTRA, which has the values of the variants before the
+# series: B2 (vmsplice() takes the pages that are there with the pipe
+# locked) since 3db2cd439e7e; at c0d1a8d852ea a feed goes back to
+# splice_from_pipe_next() after a release with the lock dropped, and
+# nobody waits for the lock killably; then the wakeups owed until the
+# unlock, coalesced, the next turn by name, turns in arrival order granted
+# at the unlock with the turn in the waiter's own wait entry, and the head
+# remembered in place of the byte caps, F_SETPIPE_SZ keeping head and tail
+SERIES = dict(B2=True, KILLABLE=False, FEED_HANDBACK=True, DEFER=True, COALESCE=True,
+              QUIET=True, TARGET=True, FIFO_TURN="unlock", TURN_ENTRY=True, RHEAD=True)
+# the pipe lock as a spinlock on top of all of that
+SPINLOCK = dict(SERIES, SLEEPLOCK=False, SPIN=True, HOLD_BYTES=1, HOLD_REL=1)
 R6SW = {"seriesr6a": dict(POOL_DRY="publish", CLAIM_DROP="keep", VEC="maxu", EMPTY_EOF=False,
                           DROP_WAKE="none"),
-        "seriesr6g": dict(DROP_WAKE="gated"),
-        "seriesr6c": dict(POOL_DRY="check"),
-        "seriesr6f": dict(CLAIM_DROP="fit")}
-# seriesb2: the series with pf-B2 (B2 = TRUE), only the layouts with a
-# vmsplice(), so that diff.py series seriesb2 shows what B2 changes; with
-# lepoll and lpoll, which only series and seriesb2 have.
+        "seriesr6g": dict(DROP_WAKE="gated", B2=True),
+        "seriesr6c": dict(POOL_DRY="check", B2=True),
+        "series": dict(SERIES),
+        # the lock taken in any order (a test-and-set lock, the pv qspinlock),
+        # or in the order of arrival (the native qspinlock)
+        "seriesspin": dict(SPINLOCK),
+        "seriesspinf": dict(SPINLOCK, LOCK_FIFO=True),
+        "seriesspinb": dict(SPINLOCK, HOLD_BUFS=1),
+        "seriesspinx": dict(SPINLOCK, RDSIG=False),
+        "seriesr6f": dict(CLAIM_DROP="fit", B2=True)}
 VLAYOUTS = None
 SHARED_INVS = ["TypeOK", "Integrity", "Accounting", "RoomWaiters", "Claims", "NoBad"]
 LAYOUTS = dict(uio.LAYOUTS)
@@ -103,7 +125,11 @@ EXTRA = dict(FIX_NOFAULT_FIRST=True, NB_CLAIMED="eagain", SMALL_ONE_HOLD=False,
              LOCK_FIFO=False, OBS=False, ALONE="none", B2=False, SLEEPLOCK=True,
              CLAIM_TURN="none", E1_MODE="none", ASK_IN_WAIT=False, R5=False,
              SCHED=False, COND_RESCHED=True, R6=False, POOL_DRY="fault",
-             CLAIM_DROP="clamp", VEC="ring", EMPTY_EOF=True, DROP_WAKE="eof")
+             CLAIM_DROP="clamp", VEC="ring", EMPTY_EOF=True, DROP_WAKE="eof",
+             KILLABLE=True, DEFER=False, COALESCE=False, QUIET=False, TARGET=False,
+             HOLD_BYTES=0, HOLD_BUFS=0, SPIN=False, SAW=False, RDSIG=True, QUIET_SIG=False,
+             FEED_HANDBACK=False, HOLD_REL=0, FIFO_TURN="none", TW=False, RHEAD=False,
+             TURN_ENTRY=False)
 assert "FIX_NOFAULT_FIRST" not in uio.SWITCHES
 
 
@@ -129,7 +155,8 @@ def write_mc(d, mod, name, lay):
                                                     + (", sig |-> %s, hs |-> %s, oe |-> %s, pkt |-> %s, "
                                                        "zb |-> %s, ce |-> %s, nm |-> %s, rs |-> %s, "
                                                        "mv |-> %s, rx |-> %s, cs |-> %s, pd |-> %s, "
-                                                       "sm |-> %s, pt |-> %s]")
+                                                       "sm |-> %s, pt |-> %s, um |-> %s, rb |-> %s, "
+                                                       "iou |-> %s]")
                                                     % (tla_val(r.get("sig", False)),
                                                        tla_val(r.get("hs", False)),
                                                        tla_val(r.get("oe", "none")),
@@ -143,7 +170,10 @@ def write_mc(d, mod, name, lay):
                                                        tla_val(r.get("cs", False)),
                                                        tla_val(r.get("pd", False)),
                                                        tla_val(r.get("sm", False)),
-                                                       tla_val(r.get("pt", False)))))
+                                                       tla_val(r.get("pt", False)),
+                                                       tla_val(r.get("um", False)),
+                                                       tla_val(r.get("rb", 0)),
+                                                       tla_val(r.get("iou", False)))))
         first = False
     lines[-1] += "]"
     lines.append("UnfairDef == {%s}" % ", ".join('"%s"' % u for u in lay.get("unfair", ["kill"])))
@@ -206,11 +236,12 @@ def main():
         used = set()
         n = 0
         # check: the fixed configurations of the focused model, same names
-        focused = {"series": uio, "seriesb2": uio, "seriesg1": uio, "seriesg2": uio,
+        focused = {"series": uio, "seriesg1": uio, "seriesg2": uio,
                    "seriesg1a": uio, "seriesg2a": uio, "seriesg1ax": uio, "seriesg2ax": uio,
                    "seriesg2ac": uio, "seriesg1ai": uio, "seriesg2ai": uio, "seriespre": uio,
                    "seriesr4": uio, "seriesr3": uio, "seriesr5": uio, "seriesr6a": uio,
-                   "seriesr6c": uio, "seriesr6f": uio, "seriesr6g": uio,
+                   "seriesr6c": uio, "seriesr6f": uio, "seriesr6g": uio, "seriesspin": uio,
+                   "seriesspinf": uio, "seriesspinb": uio, "seriesspinx": uio,
                    "design": spin}.get(model)
         if focused:
             for name, c in focused.CONFIGS.items():
@@ -218,6 +249,10 @@ def main():
                     continue
                 if any(not v for v in c["sw"].values()):
                     continue
+                if name == "resize_witness_shrinkwaits" and R6SW.get(model, {}).get("HOLD_BUFS"):
+                    # B7: a reservation holds HOLD_BUFS slots at most
+                    c = dict(c, expect="pass: a reservation holds one slot at most, so a "
+                                       "shrink to one slot never waits for one (B7)")
                 extra = dict(EXTRA)
                 if model == "design":
                     extra.update(NB_CLAIMED=c["d3"], SMALL_ONE_HOLD=c["small"],
@@ -306,8 +341,17 @@ def main():
                 n += 1
         # r6
         for name, c in r6_configs(mod).items():
+            if name in ("asyncho_safe", "lasync_live") and R6SW.get(model, {}).get("RDSIG") is False:
+                # the control of Q7
+                c = dict(c, expect="violation: without the SIGIO an unclaim owes, a reader "
+                                   "turned away by a claim gets none (Q7)")
             write_cfg(d, mod, name, c, dict(EXTRA, OBS=c.get("obs", False),
-                                            ALONE=c.get("alone", "none")))
+                                            ALONE=c.get("alone", "none"),
+                                            TW=c.get("tw", False)))
+            used.add(c["layout"])
+            n += 1
+        for name, c in spin_configs(model).items():
+            write_cfg(d, mod, name, c, dict(EXTRA, SAW=True))
             used.add(c["layout"])
             n += 1
         # E1 and C1: the signal layouts and the turn
@@ -339,31 +383,25 @@ def main():
                 if model in R6ON:
                     text = text.replace("  R6 = FALSE", "  R6 = TRUE")
                 for k, v in R6SW.get(model, {}).items():
-                    old = '  %s = %s' % (k, tla_val(EXTRA[k]))
-                    assert old in text, (f, old)
-                    text = text.replace(old, '  %s = %s' % (k, tla_val(v)))
+                    text, nsub = re.subn(r'(?m)^  %s = .*$' % k, '  %s = %s' % (k, tla_val(v)), text)
+                    assert nsub == 1, (f, k)
                 if model == "seriesr3":
                     text = text.replace("  COND_RESCHED = TRUE", "  COND_RESCHED = FALSE")
                 if TURNS[model][1]:
                     text = text.replace("  ASK_IN_WAIT = FALSE", "  ASK_IN_WAIT = TRUE")
-                text = "\n".join(l + " TurnHeld HandoffSane"
+                fifo = R6SW.get(model, {}).get("FIFO_TURN", "none") != "none"
+                entry = R6SW.get(model, {}).get("TURN_ENTRY", False)
+                assert not entry or R6SW[model]["FIFO_TURN"] == "unlock", model
+                text = "\n".join(l + " TurnHeld HandoffSane" + (" TurnQueued" if fifo else "")
+                                 + (" GrantSane HandoffBacked" if entry else "")
                                  if l.startswith("INVARIANTS ") and " TypeOK" in " " + l[11:]
                                  else l for l in text.split("\n"))
+                if fifo:
+                    if re.search(r"(?m)^PROPERTIES ", text):
+                        text = re.sub(r"(?m)^(PROPERTIES .*)$", r"\1 TurnOrder", text)
+                    else:
+                        text = text.rstrip("\n") + "\nPROPERTIES TurnOrder\n"
                 open(path, "w").write(text)
-        if model == "seriesb2":
-            vl = {k for k, l in LAYOUTS.items() if any(r["k"] == "v" for r in l["tasks"].values())}
-            used &= vl
-            n = 0
-            for f in sorted(os.listdir(d)):
-                if not f.endswith(".cfg"):
-                    continue
-                if f.split("_")[0] not in vl:
-                    os.remove(os.path.join(d, f))
-                    continue
-                text = open(os.path.join(d, f)).read()
-                assert "  B2 = FALSE" in text, f
-                open(os.path.join(d, f), "w").write(text.replace("  B2 = FALSE", "  B2 = TRUE"))
-                n += 1
         for name in used:
             write_mc(d, mod, name, LAYOUTS[name])
         print("%s: %d layouts, %d configurations" % (model, len(used), n))
@@ -371,9 +409,11 @@ def main():
 
 FIXED = {s: True for s in uio.SWITCHES}
 # Layouts whose liveness runs take long (three slots, four tasks): checked in
-# the focused models only, and there only in series and seriesb2.
+# the focused models only, and there only in the series and the spinlock
+# on top of it, whose wakeups go out after the unlock, coalesced, and
+# after holds of bounded length.
 BIG = {"lepoll", "lpoll"}
-BIGOK = {"series", "seriesb2"}
+BIGOK = {"series", "seriesspin", "seriesspinf", "seriesspinb"}
 
 
 # The layouts of kernel/pipe/mainline that unlocked-io doesn't have, every step
@@ -719,6 +759,74 @@ ELAYOUTS = {
              "(IOCB_NOWAIT, then poll arming and a retry); 2 slots",
         slots=2, track=False, unfair=uio.ENV,
         tasks=dict(w1=R("w", 2), d1=R("d", 2, ops=0), r1=R("r", 1, ops=0, nb=True, ew="poll"))),
+    "lturn": dict(
+        desc="liveness: a write() of a page for ever; a splice() of 1 unit out of the pipe "
+             "for ever, whose ->write_iter() may take nothing; two read()s of 1 unit for "
+             "ever; 2 slots",
+        slots=2, track=False, unfair=["kill"],
+        tasks=dict(w1=R("w", 2, loop=True), d1=R("d", 1, loop=True), r1=R("r", 1, loop=True),
+                   r2=R("r", 1, loop=True))),
+    "lturnk": dict(
+        desc="two write()s of a page; a splice() of 1 unit out of the pipe until EOF; a "
+             "read() of 1 unit until EOF that may be killed; a read() of 1 unit until EOF "
+             "that takes signals without SA_RESTART and reads again after -EINTR; 2 slots",
+        slots=2, tasks=dict(w1=R("w", 2, ops=2), d1=R("d", 1, ops=0),
+                            r1=R("r", 1, ops=0, kill=True), r2=S(R("r", 1, ops=0)))),
+    # in line behind a claim with a turn holder that claims nothing: a read
+    # into memory that is there, tee(), F_SETPIPE_SZ, /dev/fuse
+    "lturnn": dict(
+        desc="two write()s of a page; a splice() of 1 unit out of the pipe until EOF whose "
+             "->write_iter() may take nothing; two read()s of 1 unit into memory that is "
+             "there; 2 slots",
+        slots=2, tasks=dict(w1=R("w", 2, ops=2), d1=R("d", 1, ops=0), r1=R("r", 1),
+                            r2=R("r", 1))),
+    # the looping layouts with one slot: the same races, a state space TLC's
+    # liveness check gets through
+    "lturn1": dict(
+        desc="liveness: as lturn with one slot and a write() of 1 unit",
+        slots=1, track=False, unfair=["kill"],
+        tasks=dict(w1=R("w", 1, loop=True), d1=R("d", 1, loop=True), r1=R("r", 1, loop=True),
+                   r2=R("r", 1, loop=True))),
+    "lpass31": dict(
+        desc="liveness: as lpass3 with one slot and a write() of 1 unit",
+        slots=1, track=False, unfair=["kill"],
+        tasks=dict(w1=R("w", 1, loop=True), r1=R("r", 1, loop=True, flt="slow"),
+                   r2=R("r", 1, loop=True, flt="slow"), r3=R("r", 1, loop=True))),
+    "lpass3": dict(
+        desc="liveness: a write() of a page for ever; two read()s of 1 unit for ever that "
+             "may fault, which claim; a read() of 1 unit for ever into memory that is there, "
+             "which sleeps for data; 2 slots",
+        slots=2, track=False, unfair=["kill"],
+        tasks=dict(w1=R("w", 2, loop=True), r1=R("r", 1, loop=True, flt="slow"),
+                   r2=R("r", 1, loop=True, flt="slow"), r3=R("r", 1, loop=True))),
+    "lturnn2": dict(
+        desc="as lturnn, with a third read() of 1 unit into memory that is there, so that "
+             "two are in line behind the first",
+        slots=2, tasks=dict(w1=R("w", 2, ops=2), d1=R("d", 1, ops=0), r1=R("r", 1),
+                            r2=R("r", 1), r3=R("r", 1))),
+    "lturnt2": dict(
+        desc="as lturnt, with a second read() of 1 unit into memory that is there",
+        slots=2, tasks=dict(w1=R("w", 2, ops=2), d1=R("d", 1, ops=0), k1=R("k", 1),
+                            r2=R("r", 1), r3=R("r", 1))),
+    "lturnt": dict(
+        desc="as lturnn, with a tee() of 1 unit in place of the first read()",
+        slots=2, tasks=dict(w1=R("w", 2, ops=2), d1=R("d", 1, ops=0), k1=R("k", 1),
+                            r2=R("r", 1))),
+    "lturnz": dict(
+        desc="as lturnn, with F_SETPIPE_SZ to 2 slots in place of the first read()",
+        slots=2, tasks=dict(w1=R("w", 2, ops=2), d1=R("d", 1, ops=0), z1=R("z", 2),
+                            r2=R("r", 1))),
+    "lturnx": dict(
+        desc="as lturnn, with /dev/fuse taking 1 unit in place of the first read()",
+        slots=2, tasks=dict(w1=R("w", 2, ops=2), d1=R("d", 1, ops=0), x1=R("x", 1),
+                            r2=R("r", 1))),
+    "iourcb": dict(
+        desc="liveness: as iourc, the io_uring read of a file that isn't O_NONBLOCK, without "
+             "RWF_NOWAIT: a oneshot poll arm that issues the read again on every wakeup, and "
+             "after 2 rounds of -EAGAIN (APOLL_MAX_RETRY) the read goes to io-wq and blocks",
+        slots=2, track=False, unfair=uio.ENV,
+        tasks=dict(w1=R("w", 2), d1=R("d", 2, ops=0),
+                   r1=dict(R("r", 1, ops=0, nb=True, ew="epoll"), rb=2, iou=True))),
     # r5: ->confirm() without the pipe lock
     "csrd": dict(
         desc="a splice() of 1 unit into the pipe from a file whose folio isn't uptodate "
@@ -831,6 +939,56 @@ R6LAYOUTS = {
     "dryen": dict(
         desc="a write() of a page whose pool may be dry; a read() of 2 units, once; 2 slots",
         slots=2, tasks=dict(w1=PD(R("w", 2)), r1=R("r", 2))),
+    "lasync": dict(
+        desc="liveness: two write()s of a page; a read() of 2 units until EOF that may "
+             "fault; an O_NONBLOCK read() of 1 unit until EOF with O_ASYNC that waits for "
+             "SIGIO; 2 slots",
+        slots=2, track=False, unfair=uio.ENV,
+        tasks=dict(w1=R("w", 2, ops=2), r1=R("r", 2, ops=0, flt="slow"),
+                   r2=R("r", 1, ops=0, nb=True, ew="sigio"))),
+    "asyncho": dict(
+        desc="a write() of two pages; a read() of 1 unit and a read() of 2 units that may "
+             "fault; an O_NONBLOCK read() of 1 unit with O_ASYNC that waits for SIGIO after "
+             "-EAGAIN; 2 slots",
+        slots=2, tasks=dict(w1=R("w", 4), r1=R("r", 1, flt="slow"), r2=R("r", 2, flt="slow"),
+                            r3=R("r", 1, nb=True, ew="sigio"))),
+    "feedrel": dict(
+        desc="two splice()s of 1 unit into the pipe from an SMC socket with 2 units; a "
+             "splice() of 2 units to /dev/null; a read() of 1 unit that may fault; 2 slots",
+        slots=2, tasks=dict(f1=SM(R("f", 1, ops=2, src=2, sock=True)), s1=R("s", 2),
+                            r1=R("r", 1, flt="slow"))),
+    "feedrelu": dict(
+        desc="as feedrel, with a vmsplice() of 2 units to memory that doesn't fault in "
+             "place of the splice() to /dev/null",
+        slots=2, tasks=dict(f1=SM(R("f", 1, ops=2, src=2, sock=True)),
+                            s1=dict(R("s", 2), um=True), r1=R("r", 1, flt="slow"))),
+    # the head a call remembers: merges into its last buffer, writes after it,
+    # resizes while it let go of the lock
+    "rhm": dict(
+        desc="three write()s of 1 unit, which merge into the last buffer where they can; a "
+             "read() of 4 units that may fault; 2 slots",
+        slots=2, tasks=dict(w1=R("w", 1, ops=3), r1=R("r", 4, flt="slow"))),
+    "rhd": dict(
+        desc="three write()s of 1 unit; a splice() of 4 units out of the pipe, whose "
+             "->write_iter() may take some; 2 slots",
+        slots=2, tasks=dict(w1=R("w", 1, ops=3), d1=R("d", 4))),
+    "rhu": dict(
+        desc="two splice()s of 1 unit into the pipe from an SMC socket; two write()s of 1 "
+             "unit; a vmsplice() of 4 units to memory; 2 slots",
+        slots=2, tasks=dict(f1=SM(R("f", 1, ops=2, src=2, sock=True)), w1=R("w", 1, ops=2),
+                            s1=dict(R("s", 4), um=True))),
+    "rhz1": dict(
+        desc="two write()s of a page; a read() of 4 units that may fault; F_SETPIPE_SZ to 3 "
+             "slots; 2 slots",
+        slots=2, tasks=dict(w1=R("w", 2, ops=2), r1=R("r", 4, flt="slow"), z1=R("z", 3))),
+    "rhz2": dict(
+        desc="as rhz1 with F_SETPIPE_SZ to 1 slot",
+        slots=2, tasks=dict(w1=R("w", 2, ops=2), r1=R("r", 4, flt="slow"), z1=R("z", 1))),
+    "lfeedrel": dict(
+        desc="liveness: as feedrel, the splice() to /dev/null and the read() until EOF",
+        slots=2, track=False, unfair=uio.ENV,
+        tasks=dict(f1=SM(R("f", 1, ops=2, src=2, sock=True)), s1=R("s", 2, ops=0),
+                   r1=R("r", 1, ops=0, flt="slow"))),
     "relz": dict(
         desc="three splice()s of 1 unit into the pipe from an SMC socket with 3 units, which "
              "reserve all the room; a read() of 2 units until EOF that may fault; "
@@ -839,6 +997,53 @@ R6LAYOUTS = {
                             r1=R("r", 2, ops=0, flt="slow"), z1=R("z", 1))),
 }
 MLAYOUTS.update(R6LAYOUTS)
+
+
+def spin_configs(model):
+    """The owed wakeups: witnesses that the coalesce, the quiet hand-over, the
+    turn woken by name and a later wakeup of a coalesced mark are reached."""
+    sw = R6SW.get(model, {})
+    out = {}
+    def wit(lay, inv, what):
+        out["%s_witness_%s" % (lay, inv[5:].lower())] = dict(
+            layout=lay, sw=FIXED, fifo=None, invs=["TypeOK", inv], props=[], spec=None,
+            deadlock=False, expect="violation: witness, " + what)
+    if sw.get("COALESCE"):
+        wit("lclaim", "NeverCoalesce", "the splice claims the tail again after a short write "
+            "and the wakeup of the reader goes")
+        wit("lclaim", "NeverRewake", "after that, the end of the claim wakes the reader")
+    if sw.get("QUIET") and sw.get("TARGET"):
+        if sw.get("FIFO_TURN", "none") != "unlock":
+            wit("eturn", "NeverQuiet", "the splice hands the tail over and only the reader whose "
+                "turn it is is woken")
+        else:
+            # the tail is handed over at the unlock, which wakes the next turn
+            # by name in place of the owed wakeup itself
+            out["eturn_witness_quiet"] = dict(
+                layout="eturn", sw=FIXED, fifo=None, invs=["TypeOK", "NeverQuiet"], props=[],
+                spec=None, deadlock=False,
+                expect="pass: the tail is handed over at the unlock, which wakes the next turn "
+                       "by name in place of the owed wakeup, so QUIET has nothing to do")
+    if sw.get("TARGET"):
+        wit("eturn", "NeverTurnWake", "the reader whose turn it is is woken by name")
+    if sw.get("FIFO_TURN", "none") != "none":
+        for lay in ["lturnn", "lturnt", "lturnz", "lturnx"]:
+            out[lay + "_witness_turnrace"] = dict(
+                layout=lay, sw=FIXED, fifo=None, invs=["TypeOK", "NeverTurnRace"], props=[],
+                spec=None, deadlock=False,
+                expect="compare: a turn holder that claims nothing ends its turn with data "
+                       "left and the whole line woken, which races (has to fail at the call "
+                       "sites, has to pass at the unlock)")
+    if sw.get("RHEAD"):
+        for lay in ["rhm", "rhd", "rhu", "rhz1"]:
+            wit(lay, "NeverCapStop", "the call stops at the head it remembered while the pipe "
+                "has data after it")
+    if sw.get("HOLD_BUFS"):
+        wit("dry", "NeverBoundSplit", "a write of two pages that fits reserves one slot a "
+            "round (root-sized pipes)")
+        wit("dry", "NeverBoundSeen", "a reader takes the first page of it before the second "
+            "is in")
+    return out
 
 
 def r6_configs(mod):
@@ -862,7 +1067,140 @@ def r6_configs(mod):
                                  invs=SHARED_INVS[:-1] + ["NoOtherBad"] + own, props=[], spec=None,
                                  deadlock=False,
                                  expect="compare: the invariants but for eof-with-data")
+    if mod in ("PipeSeries", "PipeBase"):
+        # the race for new data: a write, a splice() out of the pipe and two
+        # reads for ever; does every read that is in a call end it?
+        for lay in ["lturn1", "lturn"]:
+            out[lay + "_reads"] = dict(layout=lay, sw=FIXED, fifo=None, invs=["TypeOK"],
+                                       props=["ReadsEnd"], spec="LiveSpec", deadlock=False,
+                                       expect="compare: a read that is in a call ends it, "
+                                              "next to a claimer that comes back for ever")
+            # with every step strongly fair, so that no unfair lock is the reason
+            out[lay + "_readssf"] = dict(layout=lay, sw=FIXED, fifo=None, invs=["TypeOK"],
+                                         props=["ReadsEnd"], spec="LiveSpecSF", deadlock=False,
+                                         expect="compare: a read that is in a call ends it, "
+                                                "next to a claimer that comes back for ever, "
+                                                "with a fair lock")
     if mod == "PipeSeries":
+        # turns: whether every sleeper for a claimed tail gets its turn
+        out["lturn_served"] = dict(layout="lturn", sw=FIXED, fifo=None, invs=["TypeOK"],
+                                   props=["TurnServed"], spec="LiveSpec", deadlock=False,
+                                   tw=True,
+                                   expect="compare: every sleeper for a claimed tail gets "
+                                          "through or gets its turn")
+        for lay in ["lturnn", "lturnt", "lturnz", "lturnx", "lturnn2", "lturnt2"]:
+            out[lay + "_safe"] = dict(layout=lay, sw=FIXED, fifo=None,
+                                      invs=SHARED_INVS + own, props=[], spec=None,
+                                      deadlock=True,
+                                      expect="compare: the invariants, turn-overtake among them: "
+                                             "nobody takes the tail ahead of the first in line")
+        for lay in ["lturnn"]:
+            out[lay + "_served"] = dict(layout=lay, sw=FIXED, fifo=None, invs=["TypeOK"],
+                                        props=["TurnServed"], spec="LiveSpec", deadlock=False,
+                                        tw=True,
+                                        expect="compare: every sleeper for a claimed tail gets "
+                                               "through or gets its turn")
+            out[lay + "_live"] = dict(layout=lay, sw=FIXED, fifo=None, invs=["TypeOK"],
+                                      props=["NoLostWakeup"], spec="LiveSpec", deadlock=False,
+                                      expect="pass: comparison")
+        out["lpass3_live"] = dict(layout="lpass3", sw=FIXED, fifo=None, invs=["TypeOK"],
+                                  props=["NoLostWakeup"], spec="LiveSpec", deadlock=False,
+                                  expect="compare: a sleeper for data gets woken, and so in "
+                                         "line, while two readers pass the tail on")
+        for lay in ["rhm", "rhd", "rhu", "rhz1", "rhz2"]:
+            out[lay + "_safe"] = dict(layout=lay, sw=FIXED, fifo=None, invs=SHARED_INVS + own,
+                                      props=[], spec=None, deadlock=True,
+                                      expect="pass: the invariants, cap-overrun among them: a "
+                                             "call takes no buffer past the head it remembered")
+        for lay in ["rhm", "rhd", "rhu"]:
+            out[lay + "_obs"] = dict(layout=lay, sw=FIXED, fifo=None, invs=["TypeOK"], props=[],
+                                     spec=None, deadlock=False, obs=True,
+                                     expect="pass: prints the outcomes")
+        out["lturn1_served"] = dict(layout="lturn1", sw=FIXED, fifo=None, invs=["TypeOK"],
+                                    props=["TurnServed"], spec="LiveSpec", deadlock=False,
+                                    tw=True,
+                                    expect="compare: every sleeper for a claimed tail gets "
+                                           "through or gets its turn")
+        # CanStep() against ENABLED split by the kind of step: all kinds but
+        # the locked steps in one configuration, the locked steps in another
+        for lay in ["two", "eturn", "eturnz", "tee", "killd", "killw", "feedrel", "resizec",
+                    "relen", "dryen"]:
+            out[lay + "_enk"] = dict(layout=lay, sw=FIXED, fifo=None,
+                                     invs=["CanStepOKWait", "CanStepOKPost", "CanStepOKLeave",
+                                           "CanStepOKRest", "CanEnvOK"],
+                                     props=[], spec=None, deadlock=True,
+                                     expect="pass: CanStep() and CanEnv() hold exactly when TLC "
+                                            "finds the steps enabled, but for the locked steps")
+            out[lay + "_enl"] = dict(layout=lay, sw=FIXED, fifo=None, invs=["CanStepOKLock"],
+                                     props=[], spec=None, deadlock=True,
+                                     expect="pass: CanStep() holds exactly when TLC finds a "
+                                            "locked step enabled")
+        out["lturn1_servedall"] = dict(layout="lturn1", sw=FIXED, fifo=None, invs=["TypeOK"],
+                                       props=["TurnServedAll"], spec="LiveSpec", deadlock=False,
+                                       tw=True,
+                                       expect="compare: every sleeper in line gets through or "
+                                              "gets its turn, also across an empty pipe")
+        out["lturn1_live"] = dict(layout="lturn1", sw=FIXED, fifo=None, invs=["TypeOK"],
+                                  props=["NoLostWakeup"], spec="LiveSpec", deadlock=False,
+                                  expect="pass: comparison")
+        out["lpass31_live"] = dict(layout="lpass31", sw=FIXED, fifo=None, invs=["TypeOK"],
+                                   props=["NoLostWakeup"], spec="LiveSpec", deadlock=False,
+                                   expect="pass: comparison")
+        out["lpass31_data"] = dict(layout="lpass31", sw=FIXED, fifo=None, invs=["TypeOK"],
+                                   props=["DataServed"], spec="LiveSpec", deadlock=False,
+                                   expect="compare: a sleeper for data is woken while two "
+                                          "readers pass the tail on")
+        out["lpass3_data"] = dict(layout="lpass3", sw=FIXED, fifo=None, invs=["TypeOK"],
+                                  props=["DataServed"], spec="LiveSpec", deadlock=False,
+                                  expect="compare: a sleeper for data is woken while two "
+                                         "readers pass the tail on")
+        out["lturn_live"] = dict(layout="lturn", sw=FIXED, fifo=None, invs=["TypeOK"],
+                                 props=["NoLostWakeup"], spec="LiveSpec", deadlock=False,
+                                 expect="pass: comparison")
+        out["lturnk_safe"] = dict(layout="lturnk", sw=FIXED, fifo=None,
+                                  invs=SHARED_INVS + own, props=[], spec=None, deadlock=True,
+                                  expect="pass: the invariants, no deadlock")
+        out["lturnk_obs"] = dict(layout="lturnk", sw=FIXED, fifo=None, invs=["TypeOK"],
+                                 props=[], spec=None, deadlock=False, obs=True,
+                                 expect="pass: prints the outcomes")
+        out["lturnk_live"] = dict(layout="lturnk", sw=FIXED, fifo=None, invs=["TypeOK"],
+                                  props=["NoLostWakeup"], spec="LiveSpec", deadlock=False,
+                                  expect="pass: comparison")
+        out["lturnk_served"] = dict(layout="lturnk", sw=FIXED, fifo=None, invs=["TypeOK"],
+                                    props=["TurnServed"], spec="LiveSpec", deadlock=False,
+                                    tw=True,
+                                    expect="compare: every sleeper for a claimed tail gets "
+                                           "through or gets its turn, a kill or a signal "
+                                           "next to the turn")
+        # C2 with io_uring's bound on the poll arms of a read (rb)
+        out["iourcb_live"] = dict(layout="iourcb", sw=FIXED, fifo=None, invs=["TypeOK"],
+                                  props=["NoLostWakeup"], spec="LiveSpec", deadlock=False,
+                                  expect="pass: comparison")
+        out["iourcb_c1"] = dict(layout="iourcb", sw=FIXED, fifo=None, invs=["TypeOK"],
+                                props=["Done_r1"], spec="LiveSpecSF", deadlock=False, alone="d1",
+                                expect="compare: C2, the io_uring read gets through next to "
+                                       "d1 once it blocks in io-wq and asks for the turn")
+        for lay in ["feedrel", "feedrelu"]:
+            out[lay + "_safe"] = dict(layout=lay, sw=FIXED, fifo=None, invs=SHARED_INVS + own,
+                                      props=[], spec=None, deadlock=True,
+                                      expect="compare: a feed that releases with the lock "
+                                             "dropped takes no buffer someone claimed meanwhile")
+            out[lay + "_obs"] = dict(layout=lay, sw=FIXED, fifo=None, invs=["TypeOK"], props=[],
+                                     spec=None, deadlock=False, obs=True,
+                                     expect="pass: prints the outcomes")
+        out["feedrel_enabled"] = dict(layout="feedrel", sw=FIXED, fifo=None,
+                                      invs=["CanStepOK", "CanEnvOK"], props=[], spec=None,
+                                      deadlock=True,
+                                      expect="pass: CanStep() and CanEnv() hold exactly when "
+                                             "TLC finds the steps enabled")
+        out["lfeedrel_live"] = dict(layout="lfeedrel", sw=FIXED, fifo=None, invs=["TypeOK"],
+                                    props=["NoLostWakeup"], spec="LiveSpec", deadlock=False,
+                                    expect="pass: comparison")
+        out["asyncho_safe"] = dict(layout="asyncho", sw=FIXED, fifo=None,
+                                   invs=SHARED_INVS + own, props=[], spec=None, deadlock=True,
+                                   expect="pass: the invariants, sigio-lost among them: a "
+                                          "reader turned away by a claim gets SIGIO when "
+                                          "the claim ends with data left")
         for lay in ["relen", "dryen"]:
             out[lay + "_enabled"] = dict(layout=lay, sw=FIXED, fifo=None,
                                          invs=["CanStepOK", "CanEnvOK"], props=[], spec=None,
@@ -882,7 +1220,7 @@ def r6_configs(mod):
                                  expect="compare: a signal of the reader is served while the "
                                         "others may stall")
     for lay, tasks in [("ldry", ["w1", "w2", "r1"]), ("lrel", ["f1", "r1", "r2"]),
-                       ("lrelt", []), ("lrelsig", ["r2"])]:
+                       ("lrelt", []), ("lrelsig", ["r2"]), ("lasync", [])]:
         out[lay + "_live"] = dict(layout=lay, sw=FIXED, fifo=None, invs=["TypeOK"],
                                   props=["NoLostWakeup"], spec="LiveSpec", deadlock=False,
                                   expect="pass: comparison")

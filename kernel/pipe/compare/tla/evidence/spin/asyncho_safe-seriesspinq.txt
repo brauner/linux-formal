@@ -1,0 +1,26 @@
+configuration asyncho_safe, model seriesspinq (see classify.md, Q7)
+** Invariant NoBad is violated
+  1 Initial     [] max=2 r/w=3/1 rd:- wr:-
+    r1:r_begin r2:r_begin r3:r_begin w1:w_begin
+  2 Next        [] max=2 r/w=3/1 rd:- wr:-
+    r2 r_begin->r_lock
+  3 Next        [] max=2 r/w=3/1 rd:- wr:-
+    r1 r_begin->r_lock
+  4 Next        [] max=2 r/w=3/1 rd:- wr:-
+    w1 w_begin->w_lock
+  5 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 r/w=3/1 rd:- wr:-
+    w1 w_lock->post; w1 owes rd1,sigr
+  6 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 clm=1:r1 r/w=3/1 rd:- wr:-
+    r1 r_lock->post
+  7 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 clm=1:r1 turn=r2 cw r/w=3/1 rd:- wr:-
+    r2 r_lock->post
+  8 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 clm=1:r1 turn=r2 cw r/w=3/1 rd:- wr:-
+    r1 post->r_fcopy
+  9 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 clm=1:r1 turn=r2 cw r/w=3/1 rd:- wr:-
+    r1 r_fcopy->r_frelock
+ 10 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 clm=1:r1 turn=r2 cw r/w=3/1 rd:- wr:-
+    r3 r_begin->r_lock
+ 11 Next        [w1.1 w1.2 | w1.3 w1.4] max=2 clm=1:r1 turn=r2 cw r/w=3/1 rd:- wr:-
+    r3 r_lock->post; r3 err=EAGAIN; r3 owes sigw
+ 12 Next        [w1.2 | w1.3 w1.4] max=2 turn=r2(kept) cw r/w=3/1 rd:- wr:-
+    r1 r_frelock->post; r1 owes sigw,turn; BAD sigio-lost
