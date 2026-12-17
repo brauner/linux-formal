@@ -753,7 +753,9 @@ b4fe70083e45, and df92a697492d). The switches:
 - `HOLD_REL`: past that many released buffers in a hold the feed lets go
   of the lock once and goes back to splice_from_pipe_next()
   (`s_hrelock`), as a splice() out of the pipe does after
-  PIPE_HOLD_RELEASE.
+  PIPE_HOLD_RELEASE. A splice() out of the pipe to a file or a socket
+  does the same in __pipe_consume_claimed() if more of what
+  ->write_iter() took is left, with the claim still on (`d_hrelock`).
 - `KILLABLE` FALSE: nothing waits for the lock killably.
 
 The kernel's bounds are 64 KiB, 256 buffers and 32 releases. The model

@@ -109,6 +109,7 @@ D_Relock	series	fs/splice.c	iter_file_splice_write	from the relock to the end of
 D_Relock	series	fs/splice.c	__pipe_consume_claimed		391-430	85abb90de18c29ae
 D_Rel	series	fs/splice.c	splice_release_tail	->release() without the lock	372-379	aa19a4e6172bf387
 D_RelLock	series	fs/splice.c	splice_release_tail	the relock after ->release()	379-381	aa19a4e6172bf387
+D_HRelock	series	fs/splice.c	__pipe_consume_claimed	the PIPE_HOLD_RELEASE break	421-424	85abb90de18c29ae
 D_Ret	series	fs/splice.c	iter_file_splice_write	from splice_from_pipe_end() to the return	909-919	ace5265f8cb16e72
 D_Ret	series	fs/splice.c	splice_from_pipe_end		713-717	68d9627199f7fc11
 S_Begin	series	fs/splice.c	splice_from_pipe	from the entry to pipe_lock()	763-775	2988cf00aadc6671

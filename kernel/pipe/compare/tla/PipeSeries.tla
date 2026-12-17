@@ -39,7 +39,7 @@ LockPcs == {"w_lock", "w_relock", "w_flock", "r_lock", "r_relock", "r_frelock",
             "d_lock", "d_wrelock", "d_relock", "f_lock", "f_wrelock", "f_link",
             "v_lock", "v_wrelock", "v_link", "t_plock", "t_wrelock", "t_lock", "z_lock", "x_lock", "q_lock", "o_lock", "o_relock",
             "r_lrelock", "tdrop", "k_ilock", "k_lock", "r_rellock", "r_frellock", "d_rellock",
-            "s_lock", "s_wrelock", "s_rellock", "s_hrelock"}
+            "s_lock", "s_wrelock", "s_rellock", "s_hrelock", "d_hrelock"}
             \cup (IF SPIN THEN {"y_post"} ELSE {})
 
 \* pipe_tail_bytes(): how much of max is in the pipe; with HOLD_BUFS it
@@ -616,10 +616,30 @@ DRel(s) ==
                                              !.l.nwk = FALSE]),
                           {"wr1", "sigw"}, "d_rel"))
 
+\* HOLD_REL: __pipe_consume_claimed() lets go of the lock once after that
+\* many released buffers if more of what ->write_iter() took is left
+\* (PIPE_HOLD_RELEASE), tells the writers after the unlock and goes on with
+\* the claim still on (d_hrelock).
+DBreak(s) ==
+    /\ HOLD_REL > 0
+    /\ Cardinality(UsedUp(s.p.ring, s.l.dio)) >= HOLD_REL
+    /\ s.l.dio > Len(Flat(SubSeq(s.p.ring, 1, HOLD_REL)))
+DHRel(s) ==
+    LET r == s.p.ring
+        u == Len(Flat(SubSeq(r, 1, HOLD_REL)))
+        units == SubSeq(Cat(s.l.snap), 1, u)
+        got == SubSeq(Flat(r), 1, u)
+    IN Unlock([s EXCEPT !.p.ring = DropUnits(@, u), !.rem = @ \o got,
+                        !.bad = @ \cup (IF got # units THEN {"claim-mismatch"} ELSE {}),
+                        !.l.dio = @ - u, !.l.snap = SubSeq(@, HOLD_REL + 1, Len(@)),
+                        !.l.nwk = FALSE],
+              {"wr1", "sigw"}, "d_hrelock")
+
 \* r6: the pipe lock again after the release: the rest of what ->write_iter()
 \* took comes out of the tail as it is now, then the claim ends.
 DRest(s) ==
     IF DSl(s.p.ring, s.l.dio) # {} THEN DRel(s)
+    ELSE IF DBreak(s) THEN DHRel(s)
     ELSE LET ec == EndClaim(s.p)
              pp0 == IF FIX_CLAIM THEN ec.p ELSE s.p
              told == FIX_CLAIM /\ ec.told
@@ -646,6 +666,9 @@ DRelock(s) ==
        ELSE IF DSl(s.p.ring, s.l.io) # {} THEN
            DRel([s EXCEPT !.l.nsp = @ + s.l.io, !.l.len = @ - s.l.io, !.l.dio = s.l.io,
                           !.l.io = 0])
+       ELSE IF DBreak([s EXCEPT !.l.dio = s.l.io]) THEN
+           DHRel([s EXCEPT !.l.nsp = @ + s.l.io, !.l.len = @ - s.l.io, !.l.dio = s.l.io,
+                           !.l.io = 0])
        ELSE LET units == SubSeq(Cat(s.l.snap), 1, s.l.io)
                 got == SubSeq(Flat(pp0.ring), 1, s.l.io)
                 u1 == Unclaim(s.p.cw, [pp0 EXCEPT !.ring = DropUnits(@, s.l.io)], told)
@@ -1071,6 +1094,8 @@ R_FRel(t) == At(t, "r_frel") /\ Env("msleep") /\ Go(t, "r_frellock") /\ UNCHANGE
 R_FRelLock(t) == At(t, "r_frellock") /\ CommitE(t, RFRelock(S0(t)))
 D_Rel(t) == At(t, "d_rel") /\ Env("msleep") /\ Go(t, "d_rellock") /\ UNCHANGED <<L, p, q, ev, sg, h>>
 D_RelLock(t) == At(t, "d_rellock") /\ CommitE(t, DRest(S0(t)))
+\* The lock again after the break of HOLD_REL, pipe_lock().
+D_HRelock(t) == At(t, "d_hrelock") /\ CommitE(t, DRest(S0(t)))
 
 \* Before r5: the confirm of the buffer at the tail waits with the lock held.
 RCCont(s) ==
@@ -1693,7 +1718,8 @@ TaskStep(t) ==
     \/ E_PDone(t) \/ E_Sig(t)
     \/ KTask(t, CommitE, TRUE, KILLABLE)
     \/ R_CCont(t) \/ D_CCont(t)
-    \/ W_FCopyTask(t) \/ R_FCopyTask(t) \/ R_RelLock(t) \/ R_FRelLock(t) \/ D_RelLock(t) \/ Z_Alloc(t) \/ X_Alloc(t)
+    \/ W_FCopyTask(t) \/ R_FCopyTask(t) \/ R_RelLock(t) \/ R_FRelLock(t) \/ D_RelLock(t) \/ D_HRelock(t) \/ Z_Alloc(t)
+    \/ X_Alloc(t)
     \/ E_RPoll(t)
 
 \* Steps decided by the environment, by kind.
@@ -1739,7 +1765,7 @@ AlwaysPcs == {"post", "w_lock", "w_wait2", "w_relock", "w_flock", "w_ret",
               "z_lock", "z_ret", "e_mark", "e_mark2", "e_poll", "e_pmark", "e_pmark2",
               "e_pdone", "x_ret", "x_lock", "q_ret", "q_lock", "o_ret", "o_intr", "o_lock", "o_relock", "y_post", "y_ret",
               "r_lrelock", "tdrop", "z_intr", "x_intr", "k_prep", "k_intr", "k_ret", "k_ilock", "k_lock", "r_ccont", "d_ccont",
-              "r_rellock", "r_frellock", "d_rellock", "z_alloc", "x_alloc", "e_rpoll",
+              "r_rellock", "r_frellock", "d_rellock", "d_hrelock", "z_alloc", "x_alloc", "e_rpoll",
               "s_lock", "s_wrelock", "s_rellock", "s_hrelock", "s_ret"}
 WaitPcs == {"w_wait", "f_wait", "v_wait", "t_wait", "r_wait", "d_wait", "z_wcl", "z_wrs", "x_wcl", "o_wait", "k_iwait", "k_cwait", "s_wait"}
 BeginPcs == {"w_begin", "r_begin", "d_begin", "f_begin", "v_begin", "t_begin", "z_begin", "x_begin", "q_begin", "o_begin", "y_begin", "k_begin", "s_begin"}
