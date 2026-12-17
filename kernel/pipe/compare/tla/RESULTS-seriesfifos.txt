@@ -1,0 +1,6 @@
+# TLC 2.19, jens, 16 workers and a 24g heap per configuration, 2026-12-14; the hand-over at the call site (FIFO_TURN "site"), the turn layouts only; kept as RESULTS only
+config                     expected   result     states     time     check
+lturnn_safe                compare    violation  60290      03s      -
+lturnt_safe                compare    violation  61780      03s      -
+lturnx_safe                compare    violation  85727      03s      -
+lturnz_safe                compare    pass       148311     04s      -

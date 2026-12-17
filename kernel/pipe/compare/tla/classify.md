@@ -864,6 +864,34 @@ are now `seriespre/` (`base-seriespre`, `series-seriespre`).
 | `sigio:base-seriesr5` | as `sigio:base-series` | the series before r6 |
 | `sigwr:base-seriesr5` | as `sigwr:base-series` | the series before r6 |
 | `tee:base-seriesr5` | as `tee:base-series` | the series before r6 |
+| `room:series-seriesspin` | by design (`HOLD_BYTES`) | two outcomes where the read()s return the same data, in the same order, in other pieces: with `HOLD_BYTES` a read copies at most that much with the lock held and the rest through claims, and a write goes in by reservation rounds (README.md, The pipe lock as a spinlock) |
+| `aiocs:series-seriesspinb` | by design (B7) | the splice() into the pipe moves one unit in a call where it moved two |
+| `cerr:series-seriesspinb` | by design (B7) | the same |
+| `dry:series-seriesspinb` | by design (B7) | a write() of two pages goes in in two pieces and the reader can see the first before the second (`dry_witness_boundsplit`, `dry_witness_boundseen`) |
+| `fill:series-seriesspinb` | by design (B7) | the splice() into the pipe moves one unit in a call where it moved two |
+| `fshort:series-seriesspinb` | by design (B7) | the same with SPLICE_F_NONBLOCK: three calls of one unit, so the short counts come in other sizes |
+| `kill:series-seriesspinb` | by design (B7) | the write() goes in in pieces, with another task's data between them |
+| `ledge:series-seriesspinb` | by design (B7) | ledge_alone_w1: series violation, seriesspinb pass: a stalled splice() holds one slot at most |
+| `lfill:series-seriesspinb` | by design (B7) | lfill_alone_w1: series violation, seriesspinb pass: the same |
+| `lmix:series-seriesspinb` | by design (B7) | lmix_alone_w1: series violation, seriesspinb pass: the same |
+| `lresize:series-seriesspinb` | by design (B7) | lresize_alone_z1: series violation, seriesspinb pass: the same |
+| `lrw:series-seriesspinb` | by design (B7) | lrw_alone_w1: series pass, seriesspinb violation: the second piece of the write() waits for room while a reader stalls in its fault with both buffers claimed (evidence/spin/lrw_alone_w1-seriesspinb.txt) |
+| `lspl:series-seriesspinb` | by design (B7) | lspl_alone_w0: series violation, seriesspinb pass: a stalled splice() holds one slot at most |
+| `ltee:series-seriesspinb` | by design (B7) | ltee_alone_t1: series violation, seriesspinb pass: the same |
+| `lvms:series-seriesspinb` | by design (B7) | lvms_alone_w1: series violation, seriesspinb pass: a stalled vmsplice() holds one slot at most |
+| `nomem:series-seriesspinb` | by design (B7) | the write() goes in in pieces, with another task's data between them |
+| `resize:series-seriesspinb` | by design (B7) | resize_witness_shrinkwaits: series violation, seriesspinb pass: a shrink to one slot never waits for a reservation of one slot |
+| `resizenb:series-seriesspinb` | by design (B7) | no O_NONBLOCK F_SETPIPE_SZ gets -EBUSY: the splice() into the pipe reserves one slot at most, so it never holds the room the shrink would take away |
+| `room:series-seriesspinb` | by design (B7) | the write() goes in in pieces, with another task's data between them |
+| `short:series-seriesspinb` | by design (B7) | the vmsplice() doesn't move its four units in one call |
+| `sigcs:series-seriesspinb` | by design (B7) | the splice() into the pipe moves one unit in a call where it moved two |
+| `sigfl:series-seriesspinb` | by design (B7) | the splice() into the pipe doesn't move two units in one call |
+| `sock:series-seriesspinb` | by design (B7) | the same |
+| `tee:series-seriesspinb` | by design (B7) | tee() moves one unit per call, and the data of the splice() can come between the two |
+| `vms:series-seriesspinb` | by design (B7) | the vmsplice() moves its four units in two calls of two |
+| `vmsf:series-seriesspinb` | by design (B7) | the vmsplice() doesn't move its three units in one call |
+| `asyncho:series-seriesspinx` | the control (Q7) | asyncho_safe: series pass, seriesspinx violation: without the SIGIO an unclaim owes, an O_ASYNC reader turned away by a claim gets none (sigio-lost) |
+| `lasync:series-seriesspinx` | the control (Q7) | lasync_live: series pass, seriesspinx violation: the same as a lost wakeup (evidence/spin/lasync_live-seriesspinx.txt) |
 
 ## Intended changes outside the models
 

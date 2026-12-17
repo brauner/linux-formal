@@ -569,7 +569,8 @@ everybody (`ClaimedFor`). Its relock ends the turn with pipe_unclaim()
 done, the entry goes; done, it takes the lock and ends the turn, and its
 unlock hands the tail on. Without `TURN_ENTRY` the turn is
 pipe->claim_next (`cnext`) and pipe_claimed() makes an exception for the
-task it names. The two describe the same states.
+task it names. The two describe the same states (How the results
+were made).
 
 `seriesfifo/` was that with claim_next, on the series at c0d1a8d852ea
 with the wakeups after the unlock. `seriesfifos/` handed the tail over
@@ -583,7 +584,11 @@ doesn't wake the next sleeper for data, which stays asleep: `lrd_live`,
 (evidence/turn/lrd_live-seriesfifon.txt) and held in `seriesfifo/`.
 `lpass_live` and `lpass_fixed` held in both, and so did `lpass31_live`
 and `lpass31_data`: with one slot the writer wakes the sleeper after
-every write, so they don't need the pass-on.
+every write, so they don't need the pass-on. With two slots
+`lpass3_live` failed in `seriesfifon/` as well (70301732 distinct
+states, with claim_next) and held in `seriesfifo/`, a task at a time
+(`lpass3_live_<task>`, 67860964 distinct states each, with the turn in
+the waiter's entry).
 
 New checks: `TurnQueued` (a queued task is in its call, once, and isn't
 the one whose turn it is), `TurnOrder` (the tail goes to the first in
@@ -775,7 +780,12 @@ and `seriesspinb/` now (`BIGOK`), every variant of the single series but
 the SIGIO control. The wakeups after the unlock, coalesced and handed
 over quietly, and the bounded holds of the spinlock change when such a
 waiter is woken, and a waiter with EPOLLET that misses a wakeup sleeps
-although there is room. A prototype before B2 lost such an edge.
+although there is room. A prototype before B2 lost such an edge. On the
+final series both hold in all four. `lepoll_fixed` has 6044521 distinct
+states on `series/`, as on `seriesb2/`, 13498568 on `seriesspin/`,
+14535037 on `seriesspinf/` and 9882802 on `seriesspinb/`, and
+`lpoll_fixed` has 7373823, again as on `seriesb2/`, 14090470, 15183881
+and 9781605.
 
 pf-A2 (a task whose last copy faulted skips the copy with page faults
 disabled) needs no switch: the series model already lets every copy of a
@@ -836,10 +846,84 @@ layouts of kernel/pipe/mainline that unlocked-io doesn't have:
   number of states, and `design/` those of the spinlock model: the
   shared module changed nothing. From r5 on `series/` has `R5`, from r6
   on `R6` too, and both change counts. What `series/` gives now is in
-  RESULTS-series.txt.
+  RESULTS-series.txt (How the results were made).
 - `base/` gives kernel/pipe/mainline's configurations the verdicts they
   have there, 91 of its 97; the other six are witnesses of its own
   bookkeeping of wakeups.
+
+## How the results were made
+
+- `base/` and `design/` ran again in full, on the spec as it is now,
+  from 2026-12-15 to 2026-12-17. Every verdict is the one before, and so
+  is the number of distinct states of every configuration that holds,
+  but for `starvea_enabled` and `starvea_enabledfifo` of `base/`: they
+  have 11472 and 12597 now, as `starvea_safe` and `starvea_safefifo`
+  have in the same layout, and had 10640 and 11741 from a run on an
+  older spec. Where a configuration fails, the count depends on where
+  TLC finds the error, so it isn't compared. New, with their first
+  results: `eturn_enabled`, `eturnz_enabled` and `lasync_live` in both,
+  and `tee_enabled`, `vmsf_enabled`, `lturn1_reads`, `lturn1_readssf`,
+  `lturn_reads` and `lturn_readssf` in `base/`.
+- `series/` and the spinlock variants ran with claim_next (`TURN_ENTRY`
+  FALSE), but for the configurations of the next three points. The turn
+  in the waiter's entry describes the same states: a waiter whose entry
+  is done is the task claim_next names, and no step looks at one without
+  the other. The two give the same verdict and the same number of
+  distinct states in 510 configurations: all 257 safety configurations
+  of `seriesfifo/` against the same with the entry, and 128 on each of
+  the series and `seriesspin/`, one per layout (the safety configuration
+  where a layout has one, else a liveness one; every layout but the four
+  that loop for ever and the three made for the self-checks).
+- The configurations that check `TurnServed` (`TW`) ran again with the
+  entry and `te`. `te` (a claim or turn ended with nothing left while a
+  task waited in line) is a history variable: it splits states the
+  others don't tell apart, so the counts grow. The earlier runs checked
+  what is `TurnServedAll` now. `lturnn_served` and `lturnk_served` held
+  then as they do now: `lturnn_served` had 588215 distinct states on the
+  series (RESULTS-seriesrh.txt), 661364 on `seriesspin/` and
+  `seriesspinb/` and 736516 on `seriesspinf/`, where it has 633495,
+  706644 and 784868 now, and `lturnk_served` had 8443761 on
+  `seriesspin/` and `seriesspinb/` and 9598982 on `seriesspinf/`, where
+  it has 8903837 and 10112778. `lturn1_served` failed then, as
+  `lturn1_servedall` does now (N9 in classify.md).
+- `lturn1` and `lpass31` (`_live`, `_data`, `_reads`, `_readssf`),
+  `lepoll` and `lpoll`, and the self-checks ran with the entry only.
+- `lturn_live`, `lturn_reads`, `lturn_readssf`, `lpass3_live` and
+  `lpass3_data`, with two slots, take many hours each and didn't run on
+  the series and the spinlock: their one-slot forms did (`lturn1_live`,
+  `lpass31_live`, `lpass31_data`, and `lturn1_reads` and
+  `lturn1_readssf` on the series). `lpass3_live` ran on `seriesfifo/`
+  and `seriesfifon/` (Turns in arrival order).
+- `CommitE` binds the argument of `Commit()` once (`\E s0 \in {x}`): TLC
+  evaluated it again at every use inside `Commit()` when it computed
+  ENABLED, which made the self-checks take hours to days. It changes how
+  TLC evaluates, not what the spec means. 30 configurations on the
+  series, `seriesspin/` and `seriesspinb/` give the same verdicts and
+  counts as their runs with `Commit()` and claim_next, and so does
+  `lturn1_served` with the entry and `te` (9679580 distinct states with
+  `seriesfifo/`'s switches, 10270572 with the series'). `CommitA` in
+  PipeDesign.tla binds its argument the same way. The six
+  `starve*_enabled` configurations of `design/` ran with it: without it
+  they were about 30 times slower than the runs before.
+- The self-checks ran again with `CommitE`: every `_enabled` and
+  `_enabledfifo` configuration, and CanStep() split by the kind of step
+  (`_enk`: the waits, post, leaving and the rest, with CanEnv(); `_enl`:
+  the steps that take the lock) for ten layouts, 42 per model, on the
+  series, `seriesspin/` and `seriesspinb/`. All hold. `TaskStep(t)` is
+  the disjunction of `TaskStepK(t, k)` over the kinds and `CanStep(t)`
+  that of `CanStepK(t, k)` by construction (`KindOf`), so the split
+  checks are the whole check.
+- check.sh gives every run a fingerprint function (`-fp`) and writes it
+  into the log, and a run that resumes from a checkpoint takes the one
+  its log records. Before that, TLC drew a new one for each resumed run,
+  so the states it recovered didn't match the ones it found: those runs
+  were made again from the start. Two results come from resumed runs,
+  `lturn_served` of the series and of `seriesspinb/`, each with the
+  fingerprint function of the run it resumed. Each search ends at the
+  number of distinct states the run it resumed had found, and the
+  liveness check goes over as many states as that run's did: 35155100
+  and 140620400 for the series, 47323292 and 189293168 for
+  `seriesspinb/`, as in the run of `seriesspin/`, which wasn't resumed.
 
 ## Running
 

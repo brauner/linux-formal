@@ -1,0 +1,4 @@
+# TLC 2.19, jens, 4 workers and an 8g heap per configuration, 2026-12-14; the SIGIO control (RDSIG FALSE), its two configurations of SIGIO only
+config                     expected   result     states     time     check
+asyncho_safe               violation  violation  2148       01s      ok
+lasync_live                violation  violation  44771      07s      ok

@@ -947,7 +947,169 @@
 ######## series vs seriesr6g
 == lrelt
   lrelt_live: series pass, seriesr6g violation
-######## series vs seriesb2
+######## series vs seriesspin
+== room
+  only seriesspin: f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} r=3{w1.3 w1.4 w1.5} r=0 done | w1: w=5{w1.1 w1.2 w1.3 w1.4 w1.5} done
+  only seriesspin: f1: f=1 done | r1: r=3{f1.1 w1.1 w1.2} r=2{w1.3 w1.4} r=1{w1.5} r=0 done | w1: w=5{w1.1 w1.2 w1.3 w1.4 w1.5} done
+######## series vs seriesspinf
+######## series vs seriesspinb
+== aiocs
+  only series: f1: f=2 done | r1: r=0 done | r2: r=2{f1.1 f1.2} r=0 [r!EINTR] done
+  only series: f1: f=2 done | r1: r=0 done | r2: r=2{f1.1 f1.2} r=0 done
+  only series: f1: f=2 done | r1: r=1{f1.1} done | r2: r=1{f1.2} r=0 [r!EINTR] done
+  only series: f1: f=2 done | r1: r=1{f1.1} done | r2: r=1{f1.2} r=0 done
+  only seriesspinb: f1: f=1 done | r1: r=0 done | r2: r=1{f1.1} r=0 [r!EINTR] done
+  only seriesspinb: f1: f=1 done | r1: r=0 done | r2: r=1{f1.1} r=0 done
+  only seriesspinb: f1: f=1 done | r1: r=1{f1.1} done | r2: r=0 [r!EINTR] done
+  only seriesspinb: f1: f=1 done | r1: r=1{f1.1} done | r2: r=0 done
+== cerr
+  only series: f1: f=2 done | r1: [r!EIO] done | w1: [w!EPIPE] done
+  only series: f1: f=2 done | r1: [r!EIO] done | w1: w=1{w1.1} done
+  only series: f1: f=2 done | r1: r=1{w1.1} [r!EIO] done | w1: w=1{w1.1} done
+  only series: f1: f=2 done | r1: r=1{w1.1} r=2{f1.1 f1.2} r=0 done | w1: w=1{w1.1} done
+  only series: f1: f=2 done | r1: r=2{f1.1 f1.2} r=1{w1.1} r=0 done | w1: w=1{w1.1} done
+  only series: f1: f=2 done | r1: r=2{w1.1 f1.1} r=1{f1.2} r=0 done | w1: w=1{w1.1} done
+  only seriesspinb: f1: f=1 done | r1: [r!EIO] done | w1: [w!EPIPE] done
+  only seriesspinb: f1: f=1 done | r1: [r!EIO] done | w1: w=1{w1.1} done
+  only seriesspinb: f1: f=1 done | r1: r=1{f1.1} r=1{w1.1} r=0 done | w1: w=1{w1.1} done
+  only seriesspinb: f1: f=1 done | r1: r=1{w1.1} [r!EIO] done | w1: w=1{w1.1} done
+  only seriesspinb: f1: f=1 done | r1: r=1{w1.1} r=1{f1.1} r=0 done | w1: w=1{w1.1} done
+  only seriesspinb: f1: f=1 done | r1: r=2{f1.1 w1.1} r=0 done | w1: w=1{w1.1} done
+  only seriesspinb: f1: f=1 done | r1: r=2{w1.1 f1.1} r=0 done | w1: w=1{w1.1} done
+== dry
+  only seriesspinb: r1: r=2{w1.1 w1.2} r=2{w2.1 w2.2} r=2{w1.3 w1.4} r=0 done | w1: w=4{w1.1 w1.2 w1.3 w1.4} done | w2: w=2{w2.1 w2.2} done
+== fill
+  only series: f1: f=2 done | r1: r=1{w1.1} r=1{w1.2} r=2{f1.1 f1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
+  only series: f1: f=2 done | r1: r=1{w1.1} r=2{f1.1 f1.2} r=1{w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
+  only series: f1: f=2 done | r1: r=2{f1.1 f1.2} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
+  only series: f1: f=2 done | r1: r=2{f1.1 f1.2} r=2{w1.1 w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
+  only series: f1: f=2 done | r1: r=2{w1.1 w1.2} r=2{f1.1 f1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
+  only seriesspinb: f1: f=1 done | r1: r=1{f1.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
+  only seriesspinb: f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
+  only seriesspinb: f1: f=1 done | r1: r=2{f1.1 w1.1} r=1{w1.2} r=0 done | w1: w=1{w1.1} w=1{w1.2} done
+== fshort
+  only series: f1: f=1 f=2 [epoll:out] done | f2: f=0 done | r1: r=1{f1.1} r=1{f1.2} r=1{f1.3} r=0 done
+  only series: f1: f=3 done | f2: f=0 done | r1: r=1{f1.1} r=1{f1.2} r=1{f1.3} r=0 done
+  only seriesspinb: f1: f=1 f=1 f=1 [epoll:out f!EAGAIN] done | f2: f=0 done | r1: r=1{f1.1} r=1{f1.2} r=1{f1.3} r=0 done
+== kill
+  only seriesspinb: f1: done | r1: r=2{w1.1 w1.2} done | w1: w=2{w1.1 w1.2} [w!EPIPE] done
+  only seriesspinb: f1: done | r1: r=2{w1.1 w1.2} done | w1: w=2{w1.1 w1.2} done
+  only seriesspinb: f1: done | r1: r=2{w1.1 w1.2} r=1{f1.1} done | w1: done
+  only seriesspinb: f1: done | r1: r=2{w1.1 w1.2} r=1{f1.1} done | w1: w=2{w1.1 w1.2} [w!EPIPE] done
+  only seriesspinb: f1: done | r1: r=2{w1.1 w1.2} r=1{f1.1} done | w1: w=2{w1.1 w1.2} done
+  only seriesspinb: f1: done | r1: r=2{w1.1 w1.2} r=1{f1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  only seriesspinb: f1: done | r1: r=2{w1.1 w1.2} r=1{f1.1} r=0 done | w1: done
+  only seriesspinb: f1: done | r1: r=2{w1.1 w1.2} r=1{f1.1} r=1{w1.3} done | w1: done
+  only seriesspinb: f1: done | r1: r=2{w1.1 w1.2} r=1{f1.1} r=1{w1.3} done | w1: w=3{w1.1 w1.2 w1.3} done
+  only seriesspinb: f1: done | r1: r=2{w1.1 w1.2} r=1{f1.1} r=1{w1.3} r=0 done | w1: done
+  only seriesspinb: f1: done | r1: r=2{w1.1 w1.2} r=1{f1.1} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  only seriesspinb: f1: done | r1: r=2{w1.1 w1.2} r=2{f1.1 w1.3} done | w1: done
+  only seriesspinb: f1: done | r1: r=2{w1.1 w1.2} r=2{f1.1 w1.3} done | w1: w=3{w1.1 w1.2 w1.3} done
+  only seriesspinb: f1: done | r1: r=2{w1.1 w1.2} r=2{f1.1 w1.3} r=0 done | w1: done
+  only seriesspinb: f1: done | r1: r=2{w1.1 w1.2} r=2{f1.1 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  only seriesspinb: f1: f=1 done | r1: r=2{w1.1 w1.2} done | w1: w=2{w1.1 w1.2} [w!EPIPE] done
+  only seriesspinb: f1: f=1 done | r1: r=2{w1.1 w1.2} done | w1: w=2{w1.1 w1.2} done
+  only seriesspinb: f1: f=1 done | r1: r=2{w1.1 w1.2} r=1{f1.1} done | w1: done
+  only seriesspinb: f1: f=1 done | r1: r=2{w1.1 w1.2} r=1{f1.1} done | w1: w=2{w1.1 w1.2} [w!EPIPE] done
+  only seriesspinb: f1: f=1 done | r1: r=2{w1.1 w1.2} r=1{f1.1} done | w1: w=2{w1.1 w1.2} done
+  only seriesspinb: f1: f=1 done | r1: r=2{w1.1 w1.2} r=1{f1.1} done | w1: w=3{w1.1 w1.2 w1.3} done
+  only seriesspinb: f1: f=1 done | r1: r=2{w1.1 w1.2} r=1{f1.1} r=0 done | w1: done
+  only seriesspinb: f1: f=1 done | r1: r=2{w1.1 w1.2} r=1{f1.1} r=1{w1.3} done | w1: done
+  only seriesspinb: f1: f=1 done | r1: r=2{w1.1 w1.2} r=1{f1.1} r=1{w1.3} done | w1: w=3{w1.1 w1.2 w1.3} done
+  only seriesspinb: f1: f=1 done | r1: r=2{w1.1 w1.2} r=1{f1.1} r=1{w1.3} r=0 done | w1: done
+  only seriesspinb: f1: f=1 done | r1: r=2{w1.1 w1.2} r=1{f1.1} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+  only seriesspinb: f1: f=1 done | r1: r=2{w1.1 w1.2} r=2{f1.1 w1.3} done | w1: done
+  only seriesspinb: f1: f=1 done | r1: r=2{w1.1 w1.2} r=2{f1.1 w1.3} done | w1: w=3{w1.1 w1.2 w1.3} done
+  only seriesspinb: f1: f=1 done | r1: r=2{w1.1 w1.2} r=2{f1.1 w1.3} r=0 done | w1: done
+  only seriesspinb: f1: f=1 done | r1: r=2{w1.1 w1.2} r=2{f1.1 w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done
+== ledge
+  ledge_alone_w1: series violation, seriesspinb pass
+== lfill
+  lfill_alone_w1: series violation, seriesspinb pass
+== lmix
+  lmix_alone_w1: series violation, seriesspinb pass
+== lresize
+  lresize_alone_z1: series violation, seriesspinb pass
+== lrw
+  lrw_alone_w1: series pass, seriesspinb violation
+== lspl
+  lspl_alone_w0: series violation, seriesspinb pass
+== ltee
+  ltee_alone_t1: series violation, seriesspinb pass
+== lvms
+  lvms_alone_w1: series violation, seriesspinb pass
+== nomem
+  only seriesspinb: r1: r=1{w1.1} r=1{w1.2} r=1{w1.3} r=1{w2.1} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} done
+  only seriesspinb: r1: r=1{w1.1} r=1{w1.2} r=1{w2.1} r=0 done | w1: w=2{w1.1 w1.2} [w!ENOMEM] done | w2: w=1{w2.1} done
+  only seriesspinb: r1: r=1{w1.1} r=1{w1.2} r=1{w2.1} r=1{w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} done
+  only seriesspinb: r1: r=1{w1.1} r=1{w1.2} r=1{w2.1} r=1{w1.3} r=0 done | w1: w=3{w1.1 w1.2 w1.3} done | w2: w=1{w2.1} done
+  only seriesspinb: r1: r=1{w2.1} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} [w!ENOMEM] done | w2: w=1{w2.1} done
+  only seriesspinb: r1: r=1{w2.1} r=1{w1.1} r=1{w1.2} r=1{w1.3} r=0 done | w1: w=2{w1.1 w1.2} w=1{w1.3} done | w2: w=1{w2.1} done
+== resize
+  resize_witness_shrinkwaits: series violation, seriesspinb pass
+== resizenb
+  only series: f1: f=1 done | r1: r=1{f1.1} r=0 done | z1: z=0 [epoll:out z!EBUSY] done
+== room
+  only seriesspinb: f1: f=1 done | r1: r=1{f1.1} r=2{w1.1 w1.2} r=3{w1.3 w1.4 w1.5} r=0 done | w1: w=5{w1.1 w1.2 w1.3 w1.4 w1.5} done
+  only seriesspinb: f1: f=1 done | r1: r=2{w1.1 w1.2} r=1{f1.1} r=3{w1.3 w1.4 w1.5} r=0 done | w1: w=5{w1.1 w1.2 w1.3 w1.4 w1.5} done
+  only seriesspinb: f1: f=1 done | r1: r=2{w1.1 w1.2} r=2{w1.3 w1.4} r=1{f1.1} r=1{w1.5} r=0 done | w1: w=5{w1.1 w1.2 w1.3 w1.4 w1.5} done
+  only seriesspinb: f1: f=1 done | r1: r=2{w1.1 w1.2} r=2{w1.3 w1.4} r=1{w1.5} r=1{f1.1} r=0 done | w1: w=5{w1.1 w1.2 w1.3 w1.4 w1.5} done
+  only seriesspinb: f1: f=1 done | r1: r=2{w1.1 w1.2} r=2{w1.3 w1.4} r=2{f1.1 w1.5} r=0 done | w1: w=5{w1.1 w1.2 w1.3 w1.4 w1.5} done
+  only seriesspinb: f1: f=1 done | r1: r=2{w1.1 w1.2} r=2{w1.3 w1.4} r=2{w1.5 f1.1} r=0 done | w1: w=5{w1.1 w1.2 w1.3 w1.4 w1.5} done
+  only seriesspinb: f1: f=1 done | r1: r=2{w1.1 w1.2} r=3{f1.1 w1.3 w1.4} r=1{w1.5} r=0 done | w1: w=5{w1.1 w1.2 w1.3 w1.4 w1.5} done
+  only seriesspinb: f1: f=1 done | r1: r=2{w1.1 w1.2} r=3{w1.3 w1.4 f1.1} r=1{w1.5} r=0 done | w1: w=5{w1.1 w1.2 w1.3 w1.4 w1.5} done
+  only seriesspinb: f1: f=1 done | r1: r=2{w1.1 w1.2} r=3{w1.3 w1.4 w1.5} r=1{f1.1} r=0 done | w1: w=5{w1.1 w1.2 w1.3 w1.4 w1.5} done
+  only seriesspinb: f1: f=1 done | r1: r=3{f1.1 w1.1 w1.2} r=2{w1.3 w1.4} r=1{w1.5} r=0 done | w1: w=5{w1.1 w1.2 w1.3 w1.4 w1.5} done
+  only seriesspinb: f1: f=1 done | r1: r=3{w1.1 w1.2 f1.1} r=2{w1.3 w1.4} r=1{w1.5} r=0 done | w1: w=5{w1.1 w1.2 w1.3 w1.4 w1.5} done
+  only seriesspinb: f1: f=1 done | r1: r=3{w1.1 w1.2 f1.1} r=3{w1.3 w1.4 w1.5} r=0 done | w1: w=5{w1.1 w1.2 w1.3 w1.4 w1.5} done
+== short
+  only series: f1: f=0 done | r1: r=1{v1.1} r=1{v1.2} r=1{v1.3} r=1{v1.4} r=0 done | v1: v=4{v1.1 v1.2 v1.3 v1.4} done
+== sigcs
+  only series: f1: f=2 done | r1: r=0 done | r2: r=2{f1.1 f1.2} r=0 [r!EINTR] done
+  only series: f1: f=2 done | r1: r=0 done | r2: r=2{f1.1 f1.2} r=0 done
+  only series: f1: f=2 done | r1: r=1{f1.1} done | r2: r=1{f1.2} r=0 [r!EINTR] done
+  only series: f1: f=2 done | r1: r=1{f1.1} done | r2: r=1{f1.2} r=0 done
+  only seriesspinb: f1: f=1 done | r1: r=0 done | r2: r=1{f1.1} r=0 [r!EINTR] done
+  only seriesspinb: f1: f=1 done | r1: r=0 done | r2: r=1{f1.1} r=0 done
+  only seriesspinb: f1: f=1 done | r1: r=1{f1.1} done | r2: r=0 [r!EINTR] done
+  only seriesspinb: f1: f=1 done | r1: r=1{f1.1} done | r2: r=0 done
+== sigfl
+  only series: f1: f=2 done | r1: r=1{f1.1} r=1{f1.2} r=1{w1.1} r=1{w1.2} r=0 done | w1: w=2{w1.1 w1.2} done
+  only series: f1: f=2 done | r1: r=1{w1.1} r=1{w1.2} r=1{f1.1} r=1{f1.2} r=0 done | w1: w=2{w1.1 w1.2} done
+== sock
+  only series: f1: f=2 done | r1: r=1{f1.1} r=1{f1.2} r=1{w1.1} r=0 done | w1: w=1{w1.1} done
+  only series: f1: f=2 done | r1: r=1{w1.1} r=1{f1.1} r=1{f1.2} r=0 done | w1: w=1{w1.1} done
+== tee
+  only series: f1: f=1 done | r1: r=1{f1.1} r=1{t1.1} r=1{t1.2} r=0 done | t1: t=1 t=1 [epoll:out t!EAGAIN] done
+  only series: f1: f=1 done | r1: r=1{f1.1} r=1{t1.1} r=1{t1.2} r=0 done | t1: t=2 [epoll:out t!EAGAIN] done
+  only seriesspinb: f1: f=1 done | r1: r=1{t1.1} r=1{f1.1} r=1{t1.2} r=0 done | t1: t=1 t=1 [epoll:out] done
+  only seriesspinb: f1: f=1 done | r1: r=1{t1.1} r=1{t1.2} r=1{f1.1} r=0 done | t1: t=1 t=1 [epoll:out] done
+== vms
+  only series: r1: r=1{v1.1} r=1{v1.2} r=1{v1.3} r=1{v1.4} r=1{w1.1} r=0 done | v1: v=4{v1.1 v1.2 v1.3 v1.4} done | w1: w=1{w1.1} done
+  only series: r1: r=1{w1.1} r=1{v1.1} r=1{v1.2} r=1{v1.3} r=1{v1.4} r=0 done | v1: v=4{v1.1 v1.2 v1.3 v1.4} done | w1: w=1{w1.1} done
+  only seriesspinb: r1: r=1{v1.1} r=1{v1.2} r=1{v1.3} r=1{v1.4} r=1{w1.1} r=0 done | v1: v=2{v1.1 v1.2} v=2{v1.3 v1.4} [epoll:out] done | w1: w=1{w1.1} done
+  only seriesspinb: r1: r=1{v1.1} r=1{v1.2} r=1{w1.1} r=1{v1.3} r=1{v1.4} r=0 done | v1: v=2{v1.1 v1.2} v=2{v1.3 v1.4} [epoll:out v!EAGAIN] done | w1: w=1{w1.1} done
+  only seriesspinb: r1: r=1{v1.1} r=1{v1.2} r=1{w1.1} r=1{v1.3} r=1{v1.4} r=0 done | v1: v=2{v1.1 v1.2} v=2{v1.3 v1.4} [epoll:out] done | w1: w=1{w1.1} done
+== vmsf
+  only series: r1: r=1{w1.1} r=1{w1.2} r=2{v1.1 v1.2} r=1{v1.3} r=0 done | v1: v=3{v1.1 v1.2 v1.3} [v!EFAULT] done | w1: w=1{w1.1} w=1{w1.2} done
+  only series: r1: r=1{w1.1} r=1{w1.2} r=2{v1.1 v1.2} r=1{v1.3} r=0 done | v1: v=3{v1.1 v1.2 v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
+  only series: r1: r=1{w1.1} r=2{v1.1 v1.2} r=1{v1.3} r=1{w1.2} r=0 done | v1: v=3{v1.1 v1.2 v1.3} [v!EFAULT] done | w1: w=1{w1.1} w=1{w1.2} done
+  only series: r1: r=1{w1.1} r=2{v1.1 v1.2} r=1{v1.3} r=1{w1.2} r=0 done | v1: v=3{v1.1 v1.2 v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
+  only series: r1: r=1{w1.1} r=2{v1.1 v1.2} r=2{v1.3 w1.2} r=0 done | v1: v=3{v1.1 v1.2 v1.3} [v!EFAULT] done | w1: w=1{w1.1} w=1{w1.2} done
+  only series: r1: r=1{w1.1} r=2{v1.1 v1.2} r=2{v1.3 w1.2} r=0 done | v1: v=3{v1.1 v1.2 v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
+  only series: r1: r=2{v1.1 v1.2} r=1{v1.3} r=1{w1.1} r=1{w1.2} r=0 done | v1: v=3{v1.1 v1.2 v1.3} [v!EFAULT] done | w1: w=1{w1.1} w=1{w1.2} done
+  only series: r1: r=2{v1.1 v1.2} r=1{v1.3} r=1{w1.1} r=1{w1.2} r=0 done | v1: v=3{v1.1 v1.2 v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
+  only series: r1: r=2{v1.1 v1.2} r=1{v1.3} r=2{w1.1 w1.2} r=0 done | v1: v=3{v1.1 v1.2 v1.3} [v!EFAULT] done | w1: w=1{w1.1} w=1{w1.2} done
+  only series: r1: r=2{v1.1 v1.2} r=1{v1.3} r=2{w1.1 w1.2} r=0 done | v1: v=3{v1.1 v1.2 v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
+  only series: r1: r=2{v1.1 v1.2} r=2{v1.3 w1.1} r=1{w1.2} r=0 done | v1: v=3{v1.1 v1.2 v1.3} [v!EFAULT] done | w1: w=1{w1.1} w=1{w1.2} done
+  only series: r1: r=2{v1.1 v1.2} r=2{v1.3 w1.1} r=1{w1.2} r=0 done | v1: v=3{v1.1 v1.2 v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
+  only series: r1: r=2{w1.1 w1.2} r=2{v1.1 v1.2} r=1{v1.3} r=0 done | v1: v=3{v1.1 v1.2 v1.3} [v!EFAULT] done | w1: w=1{w1.1} w=1{w1.2} done
+  only series: r1: r=2{w1.1 w1.2} r=2{v1.1 v1.2} r=1{v1.3} r=0 done | v1: v=3{v1.1 v1.2 v1.3} done | w1: w=1{w1.1} w=1{w1.2} done
+######## series vs seriesspinx
+== asyncho
+  asyncho_safe: series pass, seriesspinx violation
+== lasync
+  lasync_live: series pass, seriesspinx violation
 ######## base vs seriesg1
 == aiord
   aiord_e1: base pass, seriesg1 violation

@@ -1,0 +1,11 @@
+# TLC 2.19, jens, 8 workers and a 12g heap per configuration, the lpass3 and lpass31 ones 12 workers and 24g or 48g, 2026-12-15 to 2026-12-16; seriesfifo/ without the pass-on (FIX_PASS_ON FALSE), a control, the pass-on layouts only; kept as RESULTS only
+config                     expected   result     states     time     check
+lpass2_fixed               violation  violation  2448137    07min53s ok
+lpass2_live                violation  violation  2448137    07min39s ok
+lpass31_data               compare    pass       18236116   01h01min -
+lpass31_live               pass       pass       18236116   01h04min ok
+lpass3_live                compare    violation  70301732   02h48min -
+lpass_fixed                pass       pass       375406     01min14s ok
+lpass_live                 pass       pass       375406     01min23s ok
+lrd_fixed                  violation  violation  19003      03s      ok
+lrd_live                   violation  violation  19003      03s      ok
