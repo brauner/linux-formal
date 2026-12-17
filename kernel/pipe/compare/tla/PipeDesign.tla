@@ -13,10 +13,14 @@ EXTENDS PipeCommon
 LockFree(t) == TRUE
 NoLostWakeup == \A t \in Tasks : SleepsOn(t, LockFree(t)) ~> ~SleepsOn(t, LockFree(t))
 
-\* Commit that asserts that the locked section ends with the unlock.
-CommitA(t, s) ==
-    /\ Assert(s.nxt = "post", <<"a locked section that doesn't unlock", t, pc[t]>>)
-    /\ Commit(t, s)
+\* Commit that asserts that the locked section ends with the unlock.  The
+\* singleton binds the hold x computes once: ENABLED, which the self-checks
+\* evaluate, works out the argument of an operator anew at every use of it
+\* inside the operator (as CommitE in PipeSeries.tla).
+CommitA(t, x) ==
+    \E s \in {x} :
+        /\ Assert(s.nxt = "post", <<"a locked section that doesn't unlock", t, pc[t]>>)
+        /\ Commit(t, s)
 
 \* The steps that take the pipe lock: every action whose step is CommitA().
 LockPcs == {"w_lock", "w_relock", "w_flock", "r_lock", "r_relock", "r_2a", "r_frelock",
