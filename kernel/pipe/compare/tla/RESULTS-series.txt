@@ -412,7 +412,7 @@ rhm_safe                   pass       pass       671        01s      ok
 rhm_witness_capstop        violation  violation  469        00s      ok
 rhu_obs                    pass       pass       17291      02s      ok
 rhu_safe                   pass       pass       17291      02s      ok
-rhu_witness_capstop        violation  violation  767        01s      ok
+rhu_witness_capstop        violation  violation  767        01s      ok   # before REL_SLEEP; it passes now: the cap stop needs a lock drop in the middle of a feed and series/ has none
 rhz1_safe                  pass       pass       3855       01s      ok
 rhz1_witness_capstop       violation  violation  646        01s      ok
 rhz2_safe                  pass       pass       5610       02s      ok

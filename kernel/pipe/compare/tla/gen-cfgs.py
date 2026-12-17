@@ -100,7 +100,9 @@ R6ON = {"series", "seriesr6a", "seriesr6c", "seriesr6f", "seriesr6g"} | SPINV
 # at the unlock with the turn in the waiter's own wait entry, and the head
 # remembered in place of the byte caps, F_SETPIPE_SZ keeping head and tail
 SERIES = dict(B2=True, KILLABLE=False, FEED_HANDBACK=True, DEFER=True, COALESCE=True,
-              QUIET=True, TARGET=True, FIFO_TURN="unlock", TURN_ENTRY=True, RHEAD=True)
+              QUIET=True, TARGET=True, FIFO_TURN="unlock", TURN_ENTRY=True, RHEAD=True,
+              REL_SLEEP=False,
+              EMPTY_EOF=False)
 # the pipe lock as a spinlock on top of all of that
 SPINLOCK = dict(SERIES, SLEEPLOCK=False, SPIN=True, HOLD_BYTES=1, HOLD_REL=1)
 R6SW = {"seriesr6a": dict(POOL_DRY="publish", CLAIM_DROP="keep", VEC="maxu", EMPTY_EOF=False,
@@ -129,7 +131,8 @@ EXTRA = dict(FIX_NOFAULT_FIRST=True, NB_CLAIMED="eagain", SMALL_ONE_HOLD=False,
              KILLABLE=True, DEFER=False, COALESCE=False, QUIET=False, TARGET=False,
              HOLD_BYTES=0, HOLD_BUFS=0, SPIN=False, SAW=False, RDSIG=True, QUIET_SIG=False,
              FEED_HANDBACK=False, HOLD_REL=0, FIFO_TURN="none", TW=False, RHEAD=False,
-             TURN_ENTRY=False)
+             TURN_ENTRY=False,
+             REL_SLEEP=True)
 assert "FIX_NOFAULT_FIRST" not in uio.SWITCHES
 
 
@@ -1037,6 +1040,15 @@ def spin_configs(model):
                        "sites, has to pass at the unlock)")
     if sw.get("RHEAD"):
         for lay in ["rhm", "rhd", "rhu", "rhz1"]:
+            if lay == "rhu" and sw.get("REL_SLEEP", True) is False and not sw.get("HOLD_REL"):
+                # the cap stop needs a lock drop in the middle of a feed
+                out["rhu_witness_capstop"] = dict(
+                    layout="rhu", sw=FIXED, fifo=None, invs=["TypeOK", "NeverCapStop"], props=[],
+                    spec=None, deadlock=False,
+                    expect="pass: the cap stop needs a lock drop in the middle of a feed, and "
+                           "there is none without a sleeping release and with HOLD_REL 0; "
+                           "it is reached with HOLD_REL and in rhm, rhd and rhz1")
+                continue
             wit(lay, "NeverCapStop", "the call stops at the head it remembered while the pipe "
                 "has data after it")
     if sw.get("HOLD_BUFS"):

@@ -696,6 +696,23 @@ first, or ends the call if it is done (`FEED_HANDBACK`). 3db2cd439e7e
 went on with whatever buffer was at the tail, claimed or not (F8 in
 classify.md). Layouts `feedrel`, `feedrelu` (`um`) and `lfeedrel`.
 
+### No release that sleeps
+
+`REL_SLEEP` FALSE: no ->release() sleeps. SMC's was the only one that
+did (lock_sock()). It puts its pages at release time now and leaves the
+rest to a work item, so a splice() from an SMC socket (`sm`) makes
+buffers like any other and nobody drops the pipe lock to release a
+buffer. The steps of the sleeping release (`r_rel`, `r_frel`, `d_rel`,
+`s_rel` and their relocks) stay for the variants before. read() and
+poll() don't treat an empty pipe with a claim on it apart any more
+(`EMPTY_EOF` FALSE): read() returns EOF only without a claim and without
+writers, and poll() looks at the claim first. That also makes
+`rhu_witness_capstop` pass in `series/`. The cap stop needs a lock drop
+in the middle of a feed, and `series/` has none without the sleeping
+release and with `HOLD_REL` 0. It is still reached in `seriesspin/` and
+`seriesspinb/` (`HOLD_REL` 1, the kernel's PIPE_HOLD_RELEASE break), and
+in `rhm`, `rhd` and `rhz1`.
+
 ## The pipe lock as a spinlock
 
 `seriesspin/`, `seriesspinf/` and `seriesspinb/` are the series with the

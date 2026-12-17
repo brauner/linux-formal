@@ -176,6 +176,9 @@ CONSTANTS
                         \* of the line (WQ_FLAG_DONE), there is no
                         \* claim_next; HANDOFF is claimed for everybody and
                         \* a waiter looks at its own entry first
+    REL_SLEEP,          \* a splice() from an SMC socket makes buffers whose
+                        \* ->release() may sleep (sl); FALSE: no ->release()
+                        \* sleeps
     TW,                 \* L.tw: a sleeper for a claimed tail that hasn't got
                         \* through or its turn yet, for TurnServed
     ASK_IN_WAIT,        \* with CLAIM_TURN: a sleeper that finds the tail
@@ -872,7 +875,8 @@ Commit(t, s) ==
 AddBuf(s, d, m) == [s EXCEPT !.p.ring = Append(@, IF s.l.cebuf THEN CBuf(d)
                                                  ELSE IF s.l.csbuf THEN SBuf(d)
                                                  ELSE IF Role[s.t].pkt THEN PBuf(d)
-                                                 ELSE IF Role[s.t].sm THEN MBuf(d) ELSE Buf(d, m)),
+                                                 ELSE IF Role[s.t].sm /\ REL_SLEEP THEN MBuf(d)
+                                                 ELSE Buf(d, m)),
                              !.app = @ \o d, !.l.cebuf = FALSE, !.l.csbuf = FALSE]
 MergeLast(s, d) ==
     LET n == Len(s.p.ring)
