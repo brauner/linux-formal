@@ -24,7 +24,9 @@ CommitE(t, x) == \E s0 \in {x} : Commit(t, s0)
 \* Held across steps: a sleep with the mutex held, and before r5 a confirm
 \* that waits for the folio with it held.
 LockFree(t) == ~\E u \in Tasks : u # t /\ pc[u] \in {"hs", "r_conf", "r_ccont", "d_conf", "d_ccont"}
-NoLostWakeup == \A t \in Tasks : SleepsOn(t, LockFree(t)) ~> ~SleepsOn(t, LockFree(t))
+\* one task's part of it: the liveness check can take one task at a time
+NoLostWakeupOf(t) == SleepsOn(t, LockFree(t)) ~> ~SleepsOn(t, LockFree(t))
+NoLostWakeup == \A t \in Tasks : NoLostWakeupOf(t)
 
 \* The steps that take the pipe lock: every action whose step is Commit().
 LockPcs == {"w_lock", "w_relock", "w_flock", "r_lock", "r_relock", "r_frelock",

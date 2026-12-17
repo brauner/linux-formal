@@ -813,6 +813,9 @@ layouts of kernel/pipe/mainline that unlocked-io doesn't have:
 - `<layout>_live`: `NoLostWakeup` where page faults, I/O and the start of
   a call may never happen: nobody who could take the lock sleeps on room
   or data that is there;
+- `<layout>_live_<task>`: `NoLostWakeup` for that task alone
+  (`NoLostWakeupOf`), so the liveness check of a big layout can be split
+  over several runs (`lpass3`);
 - `<layout>_alone_<task>`: `Done_<task>` where the task's own page
   faults, I/O and calls all happen and the others' may not: can a stall
   of someone else keep it from ending;

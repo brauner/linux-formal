@@ -184,6 +184,7 @@ def write_mc(d, mod, name, lay):
     for t in tasks:
         lines.append("Done_%s == Done(\"%s\")" % (t, t))
         lines.append("NeverDone_%s == pc[\"%s\"] # \"done\"" % (t, t))
+        lines.append("NoLostWakeup_%s == NoLostWakeupOf(\"%s\")" % (t, t))
     lines.append("=" * 77)
     with open(os.path.join(d, "MC_%s.tla" % name), "w") as f:
         f.write("\n".join(lines) + "\n")
@@ -1107,6 +1108,13 @@ def r6_configs(mod):
                                   props=["NoLostWakeup"], spec="LiveSpec", deadlock=False,
                                   expect="compare: a sleeper for data gets woken, and so in "
                                          "line, while two readers pass the tail on")
+        # the same, one task at a time: each run's liveness graph is the
+        # part of the whole one that task's NoLostWakeup needs
+        for tk in LAYOUTS["lpass3"]["tasks"]:
+            out["lpass3_live_" + tk] = dict(layout="lpass3", sw=FIXED, fifo=None, invs=["TypeOK"],
+                                            props=["NoLostWakeup_" + tk], spec="LiveSpec",
+                                            deadlock=False,
+                                            expect="compare: NoLostWakeup of %s in lpass3" % tk)
         for lay in ["rhm", "rhd", "rhu", "rhz1", "rhz2"]:
             out[lay + "_safe"] = dict(layout=lay, sw=FIXED, fifo=None, invs=SHARED_INVS + own,
                                       props=[], spec=None, deadlock=True,

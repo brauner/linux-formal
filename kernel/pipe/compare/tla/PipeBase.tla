@@ -23,7 +23,9 @@ HeldPcs == {"hs", "w_fault", "w_cont", "r_fault", "r_cont", "d_io", "d_relock",
 \* The steps of a holder that may sleep for long.
 SleepPcs == {"w_fault", "r_fault", "d_io", "f_read", "v_get"}
 LockFree(t) == ~\E u \in Tasks : u # t /\ pc[u] \in HeldPcs
-NoLostWakeup == \A t \in Tasks : SleepsOn(t, LockFree(t)) ~> ~SleepsOn(t, LockFree(t))
+\* one task's part of it: the liveness check can take one task at a time
+NoLostWakeupOf(t) == SleepsOn(t, LockFree(t)) ~> ~SleepsOn(t, LockFree(t))
+NoLostWakeup == \A t \in Tasks : NoLostWakeupOf(t)
 
 \* EPOLLET readers make every write wake the readers (pseudo_edgetrigger,
 \* pipe_poll() fs/pipe.c:707-708, anon_pipe_write() 628).

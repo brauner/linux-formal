@@ -11,7 +11,9 @@ EXTENDS PipeCommon
 
 \* The pipe lock is never held across a step here.
 LockFree(t) == TRUE
-NoLostWakeup == \A t \in Tasks : SleepsOn(t, LockFree(t)) ~> ~SleepsOn(t, LockFree(t))
+\* one task's part of it: the liveness check can take one task at a time
+NoLostWakeupOf(t) == SleepsOn(t, LockFree(t)) ~> ~SleepsOn(t, LockFree(t))
+NoLostWakeup == \A t \in Tasks : NoLostWakeupOf(t)
 
 \* Commit that asserts that the locked section ends with the unlock.  The
 \* singleton binds the hold x computes once: ENABLED, which the self-checks
