@@ -941,6 +941,40 @@ verdicts that differ. Every difference has a line in
 (with the trace and the code), or an artifact of the model; one that
 hasn't is marked NEW.
 
+## The code map
+
+codemap.tsv names the C code behind every step of PipeSeries.tla and
+PipeBase.tla, and behind the operators of PipeCommon.tla they share: the
+file, the function, the part of it that the step does and its lines, for
+the series at 8a729b4eefec and for mainline at 55b53566aca7. The bounds
+of a lock hold (`HOLD_BYTES`, `HOLD_BUFS`, `HOLD_REL`) map to their
+macros. Every row has a hash of the whole function, from the comment
+right above it to its closing brace. The lines are for people, the hash
+decides. A step that no kernel code does has `-`: a signal, a fatal
+signal, a sleep with the pipe lock held in the series and the claim wait
+in mainline. The functions were looked up with semcode at those commits,
+and the file and the lines of each one agree with what semcode says.
+semcode doesn't index `PIPE_HOLD_BUFS` and `PIPE_HOLD_RELEASE`, which
+are plain numbers.
+
+Run it on every new state of the series, and on mainline when the base
+model moves to it:
+
+    ./codemap.py --repo <kernel tree> <new state>
+    ./codemap.py --repo <kernel tree> --from <old state> <new state>
+    ./codemap.py --repo <kernel tree> --model base <mainline>
+
+It prints every function that changed, is gone or was renamed, with the
+steps that model it, and exits with 1 then. Every step it prints gets
+checked against its code, and the model or the map changes where it has
+to. Then `--update <new state>` moves the rows there: new hashes, and
+the lines move with their function. In a function that changed the lines
+of the parts need a look.
+
+From a2f51d7a56f0 to 258a2ff8aaf4 it flags `PIPE_HOLD_BYTES` alone, 64
+KiB on every page size now, which the model's bound of one unit doesn't
+see. Against v7.4-rc7 nothing of mainline's map changed.
+
 ## Adding a layout
 
 Add it to `LAYOUTS` in `../../unlocked-io/tla/gen-cfgs.py`, or for a

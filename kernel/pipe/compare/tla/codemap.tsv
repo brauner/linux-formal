@@ -1,0 +1,363 @@
+# codemap.tsv: the C code behind each step of the models, see README.md (The code map).
+# series: 8a729b4eefec
+# base: 55b53566aca7
+step	model	file	function	part	lines	hash
+Commit	series	fs/pipe.c	__pipe_unlock_wake	to spin_unlock(): the hand-over at the unlock and the marks	144-165	d0e98dbb832e50c5
+Commit	series	fs/pipe.c	pipe_handoff_tail		118-142	fb5c11ccddc091fa
+Commit	series	fs/pipe.c	__pipe_unlock		180-186	079a012c8a95c72d
+Commit	series	fs/pipe.c	pipe_unlock		188-192	7d61cc3dd03adc49
+Commit	series	fs/pipe.c	pipe_lock		90-94	cb626aba395c8b82
+Commit	series	fs/pipe.c	pipe_unclaim		475-489	cbf5bf952aac3dc3
+Commit	series	fs/pipe.c	pipe_claim		468-472	f47a9e8be04bad4c
+Commit	series	fs/pipe.c	__pipe_claimed		459-465	d2df23a0d213c193
+Commit	series	fs/pipe.h	pipe_claimed		21-24	d36a3d9b8e57a9a8
+Commit	series	fs/pipe.c	pipe_readable		351-357	2584c96fc9254539
+Commit	series	fs/pipe.c	pipe_read_made_space		451-456	76d5657e90ddf924
+Commit	series	fs/pipe.c	pipe_set_nospace		407-413	e9124c89c37c0f56
+Commit	series	fs/pipe.c	pipe_clear_nospace		419-428	17beaf2b140d543e
+Post	series	fs/pipe.c	__pipe_unlock_wake	after spin_unlock(): the owed wakeups, SIGIO, the turn by name	165-177	d0e98dbb832e50c5
+Post	series	fs/pipe.c	pipe_wake_writers		634-638	241745992e527c78
+Wait	series	fs/pipe.c	pipe_claim_wake_function		495-499	8ef0f64c718700f2
+Wait	series	fs/pipe.c	pipe_add_claim_waiter		506-515	8e396da3b0ef4ce5
+Wait	series	fs/pipe.c	__pipe_wait_unclaimed		521-541	18925c6131fd2721
+Wait	series	fs/pipe.c	pipe_wait_unclaimed		590-609	5242d951ac04f603
+Wait	series	fs/pipe.c	pipe_wait_readable		2002-2013	09848e9e304af697
+RoomWait	series	fs/pipe.c	pipe_wait_writable		2015-2022	c8712a681dd1b1b3
+RoomWait	series	fs/pipe.c	pipe_writable		1086-1089	324aa08c7e5d664a
+RoomWait2	series	fs/pipe.c	pipe_writable		1086-1089	324aa08c7e5d664a
+EndTurn	series	fs/pipe.c	pipe_finish_claim_wait		547-557	6d489cd9e1d1cda9
+Release	series	fs/pipe.c	pipe_release		1629-1651	5ce9a115584f5784
+Release	series	fs/pipe.c	pipe_fasync		1653-1674	ba6758a96344343e
+Fin	series	fs/pipe.c	pipe_release		1629-1651	5ce9a115584f5784
+Die	series	fs/select.c	poll_freewait	a task that exits drops its poll entries	136-155	dd4dc82defecc2bd
+Kill	series	-	-	the environment: a fatal signal	-	-
+SigEnv	series	-	-	the environment: a signal	-	-
+MSleepEnd	series	-	-	nothing sleeps with the pipe lock held	-	-
+HOLD_BYTES	series	fs/pipe.h	PIPE_HOLD_BYTES	the copies of one hold (the model's bound is 1 unit)	61-61	b12dc7d418165039
+HOLD_BUFS	series	fs/pipe.h	PIPE_HOLD_BUFS	the buffers one hold walks (1 in seriesspinb/)	63-63	141fa47fa0439d3e
+HOLD_REL	series	fs/pipe.h	PIPE_HOLD_RELEASE	the buffers one hold releases (1)	64-64	cc8ba2a237757274
+W_Begin	series	fs/pipe.c	anon_pipe_write	from the entry to anon_pipe_prefill_and_lock()	1345-1375	9bde1bb3aa0c5768
+W_Lock	series	fs/pipe.c	anon_pipe_write	from anon_pipe_prefill_and_lock() to the unlock: the merge, the copies under the lock or the reservation	1375-1460	9bde1bb3aa0c5768
+W_Lock	series	fs/pipe.c	anon_pipe_prefill_and_lock		241-275	1a4b53b47299f1de
+W_Lock	series	fs/pipe.c	anon_pipe_merge_buf		1105-1115	c65ebe707a98696d
+W_Lock	series	fs/pipe.c	anon_pipe_write_locked		1168-1234	9ee576790cf10eb1
+W_Lock	series	fs/pipe.c	anon_pipe_buf_init		1091-1102	acd86ecd81af5638
+W_Lock	series	fs/pipe.c	anon_pipe_prealloc_pop		215-223	c736d07ee2102cf0
+W_Lock	series	fs/pipe.c	anon_pipe_write_unlocked	to pipe_write_unlock(): the reservation	1243-1264	3d96985e7e9c4093
+W_Lock	series	fs/pipe.c	__pipe_reserve		367-373	ff2dba79dbb1eec4
+W_Lock	series	fs/pipe.c	pipe_free_slots		359-364	0c1092428df97a96
+W_Lock	series	fs/pipe.c	pipe_write_unlock		680-696	bec5cdce1abe5739
+W_Lock	series	fs/pipe.c	anon_pipe_trim_and_unlock		281-292	cb2d3ce8c5df0681
+W_Wait	series	fs/pipe.c	anon_pipe_write	the wait for space	1438-1443	9bde1bb3aa0c5768
+W_Wait2	series	fs/pipe.c	anon_pipe_write	the wait for space: pipe_writable()	1443-1443	9bde1bb3aa0c5768
+W_Relock	series	fs/pipe.c	anon_pipe_write	the relock after the wait, the readers looked for again	1445-1457	9bde1bb3aa0c5768
+W_FCopyEnv	series	fs/pipe.c	anon_pipe_write_unlocked	the copies without the lock	1266-1314	3d96985e7e9c4093
+W_FCopyTask	series	fs/pipe.c	anon_pipe_write_unlocked	the copies without the lock	1266-1314	3d96985e7e9c4093
+W_FLock	series	fs/pipe.c	anon_pipe_write_unlocked	from pipe_lock() to the end: unreserve, add the pages	1317-1343	3d96985e7e9c4093
+W_FLock	series	fs/pipe.c	pipe_unreserve		396-404	e67191621ba4aee4
+W_FLock	series	fs/pipe.c	anon_pipe_add_merge		1140-1157	e25a299537271117
+W_FLock	series	fs/pipe.c	anon_pipe_add_pages		1121-1133	e739daf1ff32580b
+W_FLock	series	fs/pipe.c	pipe_end_reserve		434-445	976ccf92c032ccd2
+W_Ret	series	fs/pipe.c	anon_pipe_write	from out: to the return	1457-1479	9bde1bb3aa0c5768
+R_Begin	series	fs/pipe.c	anon_pipe_read	from the entry to spin_lock()	910-925	baa62eaf005591c2
+R_Lock	series	fs/pipe.c	anon_pipe_read	the locked loop, from spin_lock() to anon_pipe_trim_and_unlock()	925-1061	baa62eaf005591c2
+R_Lock	series	fs/pipe.c	anon_pipe_consume		811-837	b7c57d6f59876446
+R_Lock	series	fs/pipe.c	pipe_update_tail		765-778	8f1379230e12735b
+R_Lock	series	fs/pipe.h	pipe_has_data		27-30	d12493802a536bc6
+R_Lock	series	fs/pipe.h	pipe_end		39-47	66e9c1ea12d325a4
+R_Lock	series	fs/pipe.c	anon_pipe_read_unlocked	to pipe_read_unlock(): the claim	843-858	fa079816a9cf088c
+R_Lock	series	fs/pipe.c	pipe_claim_tail		716-739	cb5abae9947b6cb8
+R_Lock	series	fs/pipe.c	pipe_read_set_end		703-709	0f20dd22e918b20a
+R_Lock	series	fs/pipe.c	pipe_read_unlock		652-668	4b1946f029cb3067
+R_Lock	series	fs/pipe.c	anon_pipe_release_tail	to pipe_read_unlock(): the buffer off the ring	785-801	616cdd06ad2469db
+R_Lock	series	fs/pipe.h	pipe_release_may_sleep		69-73	b1460eb311a80930
+R_Lock	series	fs/pipe.c	anon_pipe_trim_and_unlock		281-292	cb2d3ce8c5df0681
+R_Wait	series	fs/pipe.c	anon_pipe_read	the waits: in line for a claimed tail, or for data	1035-1052	baa62eaf005591c2
+R_Intr	series	fs/pipe.c	anon_pipe_read	an interrupted wait	1037-1053	baa62eaf005591c2
+R_Intr	series	fs/pipe.c	pipe_abort_claim_wait		562-579	21d1e69d8e54b9f3
+R_Relock	series	fs/pipe.c	anon_pipe_read	the relock after the wait	1053-1056	baa62eaf005591c2
+R_Relock	series	fs/pipe.c	pipe_finish_claim_wait		547-557	6d489cd9e1d1cda9
+R_FCopyEnv	series	fs/pipe.c	anon_pipe_read_unlocked	the copy of the claimed buffers without the lock	858-860	fa079816a9cf088c
+R_FCopyEnv	series	fs/pipe.c	pipe_copy_claimed		745-763	fbd4534c986b4755
+R_FCopyTask	series	fs/pipe.c	anon_pipe_read_unlocked	the copy of the claimed buffers without the lock	858-860	fa079816a9cf088c
+R_FCopyTask	series	fs/pipe.c	pipe_copy_claimed		745-763	fbd4534c986b4755
+R_FRelock	series	fs/pipe.c	anon_pipe_read_unlocked	from pipe_lock() to the end: the copied buffers go, the claim ends	860-877	fa079816a9cf088c
+R_Rel	series	fs/pipe.c	anon_pipe_release_tail	->release() without the lock	801-806	616cdd06ad2469db
+R_RelLock	series	fs/pipe.c	anon_pipe_release_tail	the relock after ->release()	806-809	616cdd06ad2469db
+R_FRel	series	fs/pipe.c	anon_pipe_release_tail	->release() without the lock	801-806	616cdd06ad2469db
+R_FRelLock	series	fs/pipe.c	anon_pipe_release_tail	the relock after ->release()	806-809	616cdd06ad2469db
+R_Conf	series	fs/pipe.c	anon_pipe_read	the confirm of the buffer at the tail (before r5 it waited under the lock)	991-991	baa62eaf005591c2
+R_CCont	series	fs/pipe.c	anon_pipe_read	the copy after the confirm (before r5)	991-1005	baa62eaf005591c2
+R_LFault	series	fs/pipe.c	anon_pipe_read_loss_fault	the loss record copied without the lock	890-891	8624200aae0a0503
+R_LRelock	series	fs/pipe.c	anon_pipe_read_loss_fault	the relock, the record counts unless reported meanwhile	892-907	8624200aae0a0503
+R_Ret	series	fs/pipe.c	anon_pipe_read	from anon_pipe_trim_and_unlock() to the return: the wakeups	1061-1069	baa62eaf005591c2
+D_Begin	series	fs/splice.c	iter_file_splice_write	from the entry to pipe_lock(): the vector, sized without the lock	796-826	ace5265f8cb16e72
+D_Lock	series	fs/splice.c	iter_file_splice_write	from pipe_lock() to the unlock: wait for data, claim a batch	826-876	ace5265f8cb16e72
+D_Lock	series	fs/splice.c	splice_from_pipe_begin		697-701	c07996a35cbd1796
+D_Lock	series	fs/splice.c	splice_from_pipe_next		642-686	adad195254a7e5bb
+D_Lock	series	fs/splice.c	eat_empty_buffer		612-630	7e26b5ce07ddb9de
+D_Lock	series	fs/splice.c	wakeup_pipe_writers		325-331	414ec0747acc42ec
+D_Lock	series	fs/splice.c	splice_to_socket		937-1091	b3130bfb4909b1c6
+D_Wait	series	fs/pipe.c	pipe_wait_readable		2002-2013	09848e9e304af697
+D_WRelock	series	fs/pipe.c	pipe_wait_readable	the relock after the wait	2011-2013	09848e9e304af697
+D_WRelock	series	fs/pipe.c	pipe_finish_claim_wait		547-557	6d489cd9e1d1cda9
+D_Conf	series	fs/splice.c	iter_file_splice_write	the confirm of the first buffer (before r5 under the lock)	857-857	ace5265f8cb16e72
+D_CCont	series	fs/splice.c	iter_file_splice_write	after the confirm (before r5)	881-881	ace5265f8cb16e72
+D_Conf2	series	fs/splice.c	iter_file_splice_write	the confirm of the first buffer after the unlock	881-884	ace5265f8cb16e72
+D_IO	series	fs/splice.c	iter_file_splice_write	->write_iter() without the lock	883-883	ace5265f8cb16e72
+D_Relock	series	fs/splice.c	iter_file_splice_write	from the relock to the end of the loop: what was written goes, the claim ends	886-909	ace5265f8cb16e72
+D_Relock	series	fs/splice.c	__pipe_consume_claimed		391-430	85abb90de18c29ae
+D_Rel	series	fs/splice.c	splice_release_tail	->release() without the lock	372-379	aa19a4e6172bf387
+D_RelLock	series	fs/splice.c	splice_release_tail	the relock after ->release()	379-381	aa19a4e6172bf387
+D_Ret	series	fs/splice.c	iter_file_splice_write	from splice_from_pipe_end() to the return	909-919	ace5265f8cb16e72
+D_Ret	series	fs/splice.c	splice_from_pipe_end		713-717	68d9627199f7fc11
+S_Begin	series	fs/splice.c	splice_from_pipe	from the entry to pipe_lock()	763-775	2988cf00aadc6671
+S_Begin	series	fs/splice.c	vmsplice_to_user	from the entry to pipe_lock()	2050-2065	bf3e92a3be42627e
+S_Lock	series	fs/splice.c	__splice_from_pipe		732-746	2c217e8490e3487f
+S_Lock	series	fs/splice.c	splice_from_pipe_next		642-686	adad195254a7e5bb
+S_Lock	series	fs/splice.c	splice_from_pipe_feed		538-609	dcd3c58138d62c88
+S_Lock	series	fs/splice.c	splice_feed_end		507-516	45e3c6937c608e3a
+S_Lock	series	fs/splice.c	eat_empty_buffer		612-630	7e26b5ce07ddb9de
+S_Lock	series	fs/splice.c	splice_confirm_tail		337-354	c1e01216487665a4
+S_Lock	series	fs/splice.c	vmsplice_to_user	the locked loop	2065-2074	bf3e92a3be42627e
+S_Lock	series	fs/splice.c	pipe_feed_user		1996-2044	b131ffd45897263d
+S_Lock	series	fs/splice.c	pipe_feed_user_consume		1936-1957	eb34e1e8e5c65179
+S_Lock	series	fs/splice.c	pipe_feed_user_unlocked		1960-1990	120643f24748e9f7
+S_Wait	series	fs/pipe.c	pipe_wait_readable		2002-2013	09848e9e304af697
+S_WRelock	series	fs/pipe.c	pipe_wait_readable	the relock after the wait	2011-2013	09848e9e304af697
+S_WRelock	series	fs/pipe.c	pipe_finish_claim_wait		547-557	6d489cd9e1d1cda9
+S_Rel	series	fs/splice.c	splice_release_tail	->release() without the lock	372-379	aa19a4e6172bf387
+S_Rel	series	fs/splice.c	pipe_feed_user_release		1926-1934	5661ccc32bdb969d
+S_RelLock	series	fs/splice.c	splice_release_tail	the relock after ->release()	379-381	aa19a4e6172bf387
+S_HRelock	series	fs/splice.c	splice_from_pipe_feed	the unlock and relock after PIPE_HOLD_RELEASE buffers	599-605	dcd3c58138d62c88
+S_Ret	series	fs/splice.c	splice_from_pipe	from pipe_unlock() to the return	777-780	2988cf00aadc6671
+S_Ret	series	fs/splice.c	vmsplice_to_user	from pipe_unlock() to the return	2074-2084	bf3e92a3be42627e
+F_Begin	series	fs/splice.c	splice_file_to_pipe	from the entry to pipe_lock()	1600-1613	c94dcf581180e4c7
+F_Lock	series	fs/splice.c	splice_file_to_pipe	from pipe_lock() to the unlock: wait for space, reserve	1613-1622	c94dcf581180e4c7
+F_Lock	series	fs/splice.c	wait_for_space		1485-1502	951f6bf05b5018c3
+F_Lock	series	fs/pipe.c	pipe_reserve		390-393	5c7f75ffa2c7f75d
+F_Lock	series	fs/splice.c	splice_read_slots		1531-1539	60df9f6911d3a356
+F_Wait	series	fs/pipe.c	pipe_wait_writable		2015-2022	c8712a681dd1b1b3
+F_Wait2	series	fs/pipe.c	pipe_writable		1086-1089	324aa08c7e5d664a
+F_WRelock	series	fs/pipe.c	pipe_wait_writable	the relock after the wait	2019-2022	c8712a681dd1b1b3
+F_Read	series	fs/splice.c	splice_file_to_pipe	do_splice_read() into the private pipe without the lock	1622-1631	c94dcf581180e4c7
+F_Read	series	fs/splice.c	splice_private_pipe_size		1547-1563	52624294ac5aa0ad
+F_Read	series	fs/splice.c	do_splice_read		1128-1155	3093e6a7f7c696af
+F_Link	series	fs/splice.c	splice_file_to_pipe	from the relock to the unlock: the buffers linked, the reservation ends	1631-1638	c94dcf581180e4c7
+F_Link	series	fs/splice.c	splice_private_to_pipe		1570-1594	30acfc8c1e2b8b68
+F_Link	series	fs/pipe.c	pipe_unreserve		396-404	e67191621ba4aee4
+F_Link	series	fs/pipe.c	pipe_end_reserve		434-445	976ccf92c032ccd2
+F_Link	series	fs/splice.c	wakeup_pipe_readers		96-102	dc3bf35ad3db44b1
+F_Ret	series	fs/splice.c	splice_file_to_pipe	from the unlock to the return	1638-1648	c94dcf581180e4c7
+V_Begin	series	fs/splice.c	vmsplice_to_pipe	from the entry to pipe_lock()	2095-2110	dae6f52419c75263
+V_Lock	series	fs/splice.c	vmsplice_to_pipe	from pipe_lock() to the unlock: wait for space, link present pages, reserve	2110-2122	dae6f52419c75263
+V_Lock	series	fs/splice.c	vmsplice_link_fast		1820-1861	bf9c0f5b517d6e24
+V_Lock	series	fs/splice.c	vmsplice_get_pages_fast		1794-1812	29572a6874a1a4d5
+V_Lock	series	fs/splice.c	wait_for_space		1485-1502	951f6bf05b5018c3
+V_Lock	series	fs/pipe.c	pipe_reserve		390-393	5c7f75ffa2c7f75d
+V_Wait	series	fs/pipe.c	pipe_wait_writable		2015-2022	c8712a681dd1b1b3
+V_Wait2	series	fs/pipe.c	pipe_writable		1086-1089	324aa08c7e5d664a
+V_WRelock	series	fs/pipe.c	pipe_wait_writable	the relock after the wait	2019-2022	c8712a681dd1b1b3
+V_Get	series	fs/splice.c	vmsplice_to_pipe	vmsplice_get_pages() without the lock	2122-2133	dae6f52419c75263
+V_Get	series	fs/splice.c	vmsplice_get_pages		1867-1895	b10ea81826b5c6c3
+V_Link	series	fs/splice.c	vmsplice_to_pipe	from the relock to the unlock: the pages linked, the reservation ends	2133-2143	dae6f52419c75263
+V_Link	series	fs/splice.c	vmsplice_link_pages		1901-1923	daaaa696ce71c0c9
+V_Link	series	fs/pipe.c	pipe_unreserve		396-404	e67191621ba4aee4
+V_Link	series	fs/pipe.c	pipe_end_reserve		434-445	976ccf92c032ccd2
+V_Ret	series	fs/splice.c	vmsplice_to_pipe	from the unlock to the return	2143-2153	dae6f52419c75263
+T_Begin	series	fs/splice.c	link_pipe	from the entry to opipe_prep()	2444-2460	03919cb83a587613
+T_Prep	series	fs/splice.c	opipe_prep	the look without the lock, pipe_is_full_lockless()	2273-2283	d04a5a31f287deb6
+T_PLock	series	fs/splice.c	opipe_prep	pipe_lock() and wait_for_space()	2284-2290	d04a5a31f287deb6
+T_PLock	series	fs/splice.c	wait_for_space		1485-1502	951f6bf05b5018c3
+T_Wait	series	fs/pipe.c	pipe_wait_writable		2015-2022	c8712a681dd1b1b3
+T_Wait2	series	fs/pipe.c	pipe_writable		1086-1089	324aa08c7e5d664a
+T_WRelock	series	fs/pipe.c	pipe_wait_writable	the relock after the wait	2019-2022	c8712a681dd1b1b3
+T_Lock	series	fs/splice.c	opipe_prep	the double lock, then pipe_double_wait_unclaimed()	2300-2306	d04a5a31f287deb6
+T_Lock	series	fs/pipe.c	pipe_double_lock		195-205	e5f6ac1b8a275527
+T_Lock	series	fs/splice.c	link_pipe	from opipe_prep(): the loop with both pipes locked	2460-2529	03919cb83a587613
+T_Ret	series	fs/splice.c	link_pipe	the end: the unlock, the wakeups, the return	2529-2538	03919cb83a587613
+T_Ret	series	fs/pipe.c	pipe_double_unlock		208-213	facd980b310a856c
+T_Drop	series	fs/pipe.c	pipe_abort_claim_wait	a task whose turn it is leaves: the lock, the turn ends	562-579	21d1e69d8e54b9f3
+K_Begin	series	fs/splice.c	ipipe_prep	from the entry: the look without the lock	2235-2247	a74d36866b2d6707
+KTask/k_prep	series	fs/splice.c	ipipe_prep	the look without the lock	2235-2247	a74d36866b2d6707
+KTask/k_ilock	series	fs/splice.c	ipipe_prep	from pipe_lock() to the end: wait for data	2247-2265	a74d36866b2d6707
+KTask/k_iwait	series	fs/pipe.c	pipe_wait_readable		2002-2013	09848e9e304af697
+KTask/k_lock	series	fs/splice.c	opipe_prep	the double lock, then pipe_double_wait_unclaimed()	2300-2306	d04a5a31f287deb6
+KTask/k_lock	series	fs/splice.c	link_pipe		2444-2538	03919cb83a587613
+KTask/k_lock	series	fs/splice.c	splice_pipe_to_pipe		2324-2439	4ebb9fd07b017b24
+KTask/k_lock	series	fs/splice.c	splice_pipe_stop		2312-2319	5f64521ace6a0c5a
+KTask/k_cwait	series	fs/pipe.c	pipe_double_wait_unclaimed		616-632	2fe94ad47bb7923f
+K_Intr	series	fs/splice.c	ipipe_prep	a signal: -ERESTARTSYS	2250-2251	a74d36866b2d6707
+K_Intr	series	fs/pipe.c	pipe_abort_claim_wait		562-579	21d1e69d8e54b9f3
+K_Begin	series	fs/splice.c	do_tee		2546-2574	437abc99b9f11397
+K_Ret	series	fs/splice.c	link_pipe	the end: the unlock, the wakeups, the return	2529-2538	03919cb83a587613
+K_Ret	series	fs/splice.c	splice_pipe_to_pipe	the end: the unlock, the wakeups, the return	2427-2439	4ebb9fd07b017b24
+Z_Begin	series	fs/pipe.c	pipe_fcntl	from the entry to spin_lock()	2428-2438	9a69731ee5a01336
+Z_Lock	series	fs/pipe.c	pipe_fcntl	from spin_lock() to the unlock: the shrink wait, the resize	2438-2464	9a69731ee5a01336
+Z_Lock	series	fs/pipe.c	pipe_shrink_wait		2393-2426	24e605935d7bcc29
+Z_Lock	series	fs/pipe.c	pipe_set_size		2321-2369	fabf76a2ab725de2
+Z_Lock	series	fs/pipe.c	pipe_resize_ring		2258-2296	0565e3155e756c0a
+Z_Lock	series	fs/pipe.c	pipe_resize_capable		2308-2315	dc30440a7e50dcac
+Z_WCl	series	fs/pipe.c	pipe_wait_unclaimed		590-609	5242d951ac04f603
+Z_Intr	series	fs/pipe.c	pipe_abort_claim_wait		562-579	21d1e69d8e54b9f3
+Z_WRs	series	fs/pipe.c	pipe_wait_unreserved		2209-2218	11b2b7a0abe451a0
+Z_Alloc	series	fs/pipe.c	pipe_fcntl	pipe_alloc_ring() without the lock	2449-2453	9a69731ee5a01336
+Z_Alloc	series	fs/pipe.c	pipe_alloc_ring		2242-2246	d9a1be09ae0dbbad
+Z_Ret	series	fs/pipe.c	pipe_fcntl	the return	2465-2469	9a69731ee5a01336
+X_Begin	series	fs/fuse/dev.c	fuse_dev_splice_write	from the entry to pipe_lock()	1889-1908	dde05d085066b8d9
+X_Lock	series	fs/fuse/dev.c	fuse_dev_splice_write	from pipe_lock(): the claim wait, the claim	1908-1935	dde05d085066b8d9
+X_Lock	series	fs/splice.c	pipe_claim_bytes		448-475	730bb8214f3b2697
+X_Lock	series	fs/splice.c	pipe_consume_claimed		489-499	cf57e08d07ba3575
+X_Alloc	series	fs/fuse/dev.c	fuse_dev_splice_write	a bigger array without the lock	1922-1924	dde05d085066b8d9
+X_WCl	series	fs/pipe.c	pipe_wait_unclaimed		590-609	5242d951ac04f603
+X_Intr	series	fs/pipe.c	pipe_abort_claim_wait		562-579	21d1e69d8e54b9f3
+X_Ret	series	fs/fuse/dev.c	fuse_dev_splice_write	the end	1949-1952	dde05d085066b8d9
+Q_Begin	series	fs/pipe.c	pipe_ioctl	the entry	1497-1504	1a3e30f67ad5fd47
+Q_Lock	series	fs/pipe.c	pipe_ioctl	FIONREAD under the lock	1504-1513	1a3e30f67ad5fd47
+Q_Lock	series	fs/pipe.c	pipe_fcntl	F_GETPIPE_SZ	2456-2456	9a69731ee5a01336
+Q_Lock	series	fs/pipe.c	pipe_slots		2221-2224	033b1cbff549fe67
+Q_Ret	series	fs/pipe.c	pipe_ioctl	the return	1515-1515	1a3e30f67ad5fd47
+O_Begin	series	fs/pipe.c	fifo_open	from the entry to spin_lock() of the pipe	2058-2091	6a1071508eb2d06c
+O_Lock	series	fs/pipe.c	fifo_open	from spin_lock(): the counts, wake_up_partner(), the wait	2091-2161	6a1071508eb2d06c
+O_Lock	series	fs/pipe.c	wake_up_partner		2053-2056	5c6446fea909cd60
+O_Wait	series	fs/pipe.c	wait_for_partner		2036-2051	273bd63ef21c85f8
+O_Relock	series	fs/pipe.c	wait_for_partner	the relock after the wait	2045-2051	273bd63ef21c85f8
+OIntr	series	fs/pipe.c	fifo_open	an interrupted wait: -ERESTARTSYS	2164-2176	6a1071508eb2d06c
+O_Ret	series	fs/pipe.c	fifo_open	the return	2161-2181	6a1071508eb2d06c
+Y_Begin	series	kernel/watch_queue.c	post_one_notification	the entry	93-103	e5d83fe1facc0a2f
+Y_Post	series	kernel/watch_queue.c	post_one_notification		93-151	e5d83fe1facc0a2f
+Y_Ret	series	kernel/watch_queue.c	post_one_notification	the return	139-151	e5d83fe1facc0a2f
+E_Wait	series	fs/pipe.c	pipe_poll		1549-1612	8009da5a12435d89
+E_RPoll	series	fs/pipe.c	pipe_poll	the rest: pipe_claimed() for a pipe with data, then the writers	1592-1612	8009da5a12435d89
+E_RPoll	series	fs/pipe.c	pipe_poll_writable		1535-1547	5b5a07d30017c231
+E_Mark	series	fs/pipe.c	pipe_poll_writable		1535-1547	5b5a07d30017c231
+E_Mark2	series	fs/pipe.c	pipe_poll_writable	the second look	1546-1547	5b5a07d30017c231
+E_Poll	series	fs/pipe.c	pipe_poll	poll_wait(), then the first look	1575-1612	8009da5a12435d89
+E_PMark	series	fs/pipe.c	pipe_poll_writable		1535-1547	5b5a07d30017c231
+E_PMark2	series	fs/pipe.c	pipe_poll_writable	the second look	1546-1547	5b5a07d30017c231
+E_PSleep	series	fs/select.c	do_poll	asleep in poll() until a wakeup hits the entry	883-969	2b20002d183d0f4b
+E_PDone	series	fs/select.c	poll_freewait	poll() returns: the entries go	136-155	dd4dc82defecc2bd
+E_Sig	series	fs/pipe.c	pipe_fasync	O_ASYNC: SIGIO from the wakeups, the handler runs	1653-1674	ba6758a96344343e
+Commit	base	fs/pipe.c	pipe_lock		88-92	f66adf70af40bdd9
+Commit	base	fs/pipe.c	pipe_unlock		95-99	c358cf667bf64a15
+Commit	base	fs/pipe.c	pipe_readable		262-268	2584c96fc9254539
+Post	base	fs/splice.c	wakeup_pipe_readers		109-115	dc3bf35ad3db44b1
+Post	base	fs/splice.c	wakeup_pipe_writers		338-344	414ec0747acc42ec
+Wait	base	fs/pipe.c	pipe_wait_readable		1113-1118	a64f823b4126d863
+RoomWait	base	fs/pipe.c	pipe_wait_writable		1120-1125	73a35c0f8c62fd3e
+RoomWait	base	fs/pipe.c	pipe_writable		454-461	eabb1da446f47701
+RoomWait2	base	fs/pipe.c	pipe_writable		454-461	eabb1da446f47701
+Release	base	fs/pipe.c	pipe_release		764-786	6ce552887f4d7af3
+Release	base	fs/pipe.c	pipe_fasync		788-807	07a1f65de112a04a
+Fin	base	fs/pipe.c	pipe_release		764-786	6ce552887f4d7af3
+Die	base	fs/select.c	poll_freewait	a task that exits drops its poll entries	136-155	dd4dc82defecc2bd
+Kill	base	-	-	the environment: a fatal signal	-	-
+SigEnv	base	-	-	the environment: a signal	-	-
+MSleepEnd	base	fs/pipe.c	pipe_update_tail	->release() with the mutex held, which may sleep	270-298	05d282b780f64edc
+MSleepEnd	base	fs/pipe.c	anon_pipe_get_page	an allocation with the mutex held, which may wait for reclaim	194-205	30fff9f0debad18f
+W_Begin	base	fs/pipe.c	anon_pipe_write	from the entry to anon_pipe_prefill_and_lock()	463-491	0dfb7a95c6402ade
+W_Lock	base	fs/pipe.c	anon_pipe_write	from anon_pipe_prefill_and_lock() to the unlock: the merge and the copies with the mutex held	491-614	0dfb7a95c6402ade
+W_Lock	base	fs/pipe.c	anon_pipe_prefill_and_lock		141-175	d014b0178c42c327
+W_Lock	base	fs/pipe.c	anon_pipe_get_page		194-205	30fff9f0debad18f
+W_Lock	base	fs/pipe.c	anon_pipe_trim_and_unlock		181-192	54cdd08641c6122a
+W_Fault	base	fs/pipe.c	anon_pipe_write	the copies, which may fault with the mutex held	521-555	0dfb7a95c6402ade
+W_Cont	base	fs/pipe.c	anon_pipe_write	after a copy, the mutex still held	555-590	0dfb7a95c6402ade
+W_Wait	base	fs/pipe.c	anon_pipe_write	the wait for space	602-606	0dfb7a95c6402ade
+W_Wait2	base	fs/pipe.c	anon_pipe_write	the wait for space: pipe_writable()	606-606	0dfb7a95c6402ade
+W_Relock	base	fs/pipe.c	anon_pipe_write	the relock after the wait	606-611	0dfb7a95c6402ade
+W_Ret	base	fs/pipe.c	anon_pipe_write	from out: to the return	611-633	0dfb7a95c6402ade
+R_Begin	base	fs/pipe.c	anon_pipe_read	from the entry to mutex_lock()	300-314	20ce4cbd83b45cd1
+R_Lock	base	fs/pipe.c	anon_pipe_read	the locked loop, from mutex_lock() to the unlock	314-429	20ce4cbd83b45cd1
+R_Lock	base	fs/pipe.c	pipe_update_tail		270-298	05d282b780f64edc
+R_Lock	base	fs/pipe.c	anon_pipe_trim_and_unlock		181-192	54cdd08641c6122a
+R_Fault	base	fs/pipe.c	anon_pipe_read	the copies, which may fault with the mutex held	342-375	20ce4cbd83b45cd1
+R_Cont	base	fs/pipe.c	anon_pipe_read	after a copy, the mutex still held	375-393	20ce4cbd83b45cd1
+R_Conf	base	fs/pipe.c	anon_pipe_read	pipe_buf_confirm() with the mutex held	368-368	20ce4cbd83b45cd1
+R_CCont	base	fs/pipe.c	anon_pipe_read	after the confirm	368-375	20ce4cbd83b45cd1
+R_Wait	base	fs/pipe.c	anon_pipe_read	the wait for data	411-420	20ce4cbd83b45cd1
+R_Intr	base	fs/pipe.c	anon_pipe_read	an interrupted wait: -ERESTARTSYS	420-421	20ce4cbd83b45cd1
+R_Relock	base	fs/pipe.c	anon_pipe_read	the relock after the wait	421-424	20ce4cbd83b45cd1
+R_Ret	base	fs/pipe.c	anon_pipe_read	from anon_pipe_trim_and_unlock() to the return: the wakeups	429-437	20ce4cbd83b45cd1
+D_Begin	base	fs/splice.c	iter_file_splice_write	from the entry to pipe_lock()	585-606	86603ebced6ef43e
+D_Lock	base	fs/splice.c	iter_file_splice_write	from pipe_lock(): wait for data, the batch	606-660	86603ebced6ef43e
+D_Lock	base	fs/splice.c	splice_from_pipe_begin		485-489	c07996a35cbd1796
+D_Lock	base	fs/splice.c	splice_from_pipe_next		439-474	caab9c55c5b9ac65
+D_Lock	base	fs/splice.c	eat_empty_buffer		415-427	49faacf875fae0bd
+D_Lock	base	fs/splice.c	splice_to_socket		722-844	85ba10f1e027dd96
+D_Wait	base	fs/pipe.c	pipe_wait_readable		1113-1118	a64f823b4126d863
+D_WRelock	base	fs/pipe.c	pipe_wait_readable	the relock after the wait	1116-1118	a64f823b4126d863
+D_Conf	base	fs/splice.c	iter_file_splice_write	pipe_buf_confirm() with the mutex held	644-644	86603ebced6ef43e
+D_CCont	base	fs/splice.c	iter_file_splice_write	after the confirm	644-660	86603ebced6ef43e
+D_IO	base	fs/splice.c	iter_file_splice_write	->write_iter() with the mutex held	660-660	86603ebced6ef43e
+D_Relock	base	fs/splice.c	iter_file_splice_write	after ->write_iter(): what was written goes	660-694	86603ebced6ef43e
+D_Ret	base	fs/splice.c	iter_file_splice_write	from done: to the return	694-704	86603ebced6ef43e
+D_Ret	base	fs/splice.c	splice_from_pipe_end		501-505	68d9627199f7fc11
+F_Begin	base	fs/splice.c	splice_file_to_pipe	from the entry to pipe_lock()	1235-1242	8d527e54f98b898b
+F_Lock	base	fs/splice.c	splice_file_to_pipe	pipe_lock() and wait_for_space()	1242-1243	8d527e54f98b898b
+F_Lock	base	fs/splice.c	wait_for_space		1214-1229	b8b1a7c69422acf0
+F_Wait	base	fs/pipe.c	pipe_wait_writable		1120-1125	73a35c0f8c62fd3e
+F_Wait2	base	fs/pipe.c	pipe_writable		454-461	eabb1da446f47701
+F_WRelock	base	fs/pipe.c	pipe_wait_writable	the relock after the wait	1123-1125	73a35c0f8c62fd3e
+F_Read	base	fs/splice.c	splice_file_to_pipe	do_splice_read() with the mutex held	1245-1245	8d527e54f98b898b
+F_Read	base	fs/splice.c	do_splice_read		881-908	3093e6a7f7c696af
+F_Link	base	fs/splice.c	splice_file_to_pipe	after the read: the unlock	1245-1246	8d527e54f98b898b
+F_Link	base	fs/splice.c	wakeup_pipe_readers		109-115	dc3bf35ad3db44b1
+F_Ret	base	fs/splice.c	splice_file_to_pipe	the return	1246-1250	8d527e54f98b898b
+V_Begin	base	fs/splice.c	vmsplice_to_pipe	from the entry to pipe_lock()	1487-1499	462556468934c302
+V_Lock	base	fs/splice.c	vmsplice_to_pipe	pipe_lock() and wait_for_space()	1499-1500	462556468934c302
+V_Lock	base	fs/splice.c	wait_for_space		1214-1229	b8b1a7c69422acf0
+V_Wait	base	fs/pipe.c	pipe_wait_writable		1120-1125	73a35c0f8c62fd3e
+V_Wait2	base	fs/pipe.c	pipe_writable		454-461	eabb1da446f47701
+V_WRelock	base	fs/pipe.c	pipe_wait_writable	the relock after the wait	1123-1125	73a35c0f8c62fd3e
+V_Get	base	fs/splice.c	iter_to_pipe	iov_iter_get_pages2() with the mutex held	1413-1413	7be967575cbab6d5
+V_Link	base	fs/splice.c	iter_to_pipe		1398-1441	7be967575cbab6d5
+V_Link	base	fs/splice.c	vmsplice_to_pipe	after the pages: the unlock	1502-1503	462556468934c302
+V_Ret	base	fs/splice.c	vmsplice_to_pipe	the return	1503-1509	462556468934c302
+T_Begin	base	fs/splice.c	link_pipe	from the entry to opipe_prep()	1795-1809	691b1fd05b5fdd3b
+T_Prep	base	fs/splice.c	opipe_prep	the look without the mutex	1627-1639	e76b51452e965f12
+T_PLock	base	fs/splice.c	opipe_prep	from pipe_lock() to the end: wait for space	1639-1660	e76b51452e965f12
+T_Wait	base	fs/pipe.c	pipe_wait_writable		1120-1125	73a35c0f8c62fd3e
+T_Wait2	base	fs/pipe.c	pipe_writable		454-461	eabb1da446f47701
+T_WRelock	base	fs/pipe.c	pipe_wait_writable	the relock after the wait	1123-1125	73a35c0f8c62fd3e
+T_Lock	base	fs/splice.c	link_pipe	from pipe_double_lock(): the loop with both pipes locked	1818-1889	691b1fd05b5fdd3b
+T_Lock	base	fs/pipe.c	pipe_double_lock		102-112	e5f6ac1b8a275527
+T_Ret	base	fs/splice.c	link_pipe	the end: the unlocks, the wakeups, the return	1889-1899	691b1fd05b5fdd3b
+K_Begin	base	fs/splice.c	do_tee		1907-1935	437abc99b9f11397
+K_Begin	base	fs/splice.c	ipipe_prep	the look without the mutex	1591-1603	0e175510ceebf441
+KTask/k_prep	base	fs/splice.c	ipipe_prep	the look without the mutex	1591-1603	0e175510ceebf441
+KTask/k_ilock	base	fs/splice.c	ipipe_prep	from pipe_lock() to the end: wait for data	1603-1621	0e175510ceebf441
+KTask/k_iwait	base	fs/pipe.c	pipe_wait_readable		1113-1118	a64f823b4126d863
+KTask/k_lock	base	fs/splice.c	link_pipe		1795-1899	691b1fd05b5fdd3b
+KTask/k_lock	base	fs/splice.c	splice_pipe_to_pipe		1665-1790	e4897613da9ec06e
+KTask/k_lock	base	fs/pipe.c	pipe_double_lock		102-112	e5f6ac1b8a275527
+KTask/k_cwait	base	-	-	mainline has no claims	-	-
+K_Intr	base	fs/splice.c	ipipe_prep	a signal: -ERESTARTSYS	1606-1607	0e175510ceebf441
+K_Ret	base	fs/splice.c	link_pipe	the end: the unlocks, the wakeups, the return	1889-1899	691b1fd05b5fdd3b
+K_Ret	base	fs/splice.c	splice_pipe_to_pipe	the end: the unlocks, the wakeups, the return	1777-1790	e4897613da9ec06e
+Z_Begin	base	fs/pipe.c	pipe_fcntl	from the entry to mutex_lock()	1467-1476	6d1810309caa0f35
+Z_Lock	base	fs/pipe.c	pipe_fcntl	F_SETPIPE_SZ with the mutex held	1476-1480	6d1810309caa0f35
+Z_Lock	base	fs/pipe.c	pipe_set_size		1403-1448	7173e860f5e15960
+Z_Lock	base	fs/pipe.c	pipe_resize_ring		1331-1397	f323623c1a90d715
+Z_Ret	base	fs/pipe.c	pipe_fcntl	the unlock and the return	1490-1492	6d1810309caa0f35
+X_Begin	base	fs/fuse/dev.c	fuse_dev_splice_write	from the entry to pipe_lock()	1889-1905	abd85434dd7b73e9
+X_Lock	base	fs/fuse/dev.c	fuse_dev_splice_write	from pipe_lock(): take the buffers	1905-1954	abd85434dd7b73e9
+X_Ret	base	fs/fuse/dev.c	fuse_dev_splice_write	the copy, the release under the mutex and the return	1954-1975	abd85434dd7b73e9
+Q_Begin	base	fs/pipe.c	pipe_ioctl	the entry	651-657	3ff7459ae7ae161d
+Q_Lock	base	fs/pipe.c	pipe_ioctl	FIONREAD with the mutex held	657-667	3ff7459ae7ae161d
+Q_Lock	base	fs/pipe.c	pipe_fcntl	F_GETPIPE_SZ	1482-1482	6d1810309caa0f35
+Q_Ret	base	fs/pipe.c	pipe_ioctl	the return	669-669	3ff7459ae7ae161d
+O_Begin	base	fs/pipe.c	fifo_open	from the entry to mutex_lock()	1161-1194	eae553f33587c028
+O_Lock	base	fs/pipe.c	fifo_open	from mutex_lock(): the counts, wake_up_partner(), the wait	1194-1264	eae553f33587c028
+O_Lock	base	fs/pipe.c	wake_up_partner		1156-1159	5c6446fea909cd60
+O_Wait	base	fs/pipe.c	wait_for_partner		1139-1154	273bd63ef21c85f8
+O_Relock	base	fs/pipe.c	wait_for_partner	the relock after the wait	1148-1154	273bd63ef21c85f8
+OIntr	base	fs/pipe.c	fifo_open	an interrupted wait: -ERESTARTSYS	1267-1279	eae553f33587c028
+O_Ret	base	fs/pipe.c	fifo_open	the return	1264-1284	eae553f33587c028
+Y_Begin	base	kernel/watch_queue.c	post_one_notification	the entry	93-103	ad94b96942cdec97
+Y_Post	base	kernel/watch_queue.c	post_one_notification		93-150	ad94b96942cdec97
+Y_Ret	base	kernel/watch_queue.c	post_one_notification	the return	140-150	ad94b96942cdec97
+E_Wait	base	fs/pipe.c	pipe_poll		690-747	e240c1be7dfe178e
+E_Poll	base	fs/pipe.c	pipe_poll	poll_wait(), then the look	716-747	e240c1be7dfe178e
+E_PSleep	base	fs/select.c	do_poll	asleep in poll() until a wakeup hits the entry	883-969	2b20002d183d0f4b
+E_PDone	base	fs/select.c	poll_freewait	poll() returns: the entries go	136-155	dd4dc82defecc2bd
+E_Sig	base	fs/pipe.c	pipe_fasync	O_ASYNC: SIGIO from the wakeups, the handler runs	788-807	07a1f65de112a04a
