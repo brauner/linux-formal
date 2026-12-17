@@ -713,6 +713,13 @@ release and with `HOLD_REL` 0. It is still reached in `seriesspin/` and
 `seriesspinb/` (`HOLD_REL` 1, the kernel's PIPE_HOLD_RELEASE break), and
 in `rhm`, `rhd` and `rhz1`.
 
+`EmptyNoClaim`: whenever nobody holds the pipe lock, an empty pipe has
+no claim on it and no tail kept for anyone. Every configuration of the
+series checks it, and a layout that only has liveness configurations
+gets a safety-only `<layout>_noclaim` for it. `rel_relsleep` turns
+`REL_SLEEP` and `EMPTY_EOF` back on and has to fail it: a release that
+sleeps under a claim leaves the pipe empty with the claim on.
+
 ## The pipe lock as a spinlock
 
 `seriesspin/`, `seriesspinf/` and `seriesspinb/` are the series with the

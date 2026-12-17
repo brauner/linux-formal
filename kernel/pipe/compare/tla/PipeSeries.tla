@@ -23,7 +23,13 @@ CommitE(t, x) == \E s0 \in {x} : Commit(t, s0)
 \* end of a section ("hs", SLEEPLOCK).
 \* Held across steps: a sleep with the mutex held, and before r5 a confirm
 \* that waits for the folio with it held.
-LockFree(t) == ~\E u \in Tasks : u # t /\ pc[u] \in {"hs", "r_conf", "r_ccont", "d_conf", "d_ccont"}
+HeldAcross == {"hs", "r_conf", "r_ccont", "d_conf", "d_ccont"}
+LockFree(t) == ~\E u \in Tasks : u # t /\ pc[u] \in HeldAcross
+\* Whenever nobody holds the pipe lock an empty pipe has no claim on it and
+\* no tail kept for anyone: where no ->release() sleeps, every lock drop
+\* under a claim leaves the claimed buffers in the pipe.
+EmptyNoClaim ==
+    (\A u \in Tasks : pc[u] \notin HeldAcross) => (Empty(p) => p.clm = 0 /\ ~p.ho)
 \* one task's part of it: the liveness check can take one task at a time
 NoLostWakeupOf(t) == SleepsOn(t, LockFree(t)) ~> ~SleepsOn(t, LockFree(t))
 NoLostWakeup == \A t \in Tasks : NoLostWakeupOf(t)

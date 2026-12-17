@@ -364,6 +364,28 @@ def main():
                                             ALONE=c.get("alone", "none")))
             used.add(c["layout"])
             n += 1
+        # EmptyNoClaim: every layout gets a check of it where no ->release()
+        # sleeps, one that only has liveness configurations a safety-only
+        # one; rel_relsleep is the control, with the sleeping ->release()
+        noclaim = R6SW.get(model, {}).get("REL_SLEEP", True) is False
+        if noclaim:
+            have = os.listdir(d)
+            for lay in sorted(used):
+                if not any(f.startswith(lay + "_") and f.endswith(".cfg") and
+                           "\nSPECIFICATION Spec\n" in open(os.path.join(d, f)).read()
+                           for f in have):
+                    write_cfg(d, mod, lay + "_noclaim",
+                              dict(layout=lay, sw=FIXED, fifo=None, invs=["TypeOK", "EmptyNoClaim"],
+                                   props=[], spec=None, deadlock=False,
+                                   expect="pass: an empty pipe has no claim"), EXTRA)
+                    n += 1
+            if "rel" in used:
+                write_cfg(d, mod, "rel_relsleep",
+                          dict(layout="rel", sw=FIXED, fifo=None, invs=["TypeOK", "EmptyNoClaim"],
+                               props=[], spec=None, deadlock=False,
+                               expect="violation: EmptyNoClaim, a ->release() that sleeps leaves "
+                                      "the pipe empty with the claim on"), EXTRA)
+                n += 1
         if model in TURNS:
             only = TURNS[model][3]
             if only:
@@ -389,6 +411,9 @@ def main():
                 for k, v in R6SW.get(model, {}).items():
                     text, nsub = re.subn(r'(?m)^  %s = .*$' % k, '  %s = %s' % (k, tla_val(v)), text)
                     assert nsub == 1, (f, k)
+                if f == "rel_relsleep.cfg":
+                    text = text.replace("  REL_SLEEP = FALSE", "  REL_SLEEP = TRUE")
+                    text = text.replace("  EMPTY_EOF = FALSE", "  EMPTY_EOF = TRUE")
                 if model == "seriesr3":
                     text = text.replace("  COND_RESCHED = TRUE", "  COND_RESCHED = FALSE")
                 if TURNS[model][1]:
@@ -398,6 +423,7 @@ def main():
                 assert not entry or R6SW[model]["FIFO_TURN"] == "unlock", model
                 text = "\n".join(l + " TurnHeld HandoffSane" + (" TurnQueued" if fifo else "")
                                  + (" GrantSane HandoffBacked" if entry else "")
+                                 + (" EmptyNoClaim" if noclaim and " EmptyNoClaim" not in l else "")
                                  if l.startswith("INVARIANTS ") and " TypeOK" in " " + l[11:]
                                  else l for l in text.split("\n"))
                 if fifo:
