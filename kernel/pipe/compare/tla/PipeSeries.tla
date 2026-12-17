@@ -168,6 +168,14 @@ WLoop(s, fk, dk) ==
              IN IF s1.l.src = <<>> THEN WOut(s1) ELSE WLoop(s1, fk - 1, dk - 1)
     ELSE WFull(s)
 
+\* The wakeups of pipe_end_reserve() once there is space: those who were
+\* kept out, and SIGIO for the writers.  With END_DEFER they are owed until
+\* the unlock (PIPE_WAKE_SPACE, PIPE_WAKE_SPACE_SIGIO), else done with the
+\* pipe locked.
+EndRsv(cs) ==
+    (IF cs.wake THEN {IF DEFER /\ END_DEFER THEN "wr1D" ELSE "wr1"} ELSE {})
+    \cup (IF cs.async THEN {IF DEFER /\ END_DEFER THEN "sigwD" ELSE "sigw"} ELSE {})
+
 \* The rest of anon_pipe_write_fault() once it has the pipe lock again,
 \* which it takes uninterruptibly: give the reservation back, the merge
 \* units into the last buffer or a buffer of their own, the pages after
@@ -200,11 +208,7 @@ WFRelock(s, fk, dk) ==
         \* pipe_end_reserve(), for a write that reserved anything
         tell == r > 0 /\ (IF FIX_ROOM_CHECK THEN ~Full(s2.p) ELSE n < r /\ ~Full(s2.p))
         cs == CheckSpace(s2.p)
-        s3 == IF tell
-              THEN [s2 EXCEPT !.p = cs.p,
-                              !.now = @ \cup (IF cs.wake THEN {"wr1"} ELSE {})
-                                        \cup (IF cs.async THEN {"sigw"} ELSE {})]
-              ELSE s2
+        s3 == IF tell THEN [s2 EXCEPT !.p = cs.p, !.now = @ \cup EndRsv(cs)] ELSE s2
         err == IF mgok THEN l.werr ELSE ""
         s4 == [s3 EXCEPT !.l.wm = 0, !.l.wmg = <<>>, !.l.wpg = <<>>, !.l.wnp = 0,
                          !.l.werr = ""]
@@ -695,8 +699,7 @@ FLink(s) ==
         tell == IF FIX_ROOM_CHECK THEN ~Full(pp2) ELSE nr < r /\ ~Full(pp2)
         cs == CheckSpace(pp2)
         pp3 == IF tell THEN cs.p ELSE pp2
-        Wnow == (IF tell /\ cs.wake THEN {"wr1"} ELSE {})
-                \cup (IF tell /\ cs.async THEN {"sigw"} ELSE {})
+        Wnow == IF tell THEN EndRsv(cs) ELSE {}
         lost == IF Len(Cat(s.l.stg)) # Len(Cat(SubSeq(s.l.stg, 1, nr))) THEN {"staged-lost"} ELSE {}
     IN Unlock([s1 EXCEPT !.p = pp3, !.l.rsv = 0, !.l.stg = <<>>, !.l.io = 0,
                          !.now = @ \cup Wnow, !.bad = @ \cup lost],
@@ -743,8 +746,7 @@ VFast(s, n) ==
         tell == short /\ ~Full(pp2)
         cs == CheckSpace(pp2)
         pp3 == IF tell THEN cs.p ELSE pp2
-        Wnow == (IF tell /\ cs.wake THEN {"wr1"} ELSE {})
-                \cup (IF tell /\ cs.async THEN {"sigw"} ELSE {})
+        Wnow == IF tell THEN EndRsv(cs) ELSE {}
         s2 == [s1 EXCEPT !.p = pp3, !.now = @ \cup Wnow, !.l.io = 0]
     IN Unlock(s2, IF s1.l.io > 0 THEN {"rd1", "sigr"} ELSE {}, "v_ret")
 
@@ -783,8 +785,7 @@ VLink(s) ==
         tell == IF FIX_ROOM_CHECK THEN ~Full(pp2) ELSE nr < r /\ ~Full(pp2)
         cs == CheckSpace(pp2)
         pp3 == IF tell THEN cs.p ELSE pp2
-        Wnow == (IF tell /\ cs.wake THEN {"wr1"} ELSE {})
-                \cup (IF tell /\ cs.async THEN {"sigw"} ELSE {})
+        Wnow == IF tell THEN EndRsv(cs) ELSE {}
         s2 == [s1 EXCEPT !.p = pp3, !.now = @ \cup Wnow, !.l.src = back \o @,
                          !.l.vp = <<>>, !.l.io = 0,
                          !.l.err = IF nr = 0 /\ s1.l.ret = 0 THEN "EFAULT" ELSE @]

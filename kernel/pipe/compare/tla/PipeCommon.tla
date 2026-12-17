@@ -179,6 +179,8 @@ CONSTANTS
     REL_SLEEP,          \* a splice() from an SMC socket makes buffers whose
                         \* ->release() may sleep (sl); FALSE: no ->release()
                         \* sleeps
+    END_DEFER,          \* with DEFER: the wakeups of pipe_end_reserve() are
+                        \* owed until the unlock too
     TW,                 \* L.tw: a sleeper for a claimed tail that hasn't got
                         \* through or its turn yet, for TurnServed
     ASK_IN_WAIT,        \* with CLAIM_TURN: a sleeper that finds the tail
@@ -447,6 +449,8 @@ DeqAll(qq, t) ==
 (*   "uncl"       the wakeup of pipe_unclaim(): "rdA", and SIGIO to the    *)
 (*                readers if the pipe is readable                          *)
 (*   "uncl1"      the same with the SIGIO decided at the unclaim ("sigr")  *)
+(*   "wr1D"/"sigwD"  "wr1" and kill_fasync() of the writers, owed until   *)
+(*                the unlock (END_DEFER)                                   *)
 (*   "rdD"/"wrD"/"sigD"  owed until the unlock (DEFER): "rdA", "wrA", and  *)
 (*                SIGIO to the readers decided under the lock              *)
 (*   "turn"       the next turn woken by name (TARGET), see Post           *)
@@ -465,9 +469,9 @@ Wakes(qq, evv, sgg, pp, W) ==
     LET rdA == "rdA" \in W \/ "uncl" \in W \/ "uncl1" \in W \/ "rdD" \in W
         rdH == rdA \/ "rd1" \in W
         wrA == "wrA" \in W \/ "wrD" \in W
-        wrH == wrA \/ "wr1" \in W
+        wrH == wrA \/ "wr1" \in W \/ "wr1D" \in W
         sigR == "sigr" \in W \/ "sigD" \in W \/ ("uncl" \in W /\ Readable(pp))
-        sigW == "sigw" \in W
+        sigW == "sigw" \in W \/ "sigwD" \in W
     IN [q  |-> [rd |-> IF rdH THEN [AfterWake(qq.rd, rdA) EXCEPT !.ne = qq.rd.ne \cap Asleep2(pp, rdA)]
                        ELSE qq.rd,
                 wr |-> IF wrH THEN AfterWake(qq.wr, wrA) ELSE qq.wr],
@@ -698,7 +702,7 @@ SvNext(u, t, s) ==
 \* wakeup of rd_wait goes if the hold claimed the tail again (COALESCE) or
 \* handed it over to a task it wakes by name (QUIET), and the mark stays
 \* (__pipe_unlock_wake()).
-DeferTags == {"rdD", "sigD", "wrD", "turn"}
+DeferTags == {"rdD", "sigD", "wrD", "wr1D", "sigwD", "turn"}
 Owed(s) ==
     LET d == s.now \cap DeferTags
         co == "rdD" \in d /\ COALESCE /\ s.p.clm > 0

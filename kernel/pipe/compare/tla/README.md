@@ -526,6 +526,10 @@ task that queued for the lock first, which only adds interleavings.
 - `TARGET`: a hand-over wakes only the task it names, by
   wake_up_process() ("turn" in `Post`). `RDSIG` FALSE sends no SIGIO
   with the wakeup an unclaim owes, as a control (`seriesspinx/`).
+- `END_DEFER`: the wakeups of pipe_end_reserve() are owed until the
+  unlock too. The keyed wakeup of the writers and their SIGIO come after
+  it (PIPE_WAKE_SPACE, PIPE_WAKE_SPACE_SIGIO; `wr1D`, `sigwD`). Whether
+  to wake is still decided in the same hold.
 
 `seriesw/` added these to the series at c0d1a8d852ea, and no verdict
 differed from the series' (RESULTS-seriesw.txt). So `seriesw3/` (`DEFER`

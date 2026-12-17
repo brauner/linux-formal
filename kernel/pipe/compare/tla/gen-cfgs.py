@@ -102,7 +102,8 @@ R6ON = {"series", "seriesr6a", "seriesr6c", "seriesr6f", "seriesr6g"} | SPINV
 SERIES = dict(B2=True, KILLABLE=False, FEED_HANDBACK=True, DEFER=True, COALESCE=True,
               QUIET=True, TARGET=True, FIFO_TURN="unlock", TURN_ENTRY=True, RHEAD=True,
               REL_SLEEP=False,
-              EMPTY_EOF=False)
+              EMPTY_EOF=False,
+              END_DEFER=True)
 # the pipe lock as a spinlock on top of all of that
 SPINLOCK = dict(SERIES, SLEEPLOCK=False, SPIN=True, HOLD_BYTES=1, HOLD_REL=1)
 R6SW = {"seriesr6a": dict(POOL_DRY="publish", CLAIM_DROP="keep", VEC="maxu", EMPTY_EOF=False,
@@ -132,7 +133,8 @@ EXTRA = dict(FIX_NOFAULT_FIRST=True, NB_CLAIMED="eagain", SMALL_ONE_HOLD=False,
              HOLD_BYTES=0, HOLD_BUFS=0, SPIN=False, SAW=False, RDSIG=True, QUIET_SIG=False,
              FEED_HANDBACK=False, HOLD_REL=0, FIFO_TURN="none", TW=False, RHEAD=False,
              TURN_ENTRY=False,
-             REL_SLEEP=True)
+             REL_SLEEP=True,
+             END_DEFER=False)
 assert "FIX_NOFAULT_FIRST" not in uio.SWITCHES
 
 

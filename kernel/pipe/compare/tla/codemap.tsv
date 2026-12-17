@@ -155,6 +155,7 @@ V_Lock	series	fs/splice.c	vmsplice_link_fast		1820-1861	bf9c0f5b517d6e24
 V_Lock	series	fs/splice.c	vmsplice_get_pages_fast		1794-1812	29572a6874a1a4d5
 V_Lock	series	fs/splice.c	wait_for_space		1485-1502	951f6bf05b5018c3
 V_Lock	series	fs/pipe.c	pipe_reserve		390-393	5c7f75ffa2c7f75d
+V_Lock	series	fs/pipe.c	pipe_end_reserve		434-445	976ccf92c032ccd2
 V_Wait	series	fs/pipe.c	pipe_wait_writable		2015-2022	c8712a681dd1b1b3
 V_Wait2	series	fs/pipe.c	pipe_writable		1086-1089	324aa08c7e5d664a
 V_WRelock	series	fs/pipe.c	pipe_wait_writable	the relock after the wait	2019-2022	c8712a681dd1b1b3
