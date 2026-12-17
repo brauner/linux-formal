@@ -57,6 +57,23 @@ each of these against the memory model.
 The WALK_HELD steps of handle_dots() and handle_lookup_down() (".." and
 the in-place step of umount(".")) aren't trapped and aren't modeled.
 
+## The code map
+
+`codemap.tsv` names the C code behind every step of `MountedBit.tla` at
+a0c7ec6d5a6c: the file, the function, the part of it that the step does
+and its lines. Every row has a hash of the whole function. The lines are
+for people, the hash decides. It maps the trap as merged (`MARK` =
+`"uncovered"`, `EBUSY` = `"enoent"`), the earlier shapes have no rows.
+
+Run it on every new state of the code:
+
+    ./codemap.py --repo <kernel tree> <new state>
+
+It prints every function that changed, is gone or was renamed, with the
+steps that model it, and exits with 1 then. Check those steps against
+their code and change the model or the map where it has to. Then
+`--update <new state>` moves the rows there.
+
 ## Constants
 
 | constant | values |

@@ -1,0 +1,119 @@
+# codemap.tsv: the C code behind each step of the model, see README.md (The code map).
+# trap: a0c7ec6d5a6c
+step	model	file	function	part	lines	hash
+MountBegin	trap	fs/namespace.c	do_lock_mount	to get_mountpoint()	2954-2994	d562e7e239f29848
+MountBegin	trap	fs/namespace.c	lock_mount_exact		4111-4142	e8a2155993fa68f5
+MountBegin	trap	fs/namespace.c	attach_recursive_mnt	get_mountpoint() of the root of the tree, no cant_mount() check	2795-2797	c5c6c4a1bc3cacac
+GmMounted	trap	fs/namespace.c	get_mountpoint	if (d_mountpoint())	935-935	294b45dbf5e24ff8
+GmMounted	trap	include/linux/dcache.h	d_mountpoint		443-446	b301a1b52722dfbd
+GmUnlinked	trap	fs/namespace.c	get_mountpoint	if (d_unlinked()) return -ENOENT	937-938	294b45dbf5e24ff8
+GmUnlinked	trap	include/linux/dcache.h	d_unlinked		406-409	529057eeb1d301c0
+GmLookup	trap	fs/namespace.c	get_mountpoint	lookup_mountpoint() pins it	939-943	294b45dbf5e24ff8
+GmLookup	trap	fs/namespace.c	lookup_mountpoint		912-925	dc90b1d75f2d9e44
+GmAlloc	trap	fs/namespace.c	get_mountpoint	the allocation	946-948	294b45dbf5e24ff8
+GmSet	trap	fs/dcache.c	d_set_mounted	one step	1625-1651	678474dc3f6c7b1f
+GmSet	trap	include/linux/dcache.h	d_unlinked		406-409	529057eeb1d301c0
+GmSet	trap	include/linux/dcache.h	cant_mount		411-414	aab88bb873b6029b
+GmSet	trap	fs/namespace.c	get_mountpoint	the WARN_ON_ONCE() on -EBUSY, its error, or the new mountpoint goes into the hash, pinned	953-970	294b45dbf5e24ff8
+Attach	trap	fs/namespace.c	attach_recursive_mnt	mnt_set_mountpoint(), the mountpoint of the root is unpinned	2836-2880	c5c6c4a1bc3cacac
+Attach	trap	fs/namespace.c	mnt_set_mountpoint		1109-1117	a341735032e15316
+Attach	trap	fs/namespace.c	unlock_mount	unpin, unlock	3029-3033	127d70f493fafb75
+Attach	trap	fs/namespace.c	__unlock_mount		3020-3027	7781b2cd2e17dd12
+Attach	trap	fs/namespace.c	unpin_mountpoint		993-999	9f0f302a19bc05bf
+Attach	trap	fs/namespace.c	maybe_free_mountpoint	the mountpoint goes with its last mount, pin and cover	977-988	930960795fc2699a
+Umount	trap	fs/namespace.c	do_umount		2019-2117	c37ecfa937feb3e6
+Umount	trap	fs/namespace.c	umount_tree	umount_mnt() of each mount, the covers	1928-1991	b5041c8c5e04a4a2
+Umount	trap	fs/namespace.c	needs_cover		1915-1922	e0aa8ecef88b3039
+Umount	trap	fs/namespace.c	leave_cover		1082-1093	fd04d454f31c1237
+Umount	trap	fs/namespace.c	umount_mnt		1061-1064	9b79714f5cb09d26
+Umount	trap	fs/namespace.c	__umount_mnt		1042-1056	f7a0a25e5d5da5c3
+Umount	trap	fs/namespace.c	maybe_free_mountpoint	the mountpoint goes with its last mount, pin and cover	977-988	930960795fc2699a
+Umount	trap	fs/namespace.c	namespace_unlock	the final mntput() of what isn't held	1867-1901	fd096d95cd5e11e2
+Umount	trap	fs/namespace.c	mntput_final_locked	the covers go without namespace_sem	1434-1450	cfef073d63703c07
+Umount	trap	fs/namespace.c	drop_cover		1098-1104	b70d96ed346a1791
+RmMark	trap	fs/namei.c	vfs_rmdir	->rmdir(), dont_mount()	5557-5563	f10064b1e639b449
+RmMark	trap	fs/namei.c	vfs_unlink	->unlink(), dont_mount()	5691-5693	78ef8d6d631ed8e9
+RmMark	trap	include/linux/dcache.h	dont_mount		416-421	1a1a9dbec0095fa1
+RmMark	trap	fs/namei.c	vfs_rename	dont_mount() of the victim	6260-6260	d11ec0a6cafdff26
+RmDetachBegin	trap	fs/namei.c	vfs_rmdir	detach_mounts()	5564-5564	f10064b1e639b449
+RmDetachBegin	trap	fs/namei.c	vfs_unlink	detach_mounts()	5694-5694	78ef8d6d631ed8e9
+RmDetachBegin	trap	fs/namei.c	vfs_rename	detach_mounts() of the victim	6261-6261	d11ec0a6cafdff26
+RmDetachBegin	trap	fs/mount.h	detach_mounts	the lockless d_mountpoint()	159-164	a5a96d72b0b3d9fd
+RmDetachBegin	trap	fs/namespace.c	__detach_mounts	`removed`, sampled before namespace_sem	2135-2135	4d56119ffc30fa94
+RmDetachBegin	trap	fs/namespace.c	__detach_mounts	the locks, the pin, the mark and __d_drop()	2140-2156	4d56119ffc30fa94
+RmDetachBegin	trap	fs/namespace.c	lookup_mountpoint		912-925	dc90b1d75f2d9e44
+RmDetachBegin	trap	fs/dcache.c	__d_drop		610-617	906acd0d38faf3ca
+RmDetachUmount	trap	fs/namespace.c	__detach_mounts	the mounts and the covers	2157-2174	4d56119ffc30fa94
+RmDetachUmount	trap	fs/namespace.c	reached_by_name		1070-1073	86cc17431a49c929
+RmDetachUmount	trap	fs/namespace.c	umount_tree	umount_mnt() of each mount, the covers	1928-1991	b5041c8c5e04a4a2
+RmDetachUmount	trap	fs/namespace.c	needs_cover		1915-1922	e0aa8ecef88b3039
+RmDetachUmount	trap	fs/namespace.c	leave_cover		1082-1093	fd04d454f31c1237
+RmDetachUmount	trap	fs/namespace.c	umount_mnt		1061-1064	9b79714f5cb09d26
+RmDetachUmount	trap	fs/namespace.c	__umount_mnt		1042-1056	f7a0a25e5d5da5c3
+RmDetachUmount	trap	fs/namespace.c	drop_cover		1098-1104	b70d96ed346a1791
+RmDetachUnpin	trap	fs/namespace.c	__detach_mounts	the unpin; the guards unlock	2176-2176	4d56119ffc30fa94
+RmDetachUnpin	trap	fs/namespace.c	unpin_mountpoint		993-999	9f0f302a19bc05bf
+RmDetachUnpin	trap	fs/namespace.c	maybe_free_mountpoint	the mountpoint goes with its last mount, pin and cover	977-988	930960795fc2699a
+RmDelete	trap	fs/namei.c	vfs_rmdir	d_delete_notify()	5570-5570	f10064b1e639b449
+RmDelete	trap	fs/namei.c	vfs_unlink	d_delete_notify()	5706-5706	78ef8d6d631ed8e9
+RmDelete	trap	include/linux/fsnotify.h	d_delete_notify		374-382	7c42b4c500052486
+RmDelete	trap	fs/dcache.c	d_delete	negative with the only reference, else __d_drop()	2792-2811	36bceed11013d72a
+Unhash	trap	fs/dcache.c	d_drop		638-643	64ae31aecdf8167c
+Unhash	trap	fs/dcache.c	d_invalidate	its own __d_drop()	1907-1908	10c0d9162582903f
+Unhash	trap	fs/dcache.c	__d_drop		610-617	906acd0d38faf3ca
+InvPick	trap	fs/dcache.c	d_invalidate	the loop: d_walk(), done without a victim	1915-1922	10c0d9162582903f
+InvPick	trap	fs/dcache.c	d_walk	one atomic pick	1476-1574	8e344840028b6fee
+InvPick	trap	fs/dcache.c	find_submount		1884-1893	ea8ceb0599febeca
+InvDetachBegin	trap	fs/dcache.c	d_invalidate	detach_mounts() of the victim	1924-1925	10c0d9162582903f
+InvDetachBegin	trap	fs/mount.h	detach_mounts	the lockless d_mountpoint()	159-164	a5a96d72b0b3d9fd
+InvDetachBegin	trap	fs/namespace.c	__detach_mounts	`removed`, sampled before namespace_sem	2135-2135	4d56119ffc30fa94
+InvDetachBegin	trap	fs/namespace.c	__detach_mounts	the locks, the pin, the mark and __d_drop()	2140-2156	4d56119ffc30fa94
+InvDetachBegin	trap	fs/namespace.c	lookup_mountpoint		912-925	dc90b1d75f2d9e44
+InvDetachBegin	trap	fs/dcache.c	__d_drop		610-617	906acd0d38faf3ca
+InvDetachUmount	trap	fs/namespace.c	__detach_mounts	the mounts and the covers	2157-2174	4d56119ffc30fa94
+InvDetachUmount	trap	fs/namespace.c	reached_by_name		1070-1073	86cc17431a49c929
+InvDetachUmount	trap	fs/namespace.c	umount_tree	umount_mnt() of each mount, the covers	1928-1991	b5041c8c5e04a4a2
+InvDetachUmount	trap	fs/namespace.c	needs_cover		1915-1922	e0aa8ecef88b3039
+InvDetachUmount	trap	fs/namespace.c	leave_cover		1082-1093	fd04d454f31c1237
+InvDetachUmount	trap	fs/namespace.c	umount_mnt		1061-1064	9b79714f5cb09d26
+InvDetachUmount	trap	fs/namespace.c	__umount_mnt		1042-1056	f7a0a25e5d5da5c3
+InvDetachUmount	trap	fs/namespace.c	drop_cover		1098-1104	b70d96ed346a1791
+InvDetachUnpin	trap	fs/namespace.c	__detach_mounts	the unpin; the guards unlock	2176-2176	4d56119ffc30fa94
+InvDetachUnpin	trap	fs/namespace.c	unpin_mountpoint		993-999	9f0f302a19bc05bf
+InvDetachUnpin	trap	fs/namespace.c	maybe_free_mountpoint	the mountpoint goes with its last mount, pin and cover	977-988	930960795fc2699a
+FnBegin	trap	fs/fuse/dir.c	fuse_reverse_inval_entry	to its d_invalidate()	1613-1630	e9cf3921375f6f6b
+FnCheck	trap	fs/fuse/dir.c	fuse_reverse_inval_entry	d_mountpoint() and -EBUSY, else dont_mount()	1633-1651	e9cf3921375f6f6b
+FnCheck	trap	include/linux/dcache.h	dont_mount		416-421	1a1a9dbec0095fa1
+FnDelete	trap	fs/fuse/dir.c	fuse_reverse_inval_entry	d_delete()	1657-1657	e9cf3921375f6f6b
+FnDelete	trap	fs/dcache.c	d_delete		2792-2811	36bceed11013d72a
+Rehash	trap	fs/dcache.c	d_splice_alias		3504-3507	b894c9b52eec9c11
+Rehash	trap	fs/dcache.c	d_splice_alias_ops	a directory's alias is put in place	3424-3479	9b780624b543b249
+Rehash	trap	fs/dcache.c	__d_unalias		3391-3422	8a9c4da86cfd9e61
+Rehash	trap	fs/dcache.c	__d_move	hashes it again	3241-3324	00d750a643c3bd37
+Rehash	trap	fs/dcache.c	__d_rehash		2814-2821	c5989233b0ce402c
+CopyTree	trap	fs/namespace.c	copy_tree		2337-2415	1d60fbba008a3408
+CopyTree	trap	fs/pnode.c	reparent		703-715	6dd488f8d411401e
+CopyTree	trap	fs/namespace.c	attach_mnt		1145-1150	f3064b53d7e18fae
+CopyTree	trap	fs/namespace.c	mnt_set_mountpoint		1109-1117	a341735032e15316
+Create	trap	fs/dcache.c	d_instantiate	a negative dentry gets an inode	2270-2281	0596fa47c98d9a17
+Create	trap	fs/dcache.c	__d_instantiate		2237-2254	a11a61a59c66eb79
+Evict	trap	fs/dcache.c	dentry_kill	the last dput()	835-887	21c72fbf274295c5
+Evict	trap	fs/dcache.c	__d_alloc	a new dentry, no flags	1940-2019	b18f5e174a2e0789
+WFind	trap	fs/namei.c	lookup_fast	a ref-walk finds the hashed name	1873-1920	b64ed3f87e60f819
+WFind	trap	fs/namei.c	handle_mounts	the walk takes the mount step	1757-1778	afab3b6caf2ae807
+WFlags	trap	fs/namei.c	traverse_mounts	the snapshot of d_flags	1662-1677	6b5b9782f49b67b2
+WFlags	trap	include/linux/dcache.h	DCACHE_MANAGED_DENTRY	what isn't on the fastpath	247-248	95cfbebaf16c5aac
+WLookup	trap	fs/namei.c	__traverse_mounts	lookup_mnt() if DCACHE_MOUNTED	1617-1632	4016fc5a4955c421
+WLookup	trap	fs/namespace.c	lookup_mnt		861-875	0dcaf58aab5cc0cc
+WLookup	trap	fs/namespace.c	__lookup_mnt	a mount, or the stand-in for a cover	835-852	1acc74aa3e904b92
+WCheck1	trap	fs/namei.c	mountpoint_removed	the mark	1585-1585	f5143665e8d75aca
+WCheck1	trap	fs/namei.c	__traverse_mounts	the check and -ESTALE	1636-1639	4016fc5a4955c421
+WCheck2	trap	fs/namei.c	mountpoint_removed	d_unhashed() and path_mounted()	1586-1586	f5143665e8d75aca
+WCheck2	trap	fs/namei.c	__traverse_mounts	the check and -ESTALE	1636-1639	4016fc5a4955c421
+WLand	trap	fs/namei.c	__traverse_mounts	nothing mounted and not refused: the walk goes on with the name	1636-1659	4016fc5a4955c421
+WLand	trap	fs/namei.c	step_into_slowpath	the walk goes on	2125-2156	567dc7960b49d221
+WFindRoot	trap	fs/internal.h	path_mounted	the root of the mount, not trapped	352-355	ffd781ba4fd76937
+WRLookup	trap	fs/namespace.c	lookup_mnt		861-875	0dcaf58aab5cc0cc
+WRLookup	trap	fs/namespace.c	__lookup_mnt	a mount, or the stand-in for a cover	835-852	1acc74aa3e904b92
+WRLookup	trap	fs/namei.c	mountpoint_removed	path_mounted(): no -ESTALE	1586-1586	f5143665e8d75aca
+WRLookup	trap	fs/internal.h	path_mounted		352-355	ffd781ba4fd76937
