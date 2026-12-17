@@ -288,6 +288,29 @@ explore tens of millions of states and want a big machine and up to an
 hour each, a few of the mount layouts much longer. Every README says
 what to expect.
 
+## Keeping a model in step with the code
+
+A model directory can have a code map, `codemap.tsv` and `codemap.py`.
+[`kernel/pipe/compare/tla/`](kernel/pipe/compare/tla/) has one. A row
+names a step of the model, or an operator the steps share, and the code
+it models: the file, the function or macro, the part of it that the
+step does, its lines at the commit the map was made at and a hash of
+the whole function. The lines are for people, the hash decides.
+
+On every new state of the code a model follows, run
+
+    ./codemap.py --repo <kernel tree> --from <old state> <new state>
+
+It prints every function that changed, is gone or was renamed, with the
+steps that model it. Check each of those steps against its code. If the
+protocol changed, change the model and run again what the change
+touched. Then `./codemap.py --update <new state>` moves the map to the
+new state.
+
+A new model comes with a code map from the start. The details are in
+"The code map" in the README of
+[`kernel/pipe/compare/tla/`](kernel/pipe/compare/tla/README.md).
+
 ## Caveats
 
 - A model describes the tree it names. It isn't updated when the code
