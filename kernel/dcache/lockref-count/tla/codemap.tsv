@@ -1,0 +1,156 @@
+# codemap.tsv: the C code behind each step and operator of the model, see README.md (The code map).
+# lockref: c12cdbbd335a
+step	model	file	function	part	lines	hash
+Init	lockref	fs/dcache.c	__d_init	the count of a new dentry is one	2013-2013	f3f0192b56ba29c3
+Init	lockref	include/linux/lockref.h	lockref_init		45-49	bf5d967b95f32738
+Init	lockref	-	-	the dentry at the start (Inits) and who holds what	-	-
+Program	lockref	-	-	what the tasks do, one operation after the other	-	-
+Dispatch	lockref	-	-	the next operation of a task	-	-
+DEADVAL	lockref	include/linux/lockref.h	__LOCKREF_DEAD_VAL		37-37	c37d4be803534bba
+IsDead	lockref	include/linux/lockref.h	lockref_is_dead		60-63	140962ec42041ab1
+Refs	lockref	include/linux/dcache.h	d_count		312-315	e01e064a21a11c16
+Unlocked	lockref	lib/lockref.c	CMPXCHG_LOOP	the cmpxchg only goes through while the lock is free	11-27	54b25054b24802c5
+Touch	lockref	-	-	an access to the memory of the dentry	-	-
+InRcu	lockref	-	-	rcu_read_lock(), a spinlock held	-	-
+MemStep	lockref	-	-	the grace period stops waiting for a task that left its read-side section	-	-
+Get	lockref	lib/lockref.c	lockref_get_not_dead		143-162	b9b8e818ee48eb66
+Get	lockref	lib/lockref.c	lockref_get_not_zero		61-80	d5bf20591369d884
+Get	lockref	lib/lockref.c	lockref_get		42-53	4b72526212d8d5ce
+Get	lockref	fs/namei.c	__legitimize_path	the reference of the walk	880-882	8642e5698da93990
+Get	lockref	fs/namei.c	try_to_unlazy_next	the reference to the next dentry	1011-1012	785df2fd52e57418
+Get	lockref	fs/libfs.c	stashed_dentry_get	the reference	2118-2119	7c9e275cd7f9c07b
+Get	lockref	fs/dcache.c	dget_parent	the try without the lock	1192-1192	1e94badb38426044
+Get	lockref	include/linux/dcache.h	dget_alias_ilocked	not DCACHE_NORCU: lockref_get()	378-380	4c67b9a387a2a12c
+GetOut	lockref	fs/namei.c	try_to_unlazy	leave_rcu() without the reference	965-967	1f7832ec070474d5
+GetOut	lockref	fs/namei.c	try_to_unlazy_next	leave_rcu() without the reference	1028-1030	785df2fd52e57418
+GetOut	lockref	fs/libfs.c	stashed_dentry_get	the guard ends without the reference	2119-2119	7c9e275cd7f9c07b
+GetOut	lockref	fs/dcache.c	dget_parent	rcu_read_unlock() without the reference	1193-1193	1e94badb38426044
+Get	lockref	fs/dcache.c	__d_alloc_parallel	the reference	3021-3021	b593514d324b9880
+GetOut	lockref	fs/dcache.c	__d_alloc_parallel	rcu_read_unlock() without the reference, the retry	3022-3023	b593514d324b9880
+HashGet	lockref	-	-	whose reference is for a dentry found in the hash: the walk and __d_alloc_parallel()	-	-
+Flushing	lockref	-	-	SB: the steps with a fully ordered read-modify-write under ->d_lock: none	-	-
+View	lockref	-	-	SB: DCACHE_LRU_LIST and DCACHE_REFERENCED of ->d_flags	-	-
+Flush	lockref	-	-	SB: the store buffer of whoever holds ->d_lock drains	-	-
+Wake	lockref	-	-	PRIO: the task with priority becomes runnable	-	-
+Runs	lockref	-	-	PRIO: nobody else runs while the task with priority can, as two SCHED_FIFO tasks on one CPU	-	-
+GetNorcu	lockref	include/linux/dcache.h	dget_alias_ilocked	DCACHE_NORCU: ->d_lock and only a count above zero	383-390	4c67b9a387a2a12c
+PutDec	lockref	fs/dcache.c	dput		1108-1116	f66bc3b5527b61f1
+PutDec	lockref	fs/dcache.c	fast_dput	rcu_read_lock(), lockref_put_return(), more references left	1011-1035	c51e42c0c536befa
+PutDec	lockref	lib/lockref.c	lockref_put_return		90-100	36072596afa7565a
+PutWait	lockref	fs/dcache.c	fast_dput	the lock was held: spin_lock(), rcu_read_unlock()	1019-1021	c51e42c0c536befa
+PutUnder	lockref	fs/dcache.c	fast_dput	the warning, or the count is dropped with the lock held	1022-1027	c51e42c0c536befa
+PutUnder	lockref	include/linux/lockref.h	lockref_is_dead_or_zero		65-69	3b55c33e34de80f2
+PutFlags	lockref	fs/dcache.c	retain_dentry	smp_rmb(), READ_ONCE(->d_flags)	941-942	bf07af8037192da5
+PutHashed	lockref	fs/dcache.c	retain_dentry	d_unhashed() and the tests of the flags, without the lock	945-977	bf07af8037192da5
+PutHashed	lockref	fs/dcache.c	fast_dput	nothing to do: rcu_read_unlock()	1044-1046	c51e42c0c536befa
+PutLocked	lockref	fs/dcache.c	fast_dput	spin_lock(), rcu_read_unlock()	1054-1055	c51e42c0c536befa
+PutIdle	lockref	fs/dcache.c	fast_dput	a count that isn't zero: spin_unlock()	1064-1066	c51e42c0c536befa
+Retain	lockref	fs/dcache.c	fast_dput	retain_dentry(dentry, true)	1064-1068	c51e42c0c536befa
+Retain	lockref	fs/dcache.c	retain_dentry	with the lock: d_lru_add() or DCACHE_REFERENCED	945-977	bf07af8037192da5
+Retain	lockref	fs/dcache.c	d_lru_add		532-541	244a6cbda2ceba46
+Retain	lockref	fs/dcache.c	finish_dput		1071-1080	915d88138c1ef0ad
+Kill1	lockref	fs/dcache.c	dentry_kill	lock_for_kill()	877-878	7597bf32b5ac3250
+Kill1	lockref	fs/dcache.c	lock_for_kill	the count, the trylock of ->i_lock	801-807	2475afd59808a138
+Kill3	lockref	fs/dcache.c	lock_for_kill	rcu_read_lock(), spin_unlock()	812-814	2475afd59808a138
+Kill4	lockref	fs/dcache.c	lock_for_kill	spin_lock(&inode->i_lock)	815-815	2475afd59808a138
+Kill5	lockref	fs/dcache.c	lock_for_kill	spin_lock(&dentry->d_lock)	816-816	2475afd59808a138
+Kill6	lockref	fs/dcache.c	lock_for_kill	the inode again, rcu_read_unlock(), the count again	819-830	2475afd59808a138
+KillDead	lockref	fs/dcache.c	dentry_kill	lockref_mark_dead()	883-883	7597bf32b5ac3250
+KillDead	lockref	lib/lockref.c	lockref_mark_dead		131-135	9a135efdbc1e121b
+KillDetach	lockref	fs/dcache.c	dentry_kill	->d_prune(), off the LRU, unhash, the inode, the unlocks	889-901	7597bf32b5ac3250
+KillDetach	lockref	fs/libfs.c	stashed_dentry_prune		2243-2260	d32928909031c28a
+KillDetach	lockref	fs/dcache.c	d_lru_del		543-552	f5c1aea138746b04
+KillDetach	lockref	fs/dcache.c	__d_drop		605-612	906acd0d38faf3ca
+KillDetach	lockref	fs/dcache.c	dentry_unlink_inode		486-511	c280d1643789f4a7
+KillRelock	lockref	fs/dcache.c	dentry_kill	spin_lock_nested()	912-912	7597bf32b5ac3250
+KillUnlist	lockref	fs/dcache.c	dentry_kill	dentry_unlist(), on a shrink list?, spin_unlock()	913-918	7597bf32b5ac3250
+KillUnlist	lockref	fs/dcache.c	dentry_unlist	DCACHE_DENTRY_KILLED, the waiters	736-737	9df481752faac3a5
+Free	lockref	fs/dcache.c	dentry_free		453-470	6c6536605298c11d
+Gone	lockref	fs/dcache.c	__d_free	the callback of call_rcu()	345-350	536297a74fa6eec9
+ListLock	lockref	fs/dcache.c	shrink_dentry_list	spin_lock()	1369-1369	a9f7f7624129e44d
+ListDel	lockref	fs/dcache.c	shrink_dentry_list	d_shrink_del(), killed already or shrink_kill()	1370-1376	a9f7f7624129e44d
+ListDel	lockref	fs/dcache.c	d_shrink_del		554-560	1a21ff26043c563b
+ListDel	lockref	fs/dcache.c	shrink_kill		1357-1361	0fc82cb935041338
+Walk1	lockref	fs/dcache.c	__d_lookup_rcu		2687-2762	5429fc3fb3e5d29f
+Walk2	lockref	fs/namei.c	__legitimize_path	read_seqcount_retry()	884-884	8642e5698da93990
+Walk2	lockref	fs/namei.c	try_to_unlazy_next	read_seqcount_retry(), leave_rcu()	1013-1022	785df2fd52e57418
+Walk2	lockref	fs/namei.c	try_to_unlazy	leave_rcu()	958-960	1f7832ec070474d5
+Lookup1	lockref	fs/dcache.c	__d_lookup	rcu_read_lock(), the hash chain	2833-2835	56d52dffbd48dbf4
+Lookup2	lockref	fs/dcache.c	__d_lookup	spin_lock()	2840-2840	56d52dffbd48dbf4
+Lookup3	lockref	fs/dcache.c	__d_lookup	d_unhashed()?, the count, the unlocks	2841-2856	56d52dffbd48dbf4
+Dget	lockref	include/linux/dcache.h	dget		368-373	35d1fdbe97b6347b
+Dget	lockref	lib/lockref.c	lockref_get		42-53	4b72526212d8d5ce
+Del1	lockref	fs/dcache.c	d_delete	spin_lock(&inode->i_lock)	2909-2909	da75d2d1afae85c0
+Del2	lockref	fs/dcache.c	d_delete	spin_lock(&dentry->d_lock)	2910-2910	da75d2d1afae85c0
+Del3	lockref	fs/dcache.c	d_delete	the count	2914-2914	da75d2d1afae85c0
+Del4	lockref	fs/dcache.c	d_delete	the only user: turn it negative; else __d_drop()	2915-2920	da75d2d1afae85c0
+Del4	lockref	fs/dcache.c	dentry_unlink_inode	->d_seq, the inode, the alias list	493-501	c280d1643789f4a7
+Del4	lockref	fs/dcache.c	__d_drop		605-612	906acd0d38faf3ca
+Del5	lockref	fs/dcache.c	dentry_unlink_inode	the unlocks	503-504	c280d1643789f4a7
+Del5	lockref	fs/dcache.c	d_delete	the unlocks	2921-2922	da75d2d1afae85c0
+Drop	lockref	fs/dcache.c	d_drop		633-638	64ae31aecdf8167c
+Drop	lockref	fs/dcache.c	__d_drop		605-612	906acd0d38faf3ca
+Afs1	lockref	fs/afs/dir.c	afs_unlink	spin_lock()	1583-1583	9a8bd1e01626d803
+Afs2	lockref	fs/afs/dir.c	afs_unlink	d_count(dentry) > 1	1584-1584	9a8bd1e01626d803
+Afs3	lockref	fs/afs/dir.c	afs_unlink	more than one: silly rename; else __d_drop()	1584-1594	9a8bd1e01626d803
+Afs4	lockref	fs/afs/dir.c	afs_unlink	spin_unlock()	1596-1596	9a8bd1e01626d803
+Lru1	lockref	fs/dcache.c	dentry_lru_isolate	spin_trylock()	1393-1394	72fd3b9660294124
+Lru2	lockref	fs/dcache.c	dentry_lru_isolate	if (dentry->d_lockref.count)	1401-1401	72fd3b9660294124
+Lru4	lockref	fs/dcache.c	dentry_lru_isolate	d_lru_isolate(), LRU_REMOVED	1402-1404	72fd3b9660294124
+Lru4	lockref	fs/dcache.c	d_lru_isolate		576-584	d16641676fb933e6
+Lru6	lockref	fs/dcache.c	dentry_lru_isolate	DCACHE_REFERENCED: LRU_ROTATE; else d_lru_shrink_move()	1407-1436	72fd3b9660294124
+Lru6	lockref	fs/dcache.c	d_lru_shrink_move		586-594	972ca631938f80f8
+Col1	lockref	fs/dcache.c	d_walk	the lock of a child	1557-1559	8e344840028b6fee
+Col2	lockref	fs/dcache.c	select_collect		1730-1751	706cb49743e57405
+Col2	lockref	include/linux/lockref.h	lockref_is_dead_or_zero		65-69	3b55c33e34de80f2
+Col2	lockref	fs/dcache.c	__move_to_shrink_list		1146-1157	05e400156e6951db
+Col2	lockref	fs/dcache.c	d_shrink_add		562-568	4a340ea7a5ffcc8f
+Col2	lockref	fs/dcache.c	shrink_dcache_tree	the first d_walk(), shrink_dentry_list()	1812-1817	6b64c6100c3fcfc5
+Col3	lockref	fs/dcache.c	d_walk	the lock of a child	1557-1559	8e344840028b6fee
+Col4	lockref	fs/dcache.c	select_collect2		1762-1795	0d2ab97d34e7fc30
+Col4	lockref	fs/dcache.c	shrink_dcache_tree	the second d_walk()	1824-1824	6b64c6100c3fcfc5
+Col5	lockref	fs/dcache.c	shrink_dcache_tree	spin_lock(&v->d_lock), rcu_read_unlock()	1838-1839	6b64c6100c3fcfc5
+Col6	lockref	fs/dcache.c	shrink_dcache_tree	lockref_is_dead(): d_add_waiter(); else shrink_kill(v)	1841-1847	6b64c6100c3fcfc5
+Col6	lockref	fs/dcache.c	d_add_waiter		657-665	4e6e3f97cc6f3d8a
+Col7	lockref	fs/dcache.c	shrink_dcache_tree	wait_for_completion()	1852-1852	6b64c6100c3fcfc5
+Col7	lockref	fs/dcache.c	d_complete_waiters		667-679	7ff7631835f5af4f
+Alias1	lockref	fs/dcache.c	d_find_any_alias	spin_lock(&inode->i_lock)	1258-1259	2cef8028b10580fd
+Alias1	lockref	fs/dcache.c	__d_find_any_alias		1235-1245	10324c222b33f567
+Alias1	lockref	include/linux/dcache.h	dget_alias_ilocked	DCACHE_NORCU?	378-378	4c67b9a387a2a12c
+Alias3	lockref	fs/dcache.c	d_find_any_alias	spin_unlock(&inode->i_lock)	1260-1261	2cef8028b10580fd
+Alias4	lockref	fs/dcache.c	d_find_any_alias	spin_unlock(&inode->i_lock)	1260-1261	2cef8028b10580fd
+AliasH1	lockref	fs/dcache.c	d_find_alias		1298-1308	a9d5803d782f9cd9
+AliasH2	lockref	fs/dcache.c	__d_find_alias	spin_lock(&alias->d_lock)	1273-1273	337214fd4ebcbda9
+AliasH3	lockref	fs/dcache.c	__d_find_alias	!d_unhashed(): dget_dlock()	1274-1279	337214fd4ebcbda9
+AliasH3	lockref	include/linux/dcache.h	dget_dlock		343-347	12af816e3755c922
+Prune1	lockref	fs/dcache.c	d_prune_aliases	spin_lock(&inode->i_lock)	1345-1345	14683d20a0ff2a92
+Prune2	lockref	fs/dcache.c	d_prune_aliases	spin_lock(&dentry->d_lock)	1347-1347	14683d20a0ff2a92
+Prune3	lockref	fs/dcache.c	d_prune_aliases	not DCACHE_NORCU: __move_to_shrink_list(); the unlocks; shrink_dentry_list()	1348-1353	14683d20a0ff2a92
+Prune3	lockref	fs/dcache.c	__move_to_shrink_list		1146-1157	05e400156e6951db
+Stash1	lockref	fs/libfs.c	stashed_dentry_get	guard(rcu)(), rcu_dereference()	2112-2117	7c9e275cd7f9c07b
+Stash2	lockref	fs/libfs.c	stashed_dentry_get	the guard ends with the reference	2120-2120	7c9e275cd7f9c07b
+Stash2	lockref	fs/dcache.c	dget_parent	rcu_read_unlock() with the reference	1193-1197	1e94badb38426044
+Parent1	lockref	fs/dcache.c	dget_parent	rcu_read_lock(), READ_ONCE(->d_parent)	1189-1191	1e94badb38426044
+Lput1	lockref	fs/dcache.c	dentry_kill	the lock of the parent, dentry_unlist()	909-913	7597bf32b5ac3250
+Lput1	lockref	fs/dcache.c	dentry_unlist	d_del_child()	744-744	9df481752faac3a5
+Lput1	lockref	fs/dcache.c	d_del_child		704-709	ba6f54f27448abfb
+Lput3	lockref	fs/dcache.c	dentry_kill	a count that isn't zero: spin_unlock(); else the parent goes back to finish_dput()	919-923	7597bf32b5ac3250
+Lput3	lockref	fs/dcache.c	finish_dput		1071-1080	915d88138c1ef0ad
+Discard1	lockref	fs/dcache.c	d_make_discardable		1119-1126	02d92de1da4c2f63
+Par1	lockref	fs/dcache.c	__d_alloc_parallel	rcu_read_lock(), __d_lookup_rcu()	3018-3019	b593514d324b9880
+Par1	lockref	fs/dcache.c	__d_lookup_rcu		2687-2762	5429fc3fb3e5d29f
+Par2	lockref	fs/dcache.c	__d_alloc_parallel	with the reference: rcu_read_unlock(), ->d_seq, return or retry	3025-3031	b593514d324b9880
+IAlias1	lockref	fs/ceph/mds_client.c	d_find_primary	spin_lock(&inode->i_lock), the alias of a directory	4911-4916	33a0ca45013a95ee
+IAlias2	lockref	fs/ceph/mds_client.c	d_find_primary	dget()	4918-4918	33a0ca45013a95ee
+IAlias2	lockref	include/linux/dcache.h	dget		368-373	35d1fdbe97b6347b
+IAlias2	lockref	lib/lockref.c	lockref_get		42-53	4b72526212d8d5ce
+Alias3	lockref	fs/ceph/mds_client.c	d_find_primary	spin_unlock(&inode->i_lock)	4932-4934	33a0ca45013a95ee
+PutPeek	lockref	fs/dcache.c	retain_dentry	PUT_ORDER: smp_rmb(), READ_ONCE(->d_flags), not ordered after the write of the cmpxchg	941-942	bf07af8037192da5
+PutDecQ	lockref	fs/dcache.c	fast_dput	lockref_put_return() after the early look	1012-1012	c51e42c0c536befa
+PutDecQ	lockref	lib/lockref.c	lockref_put_return		90-100	36072596afa7565a
+WordWritten	lockref	-	-	what the cmpxchgs of lib/lockref.c are atomic against: a write of the word with the count and the lock	-	-
+GetPeek	lockref	fs/namei.c	__legitimize_path	GET_ORDER: read_seqcount_retry(), not ordered after the write of the get	884-884	8642e5698da93990
+GetPeek	lockref	fs/namei.c	try_to_unlazy_next	GET_ORDER: read_seqcount_retry()	1013-1013	785df2fd52e57418
+GetPeek	lockref	fs/dcache.c	__d_alloc_parallel	GET_ORDER: read_seqcount_retry()	3026-3026	b593514d324b9880
+Seq2	lockref	-	-	the second read of ->d_seq of a lookup, the early one if it stands	-	-
+Blind	lockref	-	-	a check of ->d_seq that passes across an unlink by the only user (WalkSees)	-	-

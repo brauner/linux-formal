@@ -1,0 +1,22 @@
+Temporal properties were violated.
+tasks: T1 ploop, T2 put
+  1 Initial        cnt=1    dl=-  il=-  HP - --- seq=0         live       T1=sleep(0) T2=next(1)v
+  2 PrioNext    T2 cnt=1    dl=-  il=-  HP - --- seq=0         live       T1=sleep(0) T2=p(1)v
+  3 PrioNext    T2 cnt=0    dl=-  il=-  HP - --- seq=0         live       T1=sleep(0) T2=pf(0)*
+  4 PrioNext    T2 cnt=0    dl=-  il=-  HP - --- seq=0         live       T1=sleep(0) T2=ph(0)*
+  5 PrioNext    T2 cnt=0    dl=-  il=-  HP - --- seq=0         live       T1=sleep(0) T2=pl(0)*
+  6 PrioNext    T2 cnt=0    dl=T2 il=-  HP - --- seq=0         live       T1=sleep(0) T2=pi(0)
+  7 PrioNext    T2 cnt=0    dl=T2 il=-  HP - --- seq=0         live       T1=sleep(0) T2=pr(0)
+  8 PrioNext    T2 cnt=0    dl=T2 il=-  HP - --- seq=0         live       T1=sleep(0) T2=k1(0)
+  9 PrioNext    T2 cnt=-32  dl=T2 il=T2 HP - --- seq=0         live       T1=sleep(0) T2=kd(0)
+ 10 PrioNext    T2 cnt=-12  dl=T2 il=T2 HP - --- seq=0         live       T1=sleep(0) T2=kx(0)
+ 11 Wake        T1 cnt=-12  dl=T2 il=T2 HP - --- seq=0         live       T1=next(0) T2=kx(0)
+ 12 PrioNext    T1 cnt=-12  dl=T2 il=T2 HP - --- seq=0         live       T1=ap1(0) T2=kx(0)
+ 13 PrioNext    T1 cnt=-12  dl=T2 il=T2 HP - --- seq=0         live       T1=g(0)* T2=kx(0)
+ 14 PrioNext    T1 cnt=-12  dl=T2 il=T2 HP - --- seq=0         live       T1=gs(0)* T2=kx(0)
+ 15 PrioNext    T1 cnt=-12  dl=T2 il=T2 HP - --- seq=0         live       T1=gx(0)* T2=kx(0)  bad={"dead_hashed"}
+ 16 PrioNext    T1 cnt=-12  dl=T2 il=T2 HP - --- seq=0         live       T1=next(0) T2=kx(0)  bad={"dead_hashed"}
+ 17 PrioNext    T1 cnt=-12  dl=T2 il=T2 HP - --- seq=0         live       T1=ap1(0) T2=kx(0)  bad={"dead_hashed"}
+ 18 PrioNext    T1 cnt=-12  dl=T2 il=T2 HP - --- seq=0         live       T1=g(0)* T2=kx(0)  bad={"dead_hashed"}
+ 19 PrioNext    T1 cnt=-12  dl=T2 il=T2 HP - --- seq=0         live       T1=gs(0)* T2=kx(0)  bad={"dead_hashed"}
+Back to state 15: <PrioNext line 1565, col 31 to line 1565, col 48 of module DentryAtomic>

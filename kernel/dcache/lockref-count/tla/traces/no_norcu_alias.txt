@@ -1,0 +1,22 @@
+Invariant NoUAF is violated.
+tasks: T1 put, T2 alias
+  1 Initial        cnt=1    dl=-  il=-  -P - --- seq=0         live       T1=next(1)v T2=next(0)
+  2 Dispatch    T1 cnt=1    dl=-  il=-  -P - --- seq=0         live       T1=p(1)v T2=next(0)
+  3 PutPeek     T1 cnt=1    dl=-  il=-  -P - --- seq=0         live       T1=pq(1)*v T2=next(0)
+  4 PutDecQ     T1 cnt=0    dl=-  il=-  -P - --- seq=0         live       T1=ph(0)* T2=next(0)
+  5 PutHashed   T1 cnt=0    dl=-  il=-  -P - --- seq=0         live       T1=pl(0)* T2=next(0)
+  6 Dispatch    T2 cnt=0    dl=-  il=-  -P - --- seq=0         live       T1=pl(0)* T2=i1(0)
+  7 Alias1      T2 cnt=0    dl=-  il=T2 -P - --- seq=0         live       T1=pl(0)* T2=g(0)
+  8 Get         T2 cnt=1    dl=-  il=T2 -P - --- seq=0         live       T1=pl(0)* T2=i3(1)
+  9 Alias3      T2 cnt=1    dl=-  il=-  -P - --- seq=0         live       T1=pl(0)* T2=p(1)v
+ 10 PutDec      T2 cnt=0    dl=-  il=-  -P - --- seq=0         live       T1=pl(0)* T2=pf(0)*
+ 11 PutLocked   T1 cnt=0    dl=T1 il=-  -P - --- seq=0         live       T1=pi(0) T2=pf(0)*
+ 12 PutIdle     T1 cnt=0    dl=T1 il=-  -P - --- seq=0         live       T1=pr(0) T2=pf(0)*
+ 13 Retain      T1 cnt=0    dl=T1 il=-  -P - --- seq=0         live       T1=k1(0) T2=pf(0)*
+ 14 Kill1       T1 cnt=0    dl=T1 il=T1 -P - --- seq=0         live       T1=kd(0) T2=pf(0)*
+ 15 KillDead    T1 cnt=-16  dl=T1 il=T1 -P - --- seq=0         live       T1=kx(0) T2=pf(0)*
+ 16 KillDetach  T1 cnt=-16  dl=-  il=-  -- - --- seq=1         live       T1=ky(0) T2=pf(0)*
+ 17 KillRelock  T1 cnt=-16  dl=T1 il=-  -- - --- seq=1         live       T1=kz(0) T2=pf(0)*
+ 18 KillUnlist  T1 cnt=-16  dl=-  il=-  -- - -K- seq=1         live       T1=free(0) T2=pf(0)*
+ 19 Free        T1 cnt=-16  dl=-  il=-  -- - -K- seq=1         freed      T1=next(0) T2=pf(0)*
+ 20 PutFlags    T2 cnt=-16  dl=-  il=-  -- - -K- seq=1         freed      T1=next(0) T2=ph(0)*  bad={"uaf"}

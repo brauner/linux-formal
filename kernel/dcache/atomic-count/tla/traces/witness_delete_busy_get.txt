@@ -1,0 +1,15 @@
+Invariant NoDeleteBusyGet is violated.
+tasks: T1 walk, T2 del, T3 lookup
+  1 Initial        cnt=1    dl=-  il=-  HP lru R-- seq=0       live       T1=next(0) T2=next(1)v T3=next(0)
+  2 Dispatch    T2 cnt=1    dl=-  il=-  HP lru R-- seq=0       live       T1=next(0) T2=x1(1)v T3=next(0)
+  3 Dispatch    T1 cnt=1    dl=-  il=-  HP lru R-- seq=0       live       T1=w1(0) T2=x1(1)v T3=next(0)
+  4 Walk1       T1 cnt=1    dl=-  il=-  HP lru R-- seq=0       live       T1=g(0)* T2=x1(1)v T3=next(0)
+  5 Dispatch    T3 cnt=1    dl=-  il=-  HP lru R-- seq=0       live       T1=g(0)* T2=x1(1)v T3=l1(0)
+  6 Del1        T2 cnt=1    dl=-  il=T2 HP lru R-- seq=0       live       T1=g(0)* T2=x2(1)v T3=l1(0)
+  7 Lookup1     T3 cnt=1    dl=-  il=T2 HP lru R-- seq=0       live       T1=g(0)* T2=x2(1)v T3=l2(0)*
+  8 Lookup2     T3 cnt=1    dl=T3 il=T2 HP lru R-- seq=0       live       T1=g(0)* T2=x2(1)v T3=l3(0)*
+  9 Lookup3     T3 cnt=2    dl=-  il=T2 HP lru R-- seq=0       live       T1=g(0)* T2=x2(1)v T3=p(1)v
+ 10 Del2        T2 cnt=2    dl=T2 il=T2 HP lru R-- seq=0       live       T1=g(0)* T2=x3(1)v T3=p(1)v
+ 11 Del3        T2 cnt=-30  dl=T2 il=T2 HP lru R-- seq=0       live       T1=g(0)* T2=xu(1)v T3=p(1)v
+ 12 DelBusy     T2 cnt=2    dl=T2 il=T2 HP lru R-- seq=0       live       T1=g(0)* T2=x4(1)v T3=p(1)v
+ 13 Get         T1 cnt=3    dl=T2 il=T2 HP lru R-- seq=0       live       T1=w2(1)* T2=x4(1)v T3=p(1)v

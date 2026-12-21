@@ -1,0 +1,19 @@
+Invariant NoRefOnDead is violated.
+tasks: T1 lookup, T2 drop
+  1 Initial        cnt=1    dl=-  il=-  HP lru R-- seq=0       live       T1=next(0) T2=next(1)v
+  2 Dispatch    T1 cnt=1    dl=-  il=-  HP lru R-- seq=0       live       T1=l1(0) T2=next(1)v
+  3 Lookup1     T1 cnt=1    dl=-  il=-  HP lru R-- seq=0       live       T1=l2(0)* T2=next(1)v
+  4 Dispatch    T2 cnt=1    dl=-  il=-  HP lru R-- seq=0       live       T1=l2(0)* T2=r1(1)v
+  5 Drop        T2 cnt=1    dl=-  il=-  -P lru R-- seq=1       live       T1=l2(0)* T2=next(1)v
+  6 Dispatch    T2 cnt=1    dl=-  il=-  -P lru R-- seq=1       live       T1=l2(0)* T2=p(1)v
+  7 PutDec      T2 cnt=0    dl=-  il=-  -P lru R-- seq=1       live       T1=l2(0)* T2=pf(0)*
+  8 PutFlags    T2 cnt=0    dl=-  il=-  -P lru R-- seq=1       live       T1=l2(0)* T2=ph(0)*
+  9 PutHashed   T2 cnt=0    dl=-  il=-  -P lru R-- seq=1       live       T1=l2(0)* T2=pl(0)*
+ 10 PutLocked   T2 cnt=0    dl=T2 il=-  -P lru R-- seq=1       live       T1=l2(0)* T2=pi(0)
+ 11 PutIdle     T2 cnt=0    dl=T2 il=-  -P lru R-- seq=1       live       T1=l2(0)* T2=pr(0)
+ 12 Retain      T2 cnt=0    dl=T2 il=-  -P lru R-- seq=1       live       T1=l2(0)* T2=k1(0)
+ 13 Kill1       T2 cnt=0    dl=T2 il=T2 -P lru R-- seq=1       live       T1=l2(0)* T2=kd(0)
+ 14 KillDead    T2 cnt=-16  dl=T2 il=T2 -P lru R-- seq=1       live       T1=l2(0)* T2=kx(0)
+ 15 KillDetach  T2 cnt=-16  dl=-  il=-  -- - R-- seq=2         live       T1=l2(0)* T2=ky(0)
+ 16 Lookup2     T1 cnt=-16  dl=T1 il=-  -- - R-- seq=2         live       T1=l3(0)* T2=ky(0)
+ 17 Lookup3     T1 cnt=-15  dl=-  il=-  -- - R-- seq=2         live       T1=p(1) T2=ky(0)

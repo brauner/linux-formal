@@ -1,0 +1,11 @@
+Invariant Ledger is violated.
+tasks: T1 put, T2 put, T3 shrink
+  1 Initial        cnt=2    dl=-  il=-  HP lru R-- seq=0       live       T1=next(1)v T2=next(1)v T3=next(0)
+  2 Dispatch    T3 cnt=2    dl=-  il=-  HP lru R-- seq=0       live       T1=next(1)v T2=next(1)v T3=s1(0)
+  3 Dispatch    T1 cnt=2    dl=-  il=-  HP lru R-- seq=0       live       T1=p(1)v T2=next(1)v T3=s1(0)
+  4 Lru1        T3 cnt=2    dl=T3 il=-  HP lru R-- seq=0       live       T1=p(1)v T2=next(1)v T3=s2(0)
+  5 Lru2        T3 cnt=2    dl=T3 il=-  HP lru R-- seq=0       live       T1=p(1)v T2=next(1)v T3=s3(0)
+  6 Lru3        T3 cnt=-30  dl=T3 il=-  HP lru R-- seq=0       live       T1=p(1)v T2=next(1)v T3=s4(0)
+  7 PutDec      T1 cnt=-31  dl=T3 il=-  HP lru R-- seq=0       live       T1=pl(0)* T2=next(1)v T3=s4(0)
+  8 Lru4        T3 cnt=-31  dl=T3 il=-  HP - R-- seq=0         live       T1=pl(0)* T2=next(1)v T3=s5(0)
+  9 Lru5        T3 cnt=2    dl=-  il=-  HP - R-- seq=0         live       T1=pl(0)* T2=next(1)v T3=next(0)

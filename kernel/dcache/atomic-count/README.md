@@ -1,0 +1,441 @@
+# The reference count of a dentry as an atomic count
+
+Status: proposed. The model follows the 16 patches of "dcache: switch to
+an atomic reference count", 72306533a1fd..3fa42b7d5018, on top of the
+vfs tree.
+
+The series takes the count of a dentry out of the lockref. It becomes an
+atomic_long_t next to d_lock, `->__d_count`:
+
+    0 ...                 the number of references; 0 is idle
+    D_COUNT_FROZEN | n    n references, and the count is frozen
+    D_COUNT_DEAD          dead, and everything around it is dead as well
+    up to -1              only seen when a reference is dropped that
+                          nobody held
+
+`D_COUNT_FROZEN` is the sign bit. The frozen counts are the negative
+numbers below `D_COUNT_DEAD_MIN`, which is LONG_MIN / 2. The dead ones
+are those from `D_COUNT_DEAD_MIN` to `D_COUNT_DEAD_MAX`, which is just
+below LONG_MIN / 4, with `D_COUNT_DEAD` in the middle. The fastpaths
+only look at the sign.
+
+A reference is taken and dropped with one atomic operation, also while
+somebody else holds d_lock. So d_lock doesn't keep the count still
+anymore. What it still does:
+
+- a dentry only dies with d_lock held, so whoever holds it and finds the
+  dentry alive can take a reference with dget_dlock();
+- a count is only frozen and unfrozen with d_lock held, and it is never
+  left frozen when the lock is dropped.
+
+The places that look at the count and then change the dentry in a way
+that is only fine while what they saw stays true freeze the count:
+lock_for_kill() (d_count_freeze_if_zero()), d_delete(), afs_unlink() and
+ovl_lookup_positive_unlocked() (d_count_freeze_if_one()) and
+dentry_lru_isolate() (d_count_freeze()). The two helpers only leave the
+count frozen if it is zero, or one. Otherwise they unfreeze it at once.
+afs_rename() freezes the count with d_count_freeze() to read it: it
+takes its target off the hash and has to know whether somebody else got
+a reference before that, and with the count in a word of its own a plain
+look can't tell (`DREF-S1` in [`litmus/`](litmus/)). While the count is
+frozen dget_not_dead() still adds to it and then waits for d_lock in
+dget_not_dead_slowpath(): what it added is a reference once the count is
+unfrozen, and it is gone if the dentry is marked dead. And whoever drops
+a reference and sees a frozen count takes d_lock before it looks at the
+dentry again. A holder can still clone its reference with dget().
+
+dget_not_dead() is an unconditional increment, from the patch that
+switches to the atomic count on (b20c5c5b2183). An earlier version of
+that patch had a cmpxchg loop that only adds to a count that isn't
+negative. The series doesn't have it anymore, and the model keeps it as
+a second shape of the get. In both the slowpath takes d_lock for a dead
+count as well: a dentry is unhashed under the d_lock it is marked dead
+under, so when dget_not_dead() fails the dentry is off the hash. The
+last patch (3fa42b7d5018) runs fast_dput() with preemption disabled
+instead of under rcu_read_lock().
+
+A reference is taken with a relaxed atomic, as it was with the lockref:
+atomic_long_add_negative_relaxed() in dget_not_dead(). It is dropped
+with a release one: atomic_long_dec_return_release() in fast_dput() and
+in d_make_discardable(). The freeze and the unfreeze are fully ordered.
+Whoever freezes the count or marks the dentry dead changes the count
+itself to do it. So a get or a put either comes first, or it sees the
+frozen or dead count, or it sees the count after it was unfrozen, and
+then it has to see what was done to the dentry while the count was
+frozen as well. For that a get and a put have an smp_rmb() between their
+access to the count and what they read next: the one in
+read_seqcount_retry() and the one in retain_dentry().
+
+ceph's d_find_primary() took a plain dget() under i_lock of an alias
+that it held no reference to. From 319f75b4b0fb on it uses
+dget_alias_ilocked(), so that nothing in the tree does that anymore.
+
+[`../lockref-count/`](../lockref-count/) is the code as it is, over the
+same world and with the same properties, see
+[`../README.md`](../README.md).
+
+| Method | Directory | What it covers |
+|---|---|---|
+| TLA+ (TLC) | [`tla/`](tla/) | the protocol: every way a reference is taken and dropped, the freezes of fs/dcache.c and of afs_unlink(), the kill, the LRU and the shrink lists, d_delete(), afs_unlink(), the alias list, a stashed dentry, DCACHE_NORCU, both shapes of the get, and the count at its limits |
+| LKMM litmus (herd7) | [`litmus/`](litmus/) | the ordering between the count and what is read after it without d_lock: d_flags in the last dput(), d_seq in the walk, the hash in a lookup that tries again, and the free by RCU |
+
+## Why a relaxed get and a release put are enough
+
+The gets of the series are relaxed atomics, its puts release ones. Four
+things make that enough. Every test and every configuration named here
+came out as it says: what herd7 printed is in [`litmus/`](litmus/), what
+TLC found in [`tla/RESULTS.txt`](tla/RESULTS.txt).
+
+- Every decision on the count is a read-modify-write of the count, on
+  both sides. A get and a put change the count, and whoever needs it to
+  hold still changes it as well: the freeze is atomic_long_fetch_or()
+  and the unfreeze atomic_long_fetch_andnot(). Read-modify-writes of one
+  word come one after the other whatever their ordering is.
+- So a get or a put is in one of three places relative to a freeze. It
+  comes first, and the freeze returns a count that has it. Or it comes
+  while the count is frozen, sees the frozen bit and goes for d_lock. Or
+  it comes after the unfreeze and has read the count that the unfreeze
+  wrote.
+- Only in the third place does it read other memory that the freezer
+  wrote, and there are two such reads: d_flags in the lockless
+  retain_dentry() of a put, and d_seq in the check that the path walk,
+  dget_parent() and `__d_alloc_parallel()` do after their get. Each has
+  an smp_rmb() between the read of the count and the read of the other
+  word, and on the other side the unfreeze is fully ordered. The release
+  of the put doesn't do that: it orders what comes before the decrement,
+  not what comes after it. Whoever calls dget_not_dead() and checks
+  nothing afterwards reads nothing without d_lock that a freezer writes:
+  the stashed dentries, the alias list, and the readdir cache of ceph,
+  whose caller looks again under d_lock.
+- Memory safety doesn't come from the ordering of the count. A dentry is
+  freed after a grace period, and fast_dput() is inside a read-side
+  section from its decrement on. A DCACHE_NORCU dentry is freed at once,
+  but only by the task that dropped its last reference: nothing takes a
+  reference to one from zero, and nobody freezes its count while others
+  hold it. That nothing takes one from zero needs d5ede7446231 ("fs:
+  don't let a pseudo dentry become a mountpoint"), which is in
+  vfs-7.5.mount and not in the tree the series is on: the path walk
+  takes its reference to a mountpoint without holding one.
+
+There is one more reader of other memory behind a count, and it isn't
+about a freeze. A holder can change what the lockless retain_dentry()
+reads, drop its reference and leave the last dput() to somebody else:
+d_drop() and dput(). The last dput() has to see the change. With the
+lockref it did, because the unlock and the decrement of the holder were
+writes of the word that its cmpxchg read. With the count in a word of
+its own the release decrement of the holder does it. It orders
+everything the holder did before, and the read-modify-writes of the
+count that come after pass that on to the last dput() (`R1`, and through
+the gets and puts of others `R3` to `R5`). So the series doesn't rely on
+the smp_wmb() that `__d_drop()` and `__d_move()` have behind the store
+that takes a dentry off the hash when they write d_seq (`R1w`, `R3w`).
+A bit of d_flags that a holder sets without a write to d_seq, as
+d_mark_dontcache() does, is seen as well (`R2`), and so is what
+d_make_discardable() stores in front of its own release decrement
+(`D2`).
+
+The series had relaxed puts before. What a relaxed put would allow is
+in the tests with the suffix `x`: the last dput() can miss the unhash
+when the smp_wmb() isn't there (`R1wx`, `R3wx`), miss DCACHE_DONTCACHE
+(`R2x`) and read d_flags as they were before d_make_discardable()
+changed them (`D2x`). And a holder can read, in front of its dput(),
+what d_delete() stored after it saw that the holder was gone (`B1x`).
+Mainline's lockref_put_return() has that last shape as well, and no CPU
+does it.
+
+The two smp_rmb() are mainline's. The one of the lockless dput() came
+with 360f54796ed6 in 2015 and is at the top of retain_dentry() today,
+the other is inside read_seqcount_retry(). The series relies on both and
+adds none. The ordering could sit in the atomics instead: an `_acquire`
+decrement, increment or cmpxchg needs no smp_rmb() behind it. For the
+increment that isn't all, because its slowpath finds the count unfrozen
+with a second look, a plain atomic_long_read(), which would have to
+become atomic_long_read_acquire() as well. The series doesn't do that:
+its gets stay relaxed, and its puts are release ones, which order what
+comes before them and not what comes after.
+
+What stands for what (the names of the tests without their `DREF-`):
+
+| Claim | Litmus tests | TLA+ configurations |
+|---|---|---|
+| a get or a put that comes before a freeze is counted by it | `A1`, `A3`, `U1`, `K1`: no outcome in which the freezer saw nobody and still lost somebody | `witness_delete_busy`, `witness_afs_busy`, `witness_kill_refused`, `witness_lru_isolate` |
+| one that comes while the count is frozen sees the frozen bit | `A1r`, `K1`, `K2` | `witness_get_pending`, `witness_put_frozen`; without it `no_get_frozen`, `no_put_frozen` |
+| a put after the unfreeze sees the d_flags that were written under the freeze | `A1`, `A3`; without the smp_rmb() `A1n`, `A3n`; `_acquire` in its place `A1a`, `A3a`; fully ordered `A1f`, `A3f` | `PUT_ORDER` `"rmb"` in every `fixed_*`, `mix*` and `sb_*`; `"none"` in `no_put_rmb`, `no_put_rmb_list`; `"full"` in `full_*` |
+| a get after the unfreeze sees the d_seq that was written under the freeze | `U1`, `U4`; without the smp_rmb() `U1n`, `U4n`; `_acquire` in its place `U1a`, `U4a`; fully ordered `U1f`, `U4f` | `GET_ORDER` `"rmb"` in every `fixed_*`, `mix*` and `sb_*`; `"none"` in `no_get_rmb`, `no_get_rmb_afs`, `no_get_rmb_parallel`, `no_get_rmb_cas`; `"full"` in `full_*` |
+| so does the slowpath that finds the count unfrozen in the meantime | `U3`; without the smp_rmb() `U3n`; an `_acquire` increment alone `U3a`, with an acquire look `U3aa`; fully ordered `U3f` | `witness_get_unfrozen`; `GET_ORDER` `"acquire"` in `no_get_rmb_acquire` |
+| a get against a kill needs no ordering | `K1`, `K2`, `H1`; fully ordered `K1f`, `K2f` | `fixed_walk_kill`, `fixed_late`, `fixed_parallel`; `no_slow_dead`, `no_slow_lock` |
+| the freezer's side has to be a read-modify-write of the count | `A1m`, `A1c`, `A1b` | `no_kill_freeze_cas_release`, `no_kill_freeze_look_release` |
+| the unfreeze has to be ordered like an unlock | `A3r`, `A3m`, `U1r`, `U1m`, `A2`, `U2`; through the gets and puts of others `F5`, `F5m` | none: the unfreeze of the models is one step |
+| what a freezer reads behind its freeze is ordered behind its read of the count | `F1`; with a relaxed decrement on the other side `F1x`; what is stored under d_lock needs nothing `F1l` | none: the freeze of the models is one step |
+| the other freeze sites need the freeze to be one read-modify-write and nothing more | `F2`, `F3`, `F4` | `fixed_delete`, `fixed_afs`, `witness_kill_refused`, `fixed_alias_dance`; without the second freeze of lock_for_kill() `no_kill_recheck` |
+| d_delete() takes a dentry that somebody else holds off the hash with the count unfrozen, and a get or a put in between is as good as one that came before d_delete() | `U5`; under the frozen count, as it was before d_count_freeze_if_one(), `U5o`; the last dput() `F2` | `witness_delete_busy_get`, `witness_delete_busy_put`; every property with them in `fixed_delete_lookup`, `fixed_aliash` and the mixes |
+| with an acquire freeze and a release unfreeze every test that stands for a place in the code comes out the same | every test with a freeze or an unfreeze under four other pairs of orderings in [`litmus/freeze-order/`](litmus/freeze-order/); what the full ordering forbids beyond that `F6` to `F9` | none. `SB` empties the store buffer at a freeze, which is what a fully ordered one does |
+| a look at the count behind a store that a get checks isn't ordered against that get, which is why afs_rename() freezes | `S1`; with one full barrier `S1f`, `S1b`; with both `S1bf`; as the lockref has it `S1l`; with the freeze of the series `S1z`, and in the other order `S1y` | none: under sequential consistency the look is exact |
+| the free can't come between a decrement and the look behind it | `P1`, `P2`; without the read-side section `P1m`, `P2m` | `no_put_guard`, `no_put_bridge` |
+| a DCACHE_NORCU dentry is only killed by who dropped its last reference | none: no ordering is involved | `mix3_norcu`; `no_norcu_alias_dlock`, `no_norcu_alias_plain`, `no_norcu_callers` |
+| the last dput() of somebody else sees what a holder took off the hash before it dropped its reference | `R1`, and through the gets and puts of others `R3`, `R4`, `R5`; also without the smp_wmb() of the write to d_seq `R1w`, `R3w`, and with a fully ordered decrement `R1wf`; not with a relaxed decrement and without the smp_wmb() `R1wx`, `R3wx` | none: the models have no store buffer for the hash |
+| and a bit of d_flags that a holder set | `R2`; not with a relaxed decrement `R2x` | none |
+| a holder doesn't read in front of its dput() what d_delete() stored after it | `B1`; not with a relaxed decrement `B1x` or an `_acquire` one `B1a`; fully ordered `B1f` | none: the models have no load buffering |
+| d_make_discardable() can go by what its decrement returns | `D1`, `D1w`; what it stores in front of the decrement `D2`, with a relaxed decrement `D2x`, with a fully ordered one `D2f`, as it was before `D2o` | `fixed_discard_put`, `fixed_discard_drop`, `fixed_discard_delete`, `sb_discard_put`; the form before `no_discard_shortcut`; a look in place of the result `no_discard_result`, `no_discard_rmw`; a store in front of the decrement `no_discard_clean`, `sb_no_discard_clean`, with a relaxed decrement `sb_no_discard_clean_relaxed` |
+
+In the TLA+ models the release put with its smp_rmb() is the same
+transition as a relaxed one with it, and as an `_acquire` put, and so is
+an `_acquire` get that needs no slowpath. `GET_ORDER` `"acquire"` is
+what differs: the second look of the slowpath stays a plain read.
+
+What neither covers:
+
+- The two together. A litmus test has two to four processes and one
+  shape. The TLA+ models have every mix of the tasks, and weak memory in
+  three places only: the look of a put at d_flags and of a get at d_seq
+  ahead of its write of the count, and a store buffer for d_flags.
+- The hash under weak memory in the TLA+ models. They read d_unhashed()
+  after the decrement and see every unhash at once. What orders an
+  unhash by a holder before the last dput() of somebody else is in the
+  litmus tests only (`R1` to `R5`).
+- A store that is still on its way after the lock was dropped. The store
+  buffer of the TLA+ models is empty when d_lock is dropped. For the
+  last dput() of somebody else that is what the release decrement of
+  the storing task gives (`R2`), and a relaxed one wouldn't (`R2x`).
+- The d_seq that dget_parent() checks. It is the child's, and these two
+  models have no child. It is in [`../tree/`](../tree/) and in
+  `DREF-M1`.
+- That the callers of dget_not_dead() which check nothing afterwards
+  read nothing a freezer writes. That is from reading them.
+- The lockref of the base under the memory model, which has no accesses
+  of mixed size.
+- That a region with preemption disabled holds off a grace period, and
+  what a compiler does to the plain accesses.
+- Load buffering, in the TLA+ models. It is in the litmus tests only:
+  the release decrement forbids that a holder reads, in front of its
+  dput(), what d_delete() stored after it saw that the holder was gone
+  (`B1`), a relaxed one wouldn't (`B1x`).
+
+## What is modelled
+
+The world is the one of
+[`../lockref-count/README.md`](../lockref-count/README.md): one dentry
+with its hash state, inode, lists, flags, d_seq and memory, d_lock and
+i_lock, and up to four tasks of the same kinds. What differs is every
+step on the count:
+
+- dget_not_dead() with atomic_long_add_negative_relaxed(), and with the
+  cmpxchg loop of the earlier version as a second shape, and
+  dget_not_dead_slowpath(): the look without the lock for a count that
+  was unfrozen in the meantime, d_lock, the store that puts a dead count
+  back to `D_COUNT_DEAD`, the decrement for a count below zero.
+- fast_dput(): the region with preemption disabled, the release
+  decrement, the frozen count, the warning for a count below zero, the
+  lockless retain_dentry() whose look at d_flags isn't ordered after the
+  write of the decrement, and fast_dput_slowpath() with rcu_read_lock()
+  taken before preempt_enable().
+- d_count_freeze_if_zero() in lock_for_kill(), before the trylock of
+  i_lock and again after the dance, and d_mark_dead().
+- d_count_freeze() and d_count_unfreeze() in dentry_lru_isolate(), and
+  d_count_freeze_if_one() in d_delete() and afs_unlink(): it freezes the
+  count and, when the count isn't one, unfreezes it again. So d_delete()
+  only keeps the count frozen when its caller is the only user:
+  `__dentry_unlink_inode()` turns the dentry negative and d_delete()
+  unfreezes behind it. A dentry that somebody else holds is taken off
+  the hash with the count unfrozen, as d_drop() does it. A get or a put
+  that goes through in between is as good as one that came before
+  d_delete() (`witness_delete_busy_get`, `witness_delete_busy_put`). The
+  kill has no unfreeze: dentry_unlink_inode() is the kill's alone,
+  around `__dentry_unlink_inode()` and dentry_iput().
+  ovl_lookup_positive_unlocked() has the shape of afs_unlink() for a
+  negative dentry (freeze, unhash for the only user, unfreeze) and no
+  task of its own, and afs_rename() is in the litmus tests.
+  d_count_unfreeze() warns when the count it unfreezes isn't frozen
+  anymore, which one dput() too many on a count that is frozen at zero
+  would do. In the model the count is still frozen at every unfreeze: a
+  task only drops a reference that it holds (`Ledger`), and nothing but
+  the unfreeze and d_mark_dead() of the task that froze it takes the bit
+  away. An unfreeze of a dead count is what the warning would catch as
+  well, and the model only has it with a protection off: a
+  d_count_freeze_if_zero() that unfreezes a count that was dead already
+  (`no_freeze_dead`), and a kill that unfreezes, which is what the
+  series would have if d_delete()'s unfreeze was in the half that the
+  kill shares with it (`no_unlink_dead`). In [`../tree/`](../tree/) the
+  frozen bit is kept apart from the number of references, so there it
+  can't be otherwise.
+- dget_alias_ilocked() for DCACHE_NORCU: the cmpxchg loop that only
+  takes a count above zero.
+- The plain atomic_long_inc() and atomic_long_dec() of dget(),
+  dget_dlock() and d_del_child().
+- d_make_discardable(): the release decrement under d_lock, the dentry
+  left to whoever else holds it when the decrement doesn't return zero,
+  and finish_dput() when it does. The relaxed decrement it had before,
+  and the form before that, which always went on to finish_dput() and
+  let lock_for_kill() freeze the count to find the other reference, are
+  kept behind a switch.
+- The plain dget() under i_lock that ceph's d_find_primary() had before
+  the series, as a kind of task of its own.
+
+The count is scaled from 64 bits to `BITS` bits with the same layout, so
+that TLC reaches its zones and its limits.
+
+## What is left out, and why
+
+- What [`../lockref-count/README.md`](../lockref-count/README.md) leaves
+  out.
+- Memory ordering, in the TLA+ model, but for three things. `PUT_ORDER`
+  lets the look of a dput() at d_flags come before its decrement: as
+  long as nothing writes the count in between, which is what the
+  smp_rmb() of retain_dentry() leaves, or whatever happens in between,
+  which is what there is without it. And `SB` adds a store buffer for
+  the two d_flags bits that the lockless retain_dentry() reads, which
+  the release decrement of d_make_discardable() empties. `GET_ORDER`
+  does for a get and its check of d_seq what `PUT_ORDER` does for a put.
+  Everything else about ordering is in [`litmus/`](litmus/).
+- PREEMPT_RT. A spinlock that sleeps is not modelled. What it means for
+  a lookup that tries again is modelled as a task with priority over the
+  task that kills the dentry (`PRIO`).
+- The users of d_count() outside fs/dcache.c that only read it. And
+  afs_rename() and ovl_lookup_positive_unlocked() as tasks: the first is
+  in the litmus tests (`S1`, `S1z`), the second has the shape of
+  afs_unlink().
+- What the atomics cost. The models say which orderings the protocol
+  needs and not what they cost. That was measured on a Graviton3 with 64
+  CPUs, with 64 processes that each stat() a file of their own, for 120
+  seconds per kernel, as the seconds that had a burst of cache refills
+  in them: mainline 0, the increment with fully ordered atomics 14, the
+  increment with relaxed atomics 0, the cmpxchg loop with relaxed
+  atomics 46. That was with a relaxed put. So the ordering isn't all
+  there is to it, and why isn't known.
+- 2^62 references. The limits are shown with five and four bits.
+
+## Results
+
+Every configuration and every litmus test that has run comes out as
+expected, see [`tla/RESULTS.txt`](tla/RESULTS.txt), the traces in
+[`tla/traces/`](tla/traces/),
+[`litmus/RESULTS-lkmm.txt`](litmus/RESULTS-lkmm.txt) and the shared
+tables in [`../README.md`](../README.md). In short:
+
+- With every protection on all properties hold in all layouts, with both
+  shapes of the get, in every mix of two and of three of the eighteen
+  kinds of tasks and of four of six, and with a store buffer for
+  d_flags. Every task gets through under weak fairness.
+- The put needs the smp_rmb() of retain_dentry(): its release orders
+  nothing behind the decrement. With it the look at d_flags can come
+  before the decrement only while nothing writes the count in between,
+  and everything passes as it does with the fully ordered decrement that
+  the series had at first (`full_*`).
+  Without it a put reads DCACHE_LRU_LIST, dentry_lru_isolate() or
+  shrink_dentry_list() takes the dentry off its list between the look
+  and the decrement, and the dentry ends idle on no list (`no_put_rmb`:
+  `NotLost`). The same goes for the base and its lockref_put_return().
+- The relaxed get needs the smp_rmb() of read_seqcount_retry() in the
+  same way. With it the second look at d_seq can come before the get
+  only while nothing writes the count in between, and everything passes.
+  Without it a walk looks at d_seq, d_delete() or afs_unlink() acts as
+  the only user, and the walk takes its reference from the unfrozen
+  count and goes on as if nothing had happened (`no_get_rmb`:
+  `PositiveStays`, `no_get_rmb_afs`: `WalkSees`).
+- Every protection the model has a switch for is needed: with one off
+  TLC finds the trace it prevents. That is each of the four freezes that
+  the model has, the second freeze of lock_for_kill() after the dance,
+  the get and the put that respect a frozen count, each of the seven
+  unfreezes (the one of d_count_freeze_if_one() is one for d_delete()
+  and one for afs_unlink()), the unfreeze as a cleared bit, a dead count
+  that is never frozen or unfrozen, the slowpath that fails for a dead
+  count and puts it back to `D_COUNT_DEAD`, d_idle() in the locked part
+  of dput(), the two read-side sections of fast_dput(), and what the
+  base has as well.
+- lock_for_kill() can't look at the count and then store "dead": a get
+  between the two has a reference to a dead dentry
+  (`no_kill_freeze_look`). It can't kill with a cmpxchg from zero
+  either. Under sequential consistency and with a fully ordered
+  decrement nothing breaks then, in every mix of three kinds
+  (`no_kill_freeze_cas_mix3`). But shrink_dentry_list() clears
+  DCACHE_LRU_LIST before lock_for_kill(), and the last dput() reads the
+  flags next to its decrement. With the release decrement and its
+  smp_rmb() the put looks at the flag first, the cmpxchg-side look still
+  reads the reference, and the dentry ends idle on no list
+  (`no_kill_freeze_cas_release`).
+  With the fully ordered one the same happens once the store to d_flags
+  sits in a store buffer (`sb_no_kill_freeze_cas`, and `DREF-A1c` in
+  `litmus/`). The freeze is a read-modify-write of the count for a busy
+  dentry too, so it can't come between the two halves of a put's, and
+  it passes. Against the put of the series nothing else would do, see
+  `DREF-A1b` in [`litmus/README.md`](litmus/README.md).
+- The slowpath of the get has to take d_lock before it says "dead". When
+  it doesn't, a lookup finds a dentry in the hash that is dead and not
+  unhashed yet, gets no reference, and finds it again (`no_slow_lock`:
+  `FailUnhashed`). With priority over the task that kills the dentry the
+  lookup of `__d_alloc_parallel()` goes around forever
+  (`no_slow_lock_prio`: `Terminates`). Nothing else breaks
+  (`no_slow_lock_mix3`). With the lock the lookup waits, fails once and
+  finds the hash without the dentry (`prio_parallel_loop`).
+- The count of a DCACHE_NORCU dentry must not be frozen while somebody
+  else holds a reference, as the comment of d_count_freeze() says. With
+  d_delete() called for one, a put that saw the frozen count goes for
+  d_lock after it dropped its reference. Once the others have dropped
+  theirs it finds the dentry idle, kills it and frees it without an RCU
+  delay, while the put that dropped the last reference still looks at
+  d_flags (`no_norcu_callers`: `NoUAF`). lock_for_kill() only freezes an
+  idle count. The base passes the same configuration.
+- A freeze doesn't stop a plain dget() by somebody who holds no
+  reference. ceph's d_find_primary() did that under i_lock to an alias
+  that may be idle, until the series made it use dget_alias_ilocked().
+  lock_for_kill() and d_delete() hold i_lock, or freeze again after they
+  got it (`no_kill_recheck_ialias`), and dentry_lru_isolate() doesn't
+  mind. afs_unlink() freezes with d_lock alone: next to such a dget() it
+  would unhash a dentry that somebody else just got (`no_ilock_callers`:
+  `SoleUser`). With the lockref that dget() waited for d_lock. The kind
+  of task stays in the mixes, as what the tree did before.
+- d_make_discardable() can go by what its decrement returns. With a
+  result that isn't zero somebody else holds a reference and their last
+  dput() takes care of the dentry, and everything holds in every layout
+  and every mix, as it does with the form before, which froze the count
+  to find that reference (`no_discard_shortcut`). A look at the count in
+  place of the result is as good as long as it comes behind the
+  decrement, which is what d_del_child() does for the parent
+  (`no_discard_result`). In front of the decrement it isn't: the other
+  reference goes in between, the decrement takes the count to zero and
+  nobody looks at the dentry again (`no_discard_rmw`: `NotLost`). What
+  the form before had the ordering of the freeze, and the release
+  decrement has it too: d_make_discardable() could even take the dentry
+  off the LRU in front of it, and the last dput() of somebody else sees
+  that, also with a store buffer (`sb_no_discard_clean`, and `DREF-D2`
+  in `litmus/`). With a relaxed decrement it would read the old flags
+  (`sb_no_discard_clean_relaxed`: `NotLost`, and `DREF-D2x`). The bit
+  that it does clear, DCACHE_PERSISTENT, isn't read by the lockless
+  retain_dentry() anyway.
+- The release put forbids load buffering through the decrement
+  (`DREF-B1`), which a relaxed put allows, as mainline's
+  lockref_put_return() does (`DREF-B1x`). See "Why a relaxed get and a
+  release put are enough".
+- The limits. A frozen count with 2^(`BITS` - 2) references reads as
+  dead (`limit`, five bits and eight references): in the kernel that is
+  2^62 references on 64-bit and 2^30 on 32-bit, and the model says
+  nothing about whether that many can exist. A dead count gets out of
+  the dead ones when 2^(`BITS` - 4) gets that come too late have added
+  to it and none has put it back yet (`zone_escape`, four bits and one
+  get): in the kernel 2^60 tasks at once. One task after the other can't
+  do it, because each puts the count back under d_lock
+  (`small_parent_twice`), which is what the store in the slowpath is for
+  (`no_dead_reset`).
+- The base's count wraps (`wrap_kill` in `../lockref-count/tla/`). The
+  same layout passes here (`fixed_many`).
+- The TLA+ model found no bug in the series.
+- The litmus tests found one place that the lockref ordered and the
+  atomic count wouldn't have, outside fs/dcache.c. afs_rename() took
+  the target off the hash and then looked at d_count() without d_lock.
+  A walk in RCU mode could take a reference that the look didn't see
+  and still pass its check of d_seq (`DREF-S1`). Under sequential
+  consistency that look is exact, so the TLA+ model can't show it. The
+  series freezes the count around the look now, as it does in
+  afs_unlink() (`DREF-S1z`).
+
+What the litmus tests add is in [`litmus/README.md`](litmus/README.md).
+
+## Running it
+
+    ln -s "$(git rev-parse --show-toplevel)/tools/tla2tools.jar" tla/
+    cd tla && ./gen-cfgs.py && JOBS=2 ./check-all.sh 4
+    ./collect-traces.sh
+    cd ../litmus && ./run-lkmm.sh
+
+See [`tla/README.md`](tla/README.md) and
+[`litmus/README.md`](litmus/README.md).

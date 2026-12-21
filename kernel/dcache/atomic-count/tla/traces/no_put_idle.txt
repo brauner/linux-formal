@@ -1,0 +1,19 @@
+Invariant RetainAlive is violated.
+tasks: T1 walk, T2 shrink, T3 put, T4 collect
+  1 Initial        cnt=1    dl=-  il=-  HP lru --- seq=0       live       T1=next(0) T2=next(0) T3=next(1)v T4=next(0)
+  2 Dispatch    T2 cnt=1    dl=-  il=-  HP lru --- seq=0       live       T1=next(0) T2=s1(0) T3=next(1)v T4=next(0)
+  3 Lru1        T2 cnt=1    dl=T2 il=-  HP lru --- seq=0       live       T1=next(0) T2=s2(0) T3=next(1)v T4=next(0)
+  4 Dispatch    T3 cnt=1    dl=T2 il=-  HP lru --- seq=0       live       T1=next(0) T2=s2(0) T3=p(1)v T4=next(0)
+  5 PutPeek     T3 cnt=1    dl=T2 il=-  HP lru --- seq=0       live       T1=next(0) T2=s2(0) T3=pq(1)*v T4=next(0)
+  6 PutDecQ     T3 cnt=0    dl=T2 il=-  HP lru --- seq=0       live       T1=next(0) T2=s2(0) T3=ph(0)* T4=next(0)
+  7 Lru2        T2 cnt=0    dl=T2 il=-  HP lru --- seq=0       live       T1=next(0) T2=s6(0) T3=ph(0)* T4=next(0)
+  8 Lru6        T2 cnt=0    dl=-  il=-  HP shrink:T2 --- seq=0 live       T1=next(0) T2=sl(0) T3=ph(0)* T4=next(0)
+  9 ListLock    T2 cnt=0    dl=T2 il=-  HP shrink:T2 --- seq=0 live       T1=next(0) T2=sm(0) T3=ph(0)* T4=next(0)
+ 10 ListDel     T2 cnt=0    dl=T2 il=-  HP - --- seq=0         live       T1=next(0) T2=k1(0) T3=ph(0)* T4=next(0)
+ 11 Kill1       T2 cnt=-32  dl=T2 il=T2 HP - --- seq=0         live       T1=next(0) T2=kd(0) T3=ph(0)* T4=next(0)
+ 12 PutHashed   T3 cnt=-32  dl=T2 il=T2 HP - --- seq=0         live       T1=next(0) T2=kd(0) T3=pl(0)* T4=next(0)
+ 13 KillDead    T2 cnt=-12  dl=T2 il=T2 HP - --- seq=0         live       T1=next(0) T2=kx(0) T3=pl(0)* T4=next(0)
+ 14 KillDetach  T2 cnt=-12  dl=-  il=-  -- - --- seq=1         live       T1=next(0) T2=ky(0) T3=pl(0)* T4=next(0)
+ 15 PutLocked   T3 cnt=-12  dl=T3 il=-  -- - --- seq=1         live       T1=next(0) T2=ky(0) T3=pi(0) T4=next(0)
+ 16 PutIdle     T3 cnt=-12  dl=T3 il=-  -- - --- seq=1         live       T1=next(0) T2=ky(0) T3=pr(0) T4=next(0)
+ 17 Retain      T3 cnt=-12  dl=T3 il=-  -- - --- seq=1         live       T1=next(0) T2=ky(0) T3=k1(0) T4=next(0)  bad={"retain_dead"}

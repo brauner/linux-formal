@@ -1,0 +1,8 @@
+Invariant FreezeHeld is violated.
+tasks: T1 put, T2 afs, T3 walk
+  1 Initial        cnt=2    dl=-  il=-  HP lru R-- seq=0       live       T1=next(1)v T2=next(1)v T3=next(0)
+  2 Dispatch    T2 cnt=2    dl=-  il=-  HP lru R-- seq=0       live       T1=next(1)v T2=a1(1)v T3=next(0)
+  3 Afs1        T2 cnt=2    dl=T2 il=-  HP lru R-- seq=0       live       T1=next(1)v T2=a2(1)v T3=next(0)
+  4 Afs2        T2 cnt=-30  dl=T2 il=-  HP lru R-- seq=0       live       T1=next(1)v T2=a3(1)v T3=next(0)
+  5 Afs3        T2 cnt=-30  dl=T2 il=-  HP lru R-- seq=0       live       T1=next(1)v T2=a4(1)v T3=next(0)
+  6 Afs4        T2 cnt=-30  dl=-  il=-  HP lru R-- seq=0       live       T1=next(1)v T2=next(1)v T3=next(0)

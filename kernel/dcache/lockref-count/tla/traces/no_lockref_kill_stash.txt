@@ -1,0 +1,15 @@
+Invariant NoRefOnDead is violated.
+tasks: T1 stash, T2 put
+  1 Initial        cnt=1    dl=-  il=-  -P - --S seq=0         live       T1=next(0) T2=next(1)v
+  2 Dispatch    T1 cnt=1    dl=-  il=-  -P - --S seq=0         live       T1=t1(0) T2=next(1)v
+  3 Dispatch    T2 cnt=1    dl=-  il=-  -P - --S seq=0         live       T1=t1(0) T2=p(1)v
+  4 PutPeek     T2 cnt=1    dl=-  il=-  -P - --S seq=0         live       T1=t1(0) T2=pq(1)*v
+  5 PutDecQ     T2 cnt=0    dl=-  il=-  -P - --S seq=0         live       T1=t1(0) T2=ph(0)*
+  6 PutHashed   T2 cnt=0    dl=-  il=-  -P - --S seq=0         live       T1=t1(0) T2=pl(0)*
+  7 PutLocked   T2 cnt=0    dl=T2 il=-  -P - --S seq=0         live       T1=t1(0) T2=pi(0)
+  8 PutIdle     T2 cnt=0    dl=T2 il=-  -P - --S seq=0         live       T1=t1(0) T2=pr(0)
+  9 Retain      T2 cnt=0    dl=T2 il=-  -P - --S seq=0         live       T1=t1(0) T2=k1(0)
+ 10 Stash1      T1 cnt=0    dl=T2 il=-  -P - --S seq=0         live       T1=g(0)* T2=k1(0)
+ 11 Kill1       T2 cnt=0    dl=T2 il=T2 -P - --S seq=0         live       T1=g(0)* T2=kd(0)
+ 12 Get         T1 cnt=1    dl=T2 il=T2 -P - --S seq=0         live       T1=t2(1)* T2=kd(0)
+ 13 KillDead    T2 cnt=-16  dl=T2 il=T2 -P - --S seq=0         live       T1=t2(1)* T2=kx(0)  bad={"kill_busy"}

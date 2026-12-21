@@ -1,0 +1,18 @@
+Invariant NoRefOnDead is violated.
+tasks: T1 lookup, T2 put, T3 collect
+  1 Initial        cnt=1    dl=-  il=-  HP lru R-- seq=0       live       T1=next(0) T2=next(1)v T3=next(0)
+  2 Dispatch    T2 cnt=1    dl=-  il=-  HP lru R-- seq=0       live       T1=next(0) T2=p(1)v T3=next(0)
+  3 Dispatch    T1 cnt=1    dl=-  il=-  HP lru R-- seq=0       live       T1=l1(0) T2=p(1)v T3=next(0)
+  4 Lookup1     T1 cnt=1    dl=-  il=-  HP lru R-- seq=0       live       T1=l2(0)* T2=p(1)v T3=next(0)
+  5 Dispatch    T3 cnt=1    dl=-  il=-  HP lru R-- seq=0       live       T1=l2(0)* T2=p(1)v T3=c1(0)
+  6 Col1        T3 cnt=1    dl=T3 il=-  HP lru R-- seq=0       live       T1=l2(0)* T2=p(1)v T3=c2(0)
+  7 PutDec      T2 cnt=0    dl=T3 il=-  HP lru R-- seq=0       live       T1=l2(0)* T2=pf(0)* T3=c2(0)
+  8 Col2        T3 cnt=0    dl=T3 il=-  HP lru R-- seq=0       live       T1=l2(0)* T2=pf(0)* T3=cm(0)
+  9 ColMove     T3 cnt=0    dl=-  il=-  HP shrink:T3 R-- seq=0 live       T1=l2(0)* T2=pf(0)* T3=sl(0)
+ 10 ListLock    T3 cnt=0    dl=T3 il=-  HP shrink:T3 R-- seq=0 live       T1=l2(0)* T2=pf(0)* T3=sm(0)
+ 11 ListDel     T3 cnt=0    dl=T3 il=-  HP - R-- seq=0         live       T1=l2(0)* T2=pf(0)* T3=k1(0)
+ 12 Kill1       T3 cnt=-32  dl=T3 il=T3 HP - R-- seq=0         live       T1=l2(0)* T2=pf(0)* T3=kd(0)
+ 13 KillDead    T3 cnt=-12  dl=T3 il=T3 HP - R-- seq=0         live       T1=l2(0)* T2=pf(0)* T3=kx(0)
+ 14 KillDetach  T3 cnt=-12  dl=-  il=-  -- - R-- seq=1         live       T1=l2(0)* T2=pf(0)* T3=ky(0)
+ 15 Lookup2     T1 cnt=-12  dl=T1 il=-  -- - R-- seq=1         live       T1=l3(0)* T2=pf(0)* T3=ky(0)
+ 16 Lookup3     T1 cnt=-11  dl=-  il=-  -- - R-- seq=1         live       T1=p(1) T2=pf(0)* T3=ky(0)

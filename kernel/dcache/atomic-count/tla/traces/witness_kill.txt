@@ -1,0 +1,13 @@
+Invariant NoKill is violated.
+tasks: T1 walk, T2 put, T3 collect
+  1 Initial        cnt=1    dl=-  il=-  HP lru R-- seq=0       live       T1=next(0) T2=next(1)v T3=next(0)
+  2 Dispatch    T3 cnt=1    dl=-  il=-  HP lru R-- seq=0       live       T1=next(0) T2=next(1)v T3=c1(0)
+  3 Dispatch    T2 cnt=1    dl=-  il=-  HP lru R-- seq=0       live       T1=next(0) T2=p(1)v T3=c1(0)
+  4 PutDec      T2 cnt=0    dl=-  il=-  HP lru R-- seq=0       live       T1=next(0) T2=pf(0)* T3=c1(0)
+  5 Col1        T3 cnt=0    dl=T3 il=-  HP lru R-- seq=0       live       T1=next(0) T2=pf(0)* T3=c2(0)
+  6 Col2        T3 cnt=0    dl=T3 il=-  HP lru R-- seq=0       live       T1=next(0) T2=pf(0)* T3=cm(0)
+  7 ColMove     T3 cnt=0    dl=-  il=-  HP shrink:T3 R-- seq=0 live       T1=next(0) T2=pf(0)* T3=sl(0)
+  8 ListLock    T3 cnt=0    dl=T3 il=-  HP shrink:T3 R-- seq=0 live       T1=next(0) T2=pf(0)* T3=sm(0)
+  9 ListDel     T3 cnt=0    dl=T3 il=-  HP - R-- seq=0         live       T1=next(0) T2=pf(0)* T3=k1(0)
+ 10 Kill1       T3 cnt=-32  dl=T3 il=T3 HP - R-- seq=0         live       T1=next(0) T2=pf(0)* T3=kd(0)
+ 11 KillDead    T3 cnt=-12  dl=T3 il=T3 HP - R-- seq=0         live       T1=next(0) T2=pf(0)* T3=kx(0)
