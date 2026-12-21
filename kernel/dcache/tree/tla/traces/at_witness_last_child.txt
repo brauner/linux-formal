@@ -1,0 +1,14 @@
+Invariant NoLastChild is violated.
+tasks: T1 pa
+  1 Initial       A[1 P/P a hashed seq=0 lru R own] B[0 Q/Q b hashed seq=0 lru R own] C[0 R/R c hashed seq=0 lru R own] P[1 R/R p hashed seq=0 lru R own] Q[1 R/R q hashed seq=0 lru R own] R[2 R/- / unhashed seq=0 - own] | T1=dp(A)
+  2 PutDec     T1 A[0 P/P a hashed seq=0 lru R own] | T1=dr()*
+  3 PutLook    T1  | T1=dl()*
+  4 PutLock    T1 A[0 L=T1 P/P a hashed seq=0 lru R own] | T1=dk()
+  5 PutLocked  T1  | T1=k1()
+  6 Kill1      T1 A[0F L=T1 P/P a hashed seq=0 lru R own] | T1=k2()
+  7 Kill2      T1  | T1=k3()
+  8 Kill3      T1 A[DEAD L=T1 P/P a unhashed seq=2 - R own] | T1=k4()
+  9 Kill4      T1 A[DEAD P/P a unhashed seq=4 - R neg] | T1=k5()
+ 10 Kill5      T1 P[1 L=T1 R/R p hashed seq=0 lru R own] | T1=k6()
+ 11 Kill6      T1 A[DEAD L=T1 P/P a unhashed seq=4 - R neg] | T1=k7()
+ 12 Kill7      T1 A[DEAD P/- a unhashed seq=4 - R neg K freed{T1}] P[0 L=T1 R/R p hashed seq=0 lru R own] | T1=k8()

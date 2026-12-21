@@ -1,0 +1,17 @@
+Invariant NoKillRefused is violated.
+tasks: T1 pa, T2 wpa
+  1 Initial       A[1 P/P a hashed seq=0 lru R own] B[0 Q/Q b hashed seq=0 lru R own] C[0 R/R c hashed seq=0 lru R own] P[1 R/R p hashed seq=0 lru R own] Q[1 R/R q hashed seq=0 lru R own] R[2 R/- / unhashed seq=0 - own] | T1=dp(A) T2=w0()
+  2 Walk0      T2  | T1=dp(A) T2=w1()*
+  3 PutDec     T1 A[0 P/P a hashed seq=0 lru R own] | T1=dr()* T2=w1()*
+  4 PutLook    T1  | T1=dl()* T2=w1()*
+  5 PutLock    T1 A[0 L=T1 P/P a hashed seq=0 lru R own] | T1=dk() T2=w1()*
+  6 Walk1      T2  | T1=dk() T2=w2()*
+  7 Walk2      T2  | T1=dk() T2=w3()*
+  8 Walk3      T2  | T1=dk() T2=w4()*
+  9 Walk4      T2  | T1=dk() T2=w6()*
+ 10 Walk6      T2  | T1=dk() T2=g()*
+ 11 Get        T2 P[2 R/R p hashed seq=0 lru R own] | T1=dk() T2=w8(P)*
+ 12 Walk8      T2  | T1=dk() T2=g(P)*
+ 13 PutLocked  T1  | T1=k1() T2=g(P)*
+ 14 Get        T2 A[1 L=T1 P/P a hashed seq=0 lru R own] | T1=k1() T2=w9(AP)*
+ 15 Kill1      T1 A[1F L=T1 P/P a hashed seq=0 lru R own] | T1=k1u() T2=w9(AP)*

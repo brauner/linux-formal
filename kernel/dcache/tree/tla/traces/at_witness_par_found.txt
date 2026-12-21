@@ -1,0 +1,25 @@
+Invariant NoParFound is violated.
+tasks: T1 sp, T2 aqb
+  1 Initial       A[0 P/P a hashed seq=0 lru R I] B[1 Q/Q b unhashed seq=0 - R neg] C[0 R/R c hashed seq=0 lru R own] P[1 R/R p hashed seq=0 lru R own] Q[3 R/R q hashed seq=0 lru R own] R[2 R/- / unhashed seq=0 - own] | T1=sp0(BQ) T2=p1(Q)
+  2 Splice0    T1  ilock=T1 | T1=sp1(BQ) T2=p1(Q)
+  3 Splice1    T1  ilock=T1 | T1=g(BQ) T2=p1(Q)
+  4 Get        T1 A[1 P/P a hashed seq=0 lru R I] ilock=T1 | T1=sp2(ABQ) T2=p1(Q)
+  5 Splice2    T1  | T1=sp3(ABQ) T2=p1(Q)
+  6 Splice3    T1  rl=T1 | T1=sp4(ABQ) T2=p1(Q)
+  7 Splice4    T1 P[2 R/R p hashed seq=0 lru R own] rl=T1 | T1=sp5(ABPQ) T2=p1(Q)
+  8 Splice5    T1  rl=T1 | T1=m1(ABPQ) T2=p1(Q)
+  9 Move1      T1 Q[3 L=T1 R/R q hashed seq=0 lru R own] rl=T1 | T1=m2(ABPQ) T2=p1(Q)
+ 10 Move2      T1 P[2 L=T1 R/R p hashed seq=0 lru R own] rl=T1 | T1=m3(ABPQ) T2=p1(Q)
+ 11 Move3      T1 A[1 L=T1 P/P a hashed seq=0 lru R I] rl=T1 | T1=m4(ABPQ) T2=p1(Q)
+ 12 Move4      T1 B[1 L=T1 Q/Q b unhashed seq=0 - R neg] rl=T1 | T1=m5(ABPQ) T2=p1(Q)
+ 13 Move5      T1 A[1 L=T1 P/P a hashed seq=1 lru R I] B[1 L=T1 Q/Q b unhashed seq=1 - R neg] rl=T1 | T1=m6(ABPQ) T2=p1(Q)
+ 14 Move6      T1 A[1 L=T1 Q/P b off seq=1 lru R I] rl=T1 | T1=m9(ABPQ) T2=p1(Q)
+ 15 Move9      T1 A[1 L=T1 Q/- b off seq=1 lru R I] P[1 L=T1 R/R p hashed seq=0 lru R own] rl=T1 | T1=m10(ABPQ) T2=p1(Q)
+ 16 Move10     T1 A[1 L=T1 Q/Q b off seq=1 lru R I] rl=T1 | T1=m11(ABPQ) T2=p1(Q)
+ 17 Move11     T1  rl=T1 | T1=m12(ABPQ) T2=p1(Q)
+ 18 Move12     T1 A[1 L=T1 Q/Q b hashed seq=2 lru R I] B[1 L=T1 Q/Q b unhashed seq=2 - R neg] rl=T1 | T1=m13(ABPQ) T2=p1(Q)
+ 19 Par1       T2  rl=T1 | T1=m13(ABPQ) T2=p2(Q)*
+ 20 Par2       T2  rl=T1 | T1=m13(ABPQ) T2=p3(Q)*
+ 21 Par3       T2  rl=T1 | T1=m13(ABPQ) T2=g(Q)*
+ 22 Get        T2 A[2 L=T1 Q/Q b hashed seq=2 lru R I] rl=T1 | T1=m13(ABPQ) T2=p4(AQ)*
+ 23 Par4       T2  rl=T1 | T1=m13(ABPQ) T2=dp(AQ)

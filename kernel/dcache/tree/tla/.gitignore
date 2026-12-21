@@ -1,0 +1,4 @@
+logs/
+*.cfg.bak
+tla2tools.jar
+__pycache__/

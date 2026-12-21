@@ -1,0 +1,12 @@
+Invariant MoveHeld is violated.
+tasks: T1 sp
+  1 Initial       A[0 P/P a hashed seq=0 lru R I] B[1 Q/Q b unhashed seq=0 - R neg] C[0 R/R c hashed seq=0 lru R own] P[1 R/R p hashed seq=0 lru R own] Q[2 R/R q hashed seq=0 lru R own] R[2 R/- / unhashed seq=0 - own] | T1=sp0(BQ)
+  2 Splice0    T1  ilock=T1 | T1=sp1(BQ)
+  3 Splice1    T1  ilock=T1 | T1=g(BQ)
+  4 Get        T1 A[1 P/P a hashed seq=0 lru R I] ilock=T1 | T1=sp2(ABQ)
+  5 Splice2    T1  | T1=sp3(ABQ)
+  6 Splice3    T1  rl=T1 | T1=sp4(ABQ)
+  7 Splice4    T1  rl=T1 | T1=sp5(ABQ)
+  8 Splice5    T1  rl=T1 | T1=m1(ABQ)
+  9 Move1      T1 Q[2 L=T1 R/R q hashed seq=0 lru R own] rl=T1 | T1=m2(ABQ)
+ 10 Move2      T1 P[1 L=T1 R/R p hashed seq=0 lru R own] rl=T1 | T1=m3(ABQ)

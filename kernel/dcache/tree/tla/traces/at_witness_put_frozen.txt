@@ -1,0 +1,6 @@
+Invariant NoPutFrozen is violated.
+tasks: T1 rp, T2 pp
+  1 Initial       A[0 P/P a hashed seq=0 lru R own] B[0 Q/Q b hashed seq=0 lru R own] C[0 R/R c hashed seq=0 lru R own] P[2 R/R p hashed seq=0 lru own] Q[1 R/R q hashed seq=0 lru R own] R[2 R/- / unhashed seq=0 - own] | T1=s1() T2=dp(P)
+  2 Lru1       T1 P[2 L=T1 R/R p hashed seq=0 lru own] | T1=s2() T2=dp(P)
+  3 Lru2       T1 P[2F L=T1 R/R p hashed seq=0 lru own] | T1=s3() T2=dp(P)
+  4 PutDec     T2 P[1F L=T1 R/R p hashed seq=0 lru own] | T1=s3() T2=dl()*

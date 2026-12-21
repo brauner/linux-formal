@@ -1,0 +1,7 @@
+Invariant NoLookFound is violated.
+tasks: T1 mv, T2 lqb
+  1 Initial       A[1 P/P a hashed seq=0 lru R own] B[1 Q/Q b hashed seq=0 lru R neg] C[0 R/R c hashed seq=0 lru R own] P[2 R/R p hashed seq=0 lru R own] Q[3 R/R q hashed seq=0 lru R own] R[2 R/- / unhashed seq=0 - own] | T1=mv0(ABPQ) T2=l1(Q)
+  2 Look1      T2  | T1=mv0(ABPQ) T2=l2(Q)*
+  3 MoveLock   T1  rl=T1 | T1=m1(ABPQ) T2=l2(Q)*
+  4 Look2      T2 B[1 L=T2 Q/Q b hashed seq=0 lru R neg] rl=T1 | T1=m1(ABPQ) T2=l3(Q)*
+  5 Look3      T2 B[2 Q/Q b hashed seq=0 lru R neg] rl=T1 | T1=m1(ABPQ) T2=dp(BQ)
