@@ -288,7 +288,9 @@ that TLC reaches its zones and its limits.
 ## What is left out, and why
 
 - What [`../lockref-count/README.md`](../lockref-count/README.md) leaves
-  out.
+  out. First of all that is more than one dentry. This model has a
+  single dentry as well, and a parent and its children are in
+  [`../tree/`](../tree/).
 - Memory ordering, in the TLA+ model, but for three things. `PUT_ORDER`
   lets the look of a dput() at d_flags come before its decrement: as
   long as nothing writes the count in between, which is what the

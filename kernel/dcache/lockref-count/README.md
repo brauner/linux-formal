@@ -88,13 +88,14 @@ to order, and `DREF-U4` for the get, in
   the path walk takes its reference to a mountpoint without holding
   one, with lockref_get_not_dead() here and with dget_not_dead() in the
   series.
-- Everything but one dentry. A parent and its children are the dentry
-  seen from two sides: "the last child goes" drops a reference of the
-  dentry under its d_lock, and dget_parent() comes for it without a
-  reference. A tree of dentries with d_move(), d_exchange(),
-  d_splice_alias(), the second half of dget_parent(), the in-lookup
-  hash of `__d_alloc_parallel()` and d_wait_lookup() is in
-  [`../tree/`](../tree/), for this count and for the atomic one.
+- More than one dentry. This model has a single dentry. A parent and
+  its children are in [`../tree/`](../tree/), for this count and for
+  the atomic one, with d_move(), d_exchange(), d_splice_alias(), the
+  second half of dget_parent(), the in-lookup hash of
+  `__d_alloc_parallel()` and d_wait_lookup(). What this model has of
+  them is what children do to their parent: "the last child goes" drops
+  a reference of the dentry under its d_lock, and dget_parent() comes
+  for it without a reference.
 - The lockref without CONFIG_ARCH_USE_CMPXCHG_LOCKREF: then every step
   on the count takes d_lock, which is the model with nothing lockless
   left.
