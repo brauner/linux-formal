@@ -7,7 +7,7 @@
 (* COUNT picks the count.  "lockref" is the code as it is at 64d0b2eb8742: *)
 (* an int that shares a word with ->d_lock, changed by a cmpxchg that only *)
 (* goes through while the lock is free.  "atomic" is the series "dcache:   *)
-(* scale the reference count" at ff6c985a246d: an atomic_long_t next to    *)
+(* scale the reference count" at 686ae35a64aa: an atomic_long_t next to    *)
 (* the lock, with a bit that freezes it.  Everything else is the same      *)
 (* text for both.                                                          *)
 (*                                                                         *)
@@ -280,7 +280,7 @@ Entry == [move |-> "mv0", xchg |-> "mv0", splice |-> "sp0", walk |-> "w0", into 
 
 Kids(dd, p) == {c \in Dentries : dd[c].sib = p}
 Neg(c) == c.fz \/ c.dead                        \* the count is negative
-Idle(c) == ~c.fz /\ ~c.dead /\ c.n = 0          \* d_idle(): the count is zero
+Idle(c) == ~c.dead /\ c.n = 0                   \* d_idle(): frozen at zero is idle as well
 Cnt(c) == IF c.dead THEN 0 ELSE c.n             \* d_count()
 Dec(n) == IF n > 0 THEN n - 1 ELSE 0
 Even(s) == s - (s % 2)

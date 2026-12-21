@@ -13,7 +13,7 @@ would lose with a weaker one:
 | C | fully ordered, as it is | atomic_long_fetch_andnot_release() |
 | D | atomic_long_fetch_or_acquire() | fully ordered, as it is |
 
-Everything else is as the series has it at ff6c985a246d: the relaxed
+Everything else is as the series has it at 686ae35a64aa: the relaxed
 get, the release put, the smp_rmb() of retain_dentry() and the one of
 read_seqcount_retry().
 
@@ -118,8 +118,8 @@ D.
 | `U4a-unfreeze-cas-walk-acquire` | Never | Never | Never | Never | Never |
 | `U4f-unfreeze-cas-walk-full` | Never | Never | Never | Never | Never |
 | `U4n-unfreeze-cas-walk-no-rmb` | Sometimes | Sometimes | Sometimes | Sometimes | Sometimes |
-| `U5-delete-busy-walk` | Sometimes | Sometimes | Sometimes | Sometimes | Sometimes |
-| `U5o-delete-busy-walk-frozen` | Never | Never | Never | Never | Never |
+| `U5-delete-busy-walk` | Never | Never | Never | Never | Never |
+| `U5o-delete-busy-walk-unfrozen` | Sometimes | Sometimes | Sometimes | Sometimes | Sometimes |
 | `U6-unlink-block-walk` | Never | Never | Never | Never | Never |
 | `U6n-unlink-block-walk-no-rmb` | Sometimes | Sometimes | Sometimes | Sometimes | Sometimes |
 

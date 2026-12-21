@@ -5,9 +5,9 @@ tasks: T1 rp, T2 wpa
   3 Walk0      T2  | T1=s2() T2=w1()*
   4 Walk1      T2  | T1=s2() T2=w2()*
   5 Walk2      T2  | T1=s2() T2=w3()*
-  6 Lru2       T1 P[1F L=T1 R/R p hashed seq=0 lru own] | T1=s3() T2=w3()*
-  7 Walk3      T2  | T1=s3() T2=w4()*
-  8 Walk4      T2  | T1=s3() T2=w6()*
+  6 Walk3      T2  | T1=s2() T2=w4()*
+  7 Walk4      T2  | T1=s2() T2=w6()*
+  8 Lru2       T1 P[1F L=T1 R/R p hashed seq=0 lru own] | T1=s3() T2=w6()*
   9 Walk6      T2  | T1=s3() T2=g()*
  10 Get        T2 P[2F L=T1 R/R p hashed seq=0 lru own] | T1=s3() T2=gs()*
  11 GetSlow    T2  | T1=s3() T2=gl()*

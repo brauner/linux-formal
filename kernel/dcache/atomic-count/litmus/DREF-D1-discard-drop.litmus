@@ -33,15 +33,15 @@ C DREF-D1-discard-drop
  * flags: 1 is DCACHE_LRU_LIST, 2 is DCACHE_REFERENCED, 4 is
  * DCACHE_PERSISTENT.
  *
- * Code (fs/dcache.c at ff6c985a246d):
- *     723   dentry->d_hash.pprev = NULL;
- *     724   write_seqcount_invalidate(&dentry->d_seq);
- *    1276   dentry->d_flags &= ~DCACHE_PERSISTENT;
- *    1282   if (atomic_long_dec_return_release(&dentry->__d_count)) {
- *    1187   count = atomic_long_dec_return_release(&dentry->__d_count);
- *    1065   smp_rmb();
- *    1066   d_flags = READ_ONCE(dentry->d_flags);
- *    1070   if (unlikely(data_race(d_unhashed(dentry))))
+ * Code (fs/dcache.c at 686ae35a64aa):
+ *     724   dentry->d_hash.pprev = NULL;
+ *     725   write_seqcount_invalidate(&dentry->d_seq);
+ *    1277   dentry->d_flags &= ~DCACHE_PERSISTENT;
+ *    1283   if (atomic_long_dec_return_release(&dentry->__d_count)) {
+ *    1188   count = atomic_long_dec_return_release(&dentry->__d_count);
+ *    1066   smp_rmb();
+ *    1067   d_flags = READ_ONCE(dentry->d_flags);
+ *    1071   if (unlikely(data_race(d_unhashed(dentry))))
  *)
 
 {

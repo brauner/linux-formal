@@ -1,9 +1,9 @@
 # The reference count of a dentry as an atomic count
 
 Status: proposed. The model follows the series "dcache: scale the
-reference count", 64d0b2eb8742..ff6c985a246d, on top of Linus' tree. It
+reference count", 64d0b2eb8742..686ae35a64aa, on top of Linus' tree. It
 has 30 patches: the first 11 remove d_time, and the other 19,
-da94c567395c..ff6c985a246d, are the count.
+da94c567395c..686ae35a64aa, are the count.
 
 The series takes the count of a dentry out of the lockref. It becomes an
 atomic_long_t next to d_lock, `->__d_count`:
@@ -29,21 +29,32 @@ anymore. What it still does:
 - a count is only frozen and unfrozen with d_lock held, and it is never
   left frozen when the lock is dropped.
 
-Ten functions freeze the count. Seven of them look at the count and
-then change the dentry in a way that is only fine while what they saw
-stays true: lock_for_kill() (d_count_freeze_if_zero()), d_delete(),
-afs_unlink() and ovl_lookup_positive_unlocked()
-(d_count_freeze_if_one()), and dentry_lru_isolate(), nfs_unlink() and
-nfs_rename() (d_count_freeze()). The two helpers only leave the count
-frozen if it is zero, or one. Otherwise they unfreeze it at once.
+Ten functions freeze the count. d_delete() and the seven outside
+fs/dcache.c take d_lock for it with d_lock_frozen(), which freezes the
+count and returns the number of references, and drop it with
+d_unlock_frozen(), which unfreezes the count first. So none of them can
+leave the count frozen when the lock is dropped. lock_for_kill() and
+dentry_lru_isolate() hold d_lock already and use
+d_count_freeze_if_zero(), d_count_freeze() and d_count_unfreeze(),
+which are for fs/dcache.c only.
+
+Seven of the ten look at the count and then change the dentry in a way
+that is only fine while what they saw stays true: lock_for_kill(),
+dentry_lru_isolate(), d_delete(), afs_unlink(),
+ovl_lookup_positive_unlocked(), nfs_unlink() and nfs_rename().
 afs_rename() and `__cifs_unlink()` freeze the count to read it. The
 first takes its target off the hash and the second blocks opens of the
 dentry, and both have to know whether somebody else got a reference
 before that. With the count in a word of its own a plain look can't
 tell (`DREF-S1` and `DREF-S2` in [`litmus/`](litmus/)).
-fuse_dentry_tree_work() freezes the count around a store to d_flags
-that the last dput() of a dentry that is in use reads without d_lock
-(`DREF-A4`). While the count is
+fuse_dentry_tree_work() sets a flag that the last dput() of a dentry
+that is in use reads without d_lock and then looks at the count with
+d_idle(), which leaves the frozen bit out, both with the count frozen
+(`DREF-A4`). It holds no reference, so it can find a dentry that is
+dead already. d_lock_frozen() returns zero for one and
+d_unlock_frozen() leaves its count alone.
+
+While the count is
 frozen dget_not_dead() still adds to it and then waits for d_lock in
 dget_not_dead_slowpath(): what it added is a reference once the count is
 unfrozen, and it is gone if the dentry is marked dead. And whoever drops
@@ -51,13 +62,13 @@ a reference and sees a frozen count takes d_lock before it looks at the
 dentry again. A holder can still clone its reference with dget().
 
 dget_not_dead() is an unconditional increment, from the patch that
-switches to the atomic count on (a20c78d55c6e). An earlier version of
+switches to the atomic count on (001a5c4098bf). An earlier version of
 that patch had a cmpxchg loop that only adds to a count that isn't
 negative. The series doesn't have it anymore, and the model keeps it as
 a second shape of the get. In both the slowpath takes d_lock for a dead
 count as well: a dentry is unhashed under the d_lock it is marked dead
 under, so when dget_not_dead() fails the dentry is off the hash. The
-last patch (ff6c985a246d) runs fast_dput() with preemption disabled
+last patch (686ae35a64aa) runs fast_dput() with preemption disabled
 instead of under rcu_read_lock().
 
 A reference is taken with a relaxed atomic, as it was with the lockref:
@@ -174,7 +185,7 @@ What stands for what (the names of the tests without their `DREF-`):
 | the unfreeze has to be ordered like an unlock | `A3r`, `A3m`, `U1r`, `U1m`, `A2`, `U2`; through the gets and puts of others `F5`, `F5m` | none: the unfreeze of the models is one step |
 | what a freezer reads behind its freeze is ordered behind its read of the count | `F1`; with a relaxed decrement on the other side `F1x`; what is stored under d_lock needs nothing `F1l` | none: the freeze of the models is one step |
 | the other freeze sites need the freeze to be one read-modify-write and nothing more | `F2`, `F3`, `F4` | `fixed_delete`, `fixed_afs`, `witness_kill_refused`, `fixed_alias_dance`; without the second freeze of lock_for_kill() `no_kill_recheck` |
-| d_delete() takes a dentry that somebody else holds off the hash with the count unfrozen, and a get or a put in between is as good as one that came before d_delete() | `U5`; under the frozen count, as it was before d_count_freeze_if_one(), `U5o`; the last dput() `F2` | `witness_delete_busy_get`, `witness_delete_busy_put`; every property with them in `fixed_delete_lookup`, `fixed_aliash` and the mixes |
+| d_delete() takes a dentry that somebody else holds off the hash under the frozen count as well. Nothing needs that: with the unfreeze in front of the unhashing a get in between is as good as one that came before d_delete() | `U5`; with the unfreeze in front, as it was with a helper that only left a count of one frozen, `U5o`; the last dput() `F2` | `witness_delete_busy`; every property with it in `fixed_delete_lookup`, `fixed_aliash` and the mixes |
 | with an acquire freeze and a release unfreeze every test that stands for a place in the code comes out the same | every test with a freeze or an unfreeze under four other pairs of orderings in [`litmus/freeze-order/`](litmus/freeze-order/); what the full ordering forbids beyond that `F6` to `F9` | none. `SB` empties the store buffer at a freeze, which is what a fully ordered one does |
 | a look at the count behind a store that a get checks isn't ordered against that get, which is why afs_rename() and `__cifs_unlink()` freeze | `S1`; with one full barrier `S1f`, `S1b`; with both `S1bf`; as the lockref has it `S1l`; with the freeze of the series `S1z`, and in the other order `S1y`. For `__cifs_unlink()` `S2`, for a path from the root `S2p`, with one full barrier `S2b`, with both `S2bf`, as the lockref has it `S2l`, with the freeze of the series `S2z` | none: under sequential consistency the look is exact |
 | a look at the count in front of a store that a get checks has to be a freeze that is held until the store, which is why nfs_unlink() and nfs_rename() freeze | `U6`; with a look `U6m`; as the lockref has it `U6l`; without the smp_rmb() between the get and its read of the flag `U6n` | the steps of afs_unlink(): `fixed_afs`, `witness_afs_busy`; with a look `no_afs_freeze` |
@@ -240,16 +251,13 @@ step on the count:
 - d_count_freeze_if_zero() in lock_for_kill(), before the trylock of
   i_lock and again after the dance, and d_mark_dead().
 - d_count_freeze() and d_count_unfreeze() in dentry_lru_isolate(), and
-  d_count_freeze_if_one() in d_delete() and afs_unlink(): it freezes the
-  count and, when the count isn't one, unfreezes it again. So d_delete()
-  only keeps the count frozen when its caller is the only user:
-  `__dentry_unlink_inode()` turns the dentry negative and d_delete()
-  unfreezes behind it. A dentry that somebody else holds is taken off
-  the hash with the count unfrozen, as d_drop() does it. A get or a put
-  that goes through in between is as good as one that came before
-  d_delete() (`witness_delete_busy_get`, `witness_delete_busy_put`). The
-  kill has no unfreeze: dentry_unlink_inode() is the kill's alone,
-  around `__dentry_unlink_inode()` and dentry_iput().
+  d_lock_frozen() and d_unlock_frozen() in d_delete() and afs_unlink().
+  The lock and the freeze are two steps, the unfreeze and the unlock
+  are one. d_delete() unfreezes by itself: for the only user behind
+  `__dentry_unlink_inode()`, which turns the dentry negative, and for a
+  busy dentry behind `__d_drop()`. The kill has no unfreeze:
+  dentry_unlink_inode() is the kill's alone, around
+  `__dentry_unlink_inode()` and dentry_iput().
   ovl_lookup_positive_unlocked() has the shape of afs_unlink() for a
   negative dentry (freeze, unhash for the only user, unfreeze) and no
   task of its own. nfs_unlink() and nfs_rename() have that shape as
@@ -266,9 +274,17 @@ step on the count:
   d_count_freeze_if_zero() that unfreezes a count that was dead already
   (`no_freeze_dead`), and a kill that unfreezes, which is what the
   series would have if d_delete()'s unfreeze was in the half that the
-  kill shares with it (`no_unlink_dead`). In [`../tree/`](../tree/) the
-  frozen bit is kept apart from the number of references, so there it
-  can't be otherwise.
+  kill shares with it (`no_unlink_dead`). d_unlock_frozen() leaves a
+  dead count alone for the same reason. No task of the model gets
+  there: d_delete() and afs_unlink() hold a reference, and
+  fuse_dentry_tree_work(), which doesn't, isn't a task. In
+  [`../tree/`](../tree/) the frozen bit is kept apart from the number of
+  references, so there it can't be otherwise.
+- d_idle() with the frozen bit left out, in the locked part of dput(),
+  in `__move_to_shrink_list()` and for the parent in dentry_kill(). A
+  count that is frozen at zero is idle. With every protection on none
+  of the three sees one: each holds d_lock of a dentry that it didn't
+  freeze (`FreezeHeld`).
 - dget_alias_ilocked() for DCACHE_NORCU: the cmpxchg loop that only
   takes a count above zero.
 - The plain atomic_long_inc() and atomic_long_dec() of dget(),
@@ -320,7 +336,8 @@ that TLC reaches its zones and its limits.
     litmus tests (`S1`, `S1z`, `S2`, `S2z`).
   - The same goes for fuse_dentry_tree_work(), whose store comes before
     its look at the count (`A4`). The flag it sets, DCACHE_OP_DELETE,
-    is a constant of the dentry in the TLA+ model.
+    is a constant of the dentry in the TLA+ model. It is also the one
+    caller of d_lock_frozen() that can find a dead dentry.
 - What the atomics cost. The models say which orderings the protocol
   needs and not what they cost. That was measured on a Graviton3 with 64
   CPUs, with 64 processes that each stat() a file of their own, for 120
@@ -363,9 +380,9 @@ tables in [`../README.md`](../README.md). In short:
   TLC finds the trace it prevents. That is each of the four freezes that
   the model has, the second freeze of lock_for_kill() after the dance,
   the get and the put that respect a frozen count, each of the seven
-  unfreezes (the one of d_count_freeze_if_one() is one for d_delete()
-  and one for afs_unlink()), the unfreeze as a cleared bit, a dead count
-  that is never frozen or unfrozen, the slowpath that fails for a dead
+  unfreezes (d_delete() and afs_unlink() have one for the only user and
+  one for a busy dentry), the unfreeze as a cleared bit, a dead count
+  that is never unfrozen, the slowpath that fails for a dead
   count and puts it back to `D_COUNT_DEAD`, d_idle() in the locked part
   of dput(), the two read-side sections of fast_dput(), and what the
   base has as well.
@@ -395,7 +412,8 @@ tables in [`../README.md`](../README.md). In short:
   (`no_slow_lock_mix3`). With the lock the lookup waits, fails once and
   finds the hash without the dentry (`prio_parallel_loop`).
 - The count of a DCACHE_NORCU dentry must not be frozen while somebody
-  else holds a reference, as the comment of d_count_freeze() says. With
+  else holds a reference, and d_lock_frozen() warns about such a
+  dentry. With
   d_delete() called for one, a put that saw the frozen count goes for
   d_lock after it dropped its reference. Once the others have dropped
   theirs it finds the dentry idle, kills it and frees it without an RCU

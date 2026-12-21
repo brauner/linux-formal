@@ -6,15 +6,15 @@ tasks: T1 pa, T2 pp, T3 wpa
   4 PutLock    T1 A[0 L=T1 P/P a hashed seq=0 lru R own] | T1=dk() T2=dp(P) T3=w0()
   5 PutLocked  T1  | T1=k1() T2=dp(P) T3=w0()
   6 Kill1      T1 A[0F L=T1 P/P a hashed seq=0 lru R own] | T1=k2() T2=dp(P) T3=w0()
-  7 Kill2      T1  | T1=k3() T2=dp(P) T3=w0()
-  8 Kill3      T1 A[DEAD L=T1 P/P a unhashed seq=2 - R own] | T1=k4() T2=dp(P) T3=w0()
-  9 Kill4      T1 A[DEAD P/P a unhashed seq=4 - R neg] | T1=k5() T2=dp(P) T3=w0()
- 10 Kill5      T1 P[2 L=T1 R/R p hashed seq=0 lru R own] | T1=k6() T2=dp(P) T3=w0()
- 11 Kill6      T1 A[DEAD L=T1 P/P a unhashed seq=4 - R neg] | T1=k7() T2=dp(P) T3=w0()
- 12 PutDec     T2 P[1 L=T1 R/R p hashed seq=0 lru R own] | T1=k7() T2=done() T3=w0()
- 13 Walk0      T3  | T1=k7() T2=done() T3=w1()*
- 14 Walk1      T3  | T1=k7() T2=done() T3=g()*
- 15 Get        T3 P[2 L=T1 R/R p hashed seq=0 lru R own] | T1=k7() T2=done() T3=wn(P)*
+  7 PutDec     T2 P[1 R/R p hashed seq=0 lru R own] | T1=k2() T2=done() T3=w0()
+  8 Kill2      T1  | T1=k3() T2=done() T3=w0()
+  9 Kill3      T1 A[DEAD L=T1 P/P a unhashed seq=2 - R own] | T1=k4() T2=done() T3=w0()
+ 10 Kill4      T1 A[DEAD P/P a unhashed seq=4 - R neg] | T1=k5() T2=done() T3=w0()
+ 11 Kill5      T1 P[1 L=T1 R/R p hashed seq=0 lru R own] | T1=k6() T2=done() T3=w0()
+ 12 Walk0      T3  | T1=k6() T2=done() T3=w1()*
+ 13 Walk1      T3  | T1=k6() T2=done() T3=g()*
+ 14 Get        T3 P[2 L=T1 R/R p hashed seq=0 lru R own] | T1=k6() T2=done() T3=wn(P)*
+ 15 Kill6      T1 A[DEAD L=T1 P/P a unhashed seq=4 - R neg] | T1=k7() T2=done() T3=wn(P)*
  16 WalkNone   T3  | T1=k7() T2=done() T3=dp(P)
  17 PutDec     T3 P[1 L=T1 R/R p hashed seq=0 lru R own] | T1=k7() T2=done() T3=done()
  18 Kill7      T1 A[DEAD P/- a unhashed seq=4 - R neg K freed{T1}] P[0 L=T1 R/R p hashed seq=0 lru R own] | T1=k8() T2=done() T3=done()

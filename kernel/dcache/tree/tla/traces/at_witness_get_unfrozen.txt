@@ -1,14 +1,14 @@
 Invariant NoGetUnfrozen is violated.
 tasks: T1 rp, T2 wpa
   1 Initial       A[0 P/P a hashed seq=0 lru R own] B[0 Q/Q b hashed seq=0 lru R own] C[0 R/R c hashed seq=0 lru R own] P[1 R/R p hashed seq=0 lru own] Q[1 R/R q hashed seq=0 lru R own] R[2 R/- / unhashed seq=0 - own] | T1=s1() T2=w0()
-  2 Lru1       T1 P[1 L=T1 R/R p hashed seq=0 lru own] | T1=s2() T2=w0()
-  3 Walk0      T2  | T1=s2() T2=w1()*
-  4 Walk1      T2  | T1=s2() T2=w2()*
-  5 Lru2       T1 P[1F L=T1 R/R p hashed seq=0 lru own] | T1=s3() T2=w2()*
-  6 Walk2      T2  | T1=s3() T2=w3()*
-  7 Walk3      T2  | T1=s3() T2=w4()*
-  8 Walk4      T2  | T1=s3() T2=w6()*
-  9 Walk6      T2  | T1=s3() T2=g()*
+  2 Walk0      T2  | T1=s1() T2=w1()*
+  3 Walk1      T2  | T1=s1() T2=w2()*
+  4 Walk2      T2  | T1=s1() T2=w3()*
+  5 Walk3      T2  | T1=s1() T2=w4()*
+  6 Walk4      T2  | T1=s1() T2=w6()*
+  7 Walk6      T2  | T1=s1() T2=g()*
+  8 Lru1       T1 P[1 L=T1 R/R p hashed seq=0 lru own] | T1=s2() T2=g()*
+  9 Lru2       T1 P[1F L=T1 R/R p hashed seq=0 lru own] | T1=s3() T2=g()*
  10 Get        T2 P[2F L=T1 R/R p hashed seq=0 lru own] | T1=s3() T2=gs()*
  11 Lru3       T1 P[2 R/R p hashed seq=0 - own] | T1=s1() T2=gs()*
  12 GetSlow    T2  | T1=s1() T2=w8(P)*

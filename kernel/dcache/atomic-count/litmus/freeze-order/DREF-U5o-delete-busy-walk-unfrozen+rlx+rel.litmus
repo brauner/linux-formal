@@ -1,9 +1,10 @@
-C DREF-U5o-delete-busy-walk-frozen+acq+mb
+C DREF-U5o-delete-busy-walk-unfrozen+rlx+rel
 
 (*
- * Expected: Never
+ * Expected: Sometimes
  *
- * DREF-U5o with the freeze as atomic_long_fetch_or_acquire().
+ * DREF-U5o with the freeze as atomic_long_fetch_or_relaxed() and the
+ * unfreeze as atomic_long_fetch_andnot_release().
  *)
 
 {
@@ -44,11 +45,13 @@ P1(atomic_t *cnt, int *seq, spinlock_t *dl)
 	int r1;
 
 	spin_lock(dl);
-	r0 = atomic_fetch_or_acquire(-128, cnt);
+	r0 = atomic_fetch_or_relaxed(-128, cnt);
 	if (r0 != 1) {
+		r1 = atomic_fetch_andnot_release(-128, cnt);
 		WRITE_ONCE(*seq, 2);
+	} else {
+		r1 = atomic_fetch_andnot_release(-128, cnt);
 	}
-	r1 = atomic_fetch_andnot(-128, cnt);
 	spin_unlock(dl);
 }
 

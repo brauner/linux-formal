@@ -1,12 +1,12 @@
 Invariant NoGetMidPar is violated.
 tasks: T1 mv, T2 aqb
   1 Initial       A[1 P/P a hashed seq=0 lru R own] B[1 Q/Q b hashed seq=0 lru R own] C[0 R/R c hashed seq=0 lru R own] P[2 R/R p hashed seq=0 lru R own] Q[3 R/R q hashed seq=0 lru R own] R[2 R/- / unhashed seq=0 - own] | T1=mv0(ABPQ) T2=p1(Q)
-  2 Par1       T2  | T1=mv0(ABPQ) T2=p2(Q)*
-  3 MoveLock   T1  rl=T1 | T1=m1(ABPQ) T2=p2(Q)*
+  2 MoveLock   T1  rl=T1 | T1=m1(ABPQ) T2=p1(Q)
+  3 Par1       T2  rl=T1 | T1=m1(ABPQ) T2=p2(Q)*
   4 Move1      T1 Q[3 L=T1 R/R q hashed seq=0 lru R own] rl=T1 | T1=m2(ABPQ) T2=p2(Q)*
   5 Move2      T1 P[2 L=T1 R/R p hashed seq=0 lru R own] rl=T1 | T1=m3(ABPQ) T2=p2(Q)*
-  6 Par2       T2  rl=T1 | T1=m3(ABPQ) T2=p3(Q)*
-  7 Move3      T1 A[1 L=T1 P/P a hashed seq=0 lru R own] rl=T1 | T1=m4(ABPQ) T2=p3(Q)*
-  8 Par3       T2  rl=T1 | T1=m4(ABPQ) T2=g(Q)*
-  9 Move4      T1 B[1 L=T1 Q/Q b hashed seq=0 lru R own] rl=T1 | T1=m5(ABPQ) T2=g(Q)*
+  6 Move3      T1 A[1 L=T1 P/P a hashed seq=0 lru R own] rl=T1 | T1=m4(ABPQ) T2=p2(Q)*
+  7 Move4      T1 B[1 L=T1 Q/Q b hashed seq=0 lru R own] rl=T1 | T1=m5(ABPQ) T2=p2(Q)*
+  8 Par2       T2  rl=T1 | T1=m5(ABPQ) T2=p3(Q)*
+  9 Par3       T2  rl=T1 | T1=m5(ABPQ) T2=g(Q)*
  10 Get        T2 B[2 L=T1 Q/Q b hashed seq=0 lru R own] rl=T1 | T1=m5(ABPQ) T2=p4(BQ)*

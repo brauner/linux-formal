@@ -14,12 +14,12 @@ tasks: T1 pc, T2 wpa
  12 Kill7      T1 A[0 L=T1 P/P a hashed seq=0 lru R own] C[DEAD A/- c unhashed seq=4 - R neg K freed{T1}] | T1=k8() T2=w0()
  13 Kill8      T1  | T1=kr() T2=w0()
  14 KillUp     T1  | T1=k1() T2=w0()
- 15 Kill1      T1  | T1=k2() T2=w0()
- 16 Kill2      T1  | T1=k3() T2=w0()
- 17 Walk0      T2  | T1=k3() T2=w1()*
- 18 Walk1      T2  | T1=k3() T2=w2()*
- 19 Walk2      T2  | T1=k3() T2=w3()*
- 20 Walk3      T2  | T1=k3() T2=w4()*
+ 15 Walk0      T2  | T1=k1() T2=w1()*
+ 16 Kill1      T1  | T1=k2() T2=w1()*
+ 17 Walk1      T2  | T1=k2() T2=w2()*
+ 18 Walk2      T2  | T1=k2() T2=w3()*
+ 19 Walk3      T2  | T1=k2() T2=w4()*
+ 20 Kill2      T1  | T1=k3() T2=w4()*
  21 Walk4      T2  | T1=k3() T2=w6()*
  22 Walk6      T2  | T1=k3() T2=g()*
  23 Get        T2 P[2 R/R p hashed seq=0 lru R own] | T1=k3() T2=w8(P)*

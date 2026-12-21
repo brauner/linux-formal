@@ -35,8 +35,8 @@ DREF-D2x-discard-flags-relaxed             Sometimes  Sometimes (1 of 4)        
 DREF-F1-freeze-handover                    Never      Never (0 of 2)             -
 DREF-F1l-freeze-handover-locked            Never      Never (0 of 3)             -
 DREF-F1x-freeze-handover-relaxed           Sometimes  Sometimes (1 of 3)         -
-DREF-F2-delete-busy-dput                   Never      Never (0 of 6)             -
-DREF-F2m-delete-busy-dput-relaxed          Never      Never (0 of 6)             -
+DREF-F2-delete-busy-dput                   Never      Never (0 of 5)             -
+DREF-F2m-delete-busy-dput-relaxed          Never      Never (0 of 5)             -
 DREF-F3-freeze-busy-get                    Never      Never (0 of 4)             -
 DREF-F4-kill-dance-get                     Never      Never (0 of 10)            -
 DREF-F5-lru-isolate-chain                  Never      Never (0 of 41)            -
@@ -106,8 +106,8 @@ DREF-U4a-unfreeze-cas-walk-acquire         Never      Never (0 of 8)            
 DREF-U4f-unfreeze-cas-walk-full            Never      Never (0 of 8)             -
 DREF-U4n-unfreeze-cas-walk-no-rmb          Sometimes  Sometimes (2 of 10)        -
 DREF-U4-unfreeze-cas-walk                  Never      Never (0 of 8)             -
-DREF-U5-delete-busy-walk                   Sometimes  Sometimes (2 of 8)         -
-DREF-U5o-delete-busy-walk-frozen           Never      Never (0 of 8)             -
+DREF-U5-delete-busy-walk                   Never      Never (0 of 8)             -
+DREF-U5o-delete-busy-walk-unfrozen         Sometimes  Sometimes (2 of 8)         -
 DREF-U6l-unlink-look-block-walk-lockref    Never      Never (0 of 2)             -
 DREF-U6m-unlink-look-block-walk            Sometimes  Sometimes (1 of 3)         -
 DREF-U6n-unlink-block-walk-no-rmb          Sometimes  Sometimes (2 of 6)         -

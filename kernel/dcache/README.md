@@ -64,7 +64,7 @@ What each protection is in the two models, and what TLC finds without it
 | the look of dput() at d_flags is ordered after the read of its decrement | `PUT_ORDER`: the smp_rmb() of retain_dentry() after lockref_put_return(). Without it: `NotLost` | `PUT_ORDER`: the same smp_rmb() after atomic_long_dec_return_release(). Without it: `NotLost` |
 | every unfreeze | | `NO_UNFREEZE`, one configuration per place: `FreezeHeld` |
 | the unfreeze clears a bit and stores nothing else | | `FIX_UNFREEZE_ATOMIC`: `Ledger` |
-| a dead count is never frozen or unfrozen | | `FIX_FREEZE_DEAD`, `FIX_UNLINK_DEAD`: `Ledger` |
+| a dead count is never unfrozen | | `FIX_FREEZE_DEAD`, `FIX_UNLINK_DEAD`: `Ledger` |
 | the slowpath of the get fails for a dead count | | `FIX_SLOW_DEAD`: `NoRefOnDead` |
 | the get only says "dead" once the dentry is off the hash | (lockref_get_not_dead() only fails on a count it read with d_lock free) | `FIX_SLOW_LOCK`: the slowpath takes d_lock for a dead count. Off: `FailUnhashed`, and a lookup with priority never ends (`no_slow_lock_prio`) |
 | latecomers don't get a dead count out of the dead ones | (dead is one value and nothing is added to it) | `FIX_DEAD_RESET`: `NoWarn` |
@@ -128,7 +128,7 @@ word in between (`GET_ORDER`, `PUT_ORDER`).
 
 ## What the models cover
 
-Every function of fs/dcache.c and include/linux/dcache.h at ff6c985a246d
+Every function of fs/dcache.c and include/linux/dcache.h at 686ae35a64aa
 that reads or changes the count of a dentry, that calls one of the
 helpers of the count, or that the series changes, with the steps that
 stand for it in each model. The steps are from the three `codemap.tsv`,
@@ -150,10 +150,11 @@ their own with dget() and dput().
 | `__d_count_dead()` | new |  | `IsDead` |  |  |
 | d_count() | changed | `Refs` | `Refs`, `Lru2`, `Col2` | `Cnt` |  |
 | d_dead() | new |  | `IsDead` |  |  |
-| d_idle() | new |  | `PutIdle` | `Idle` |  |
+| d_idle() | new |  | `Idle` | `Idle` |  |
 | d_count_freeze() | new |  | `Or`, `Del3` |  |  |
-| d_count_unfreeze() | new |  | `AndNot`, `Unfreeze`, `DelBusy` +1 |  |  |
-| d_count_freeze_if_one() | new |  | `Del3`, `DelBusy`, `Afs2` +1 |  |  |
+| d_count_unfreeze() | new |  | `AndNot`, `Unfreeze`, `Del5` |  |  |
+| d_lock_frozen() | new |  | `Del2`, `Del3`, `Afs1` +1 |  |  |
+| d_unlock_frozen() | new |  | `Del5`, `Afs4` |  |  |
 | d_count_freeze_if_zero() | new |  | `Kill1`, `KillBusy`, `Kill6` | `Kill1`, `Kill1u` |  |
 | d_mark_dead() | new |  | `KillDead` | `Kill3` |  |
 | `__d_init()` | changed | `Init` | `Init` | `Init` |  |
@@ -251,7 +252,7 @@ their own with dget() and dput().
 
 | Function | Series | lockref-count | atomic-count | tree | Not modelled, because |
 |---|---|---|---|---|---|
-| d_delete() | changed | `Del1`, `Del2`, `Del3` +2 | `Del1`, `Del2`, `Del3` +2 |  |  |
+| d_delete() | changed | `Del1`, `Del2`, `Del3` +2 | `Del1`, `Del2`, `Del4` +1 |  |  |
 | d_delete_drop() |  | `Del4` | `Del4` |  |  |
 | d_invalidate() |  |  |  | `Inval1`, `Inval2` |  |
 | `__d_drop()` |  | `KillDetach`, `Del4`, `Drop` | `KillDetach`, `Del4`, `Drop` | `Kill3` |  |
@@ -270,8 +271,8 @@ their own with dget() and dput().
 
 | Function | lockref-count | atomic-count | tree | Not modelled, because |
 |---|---|---|---|---|
-| afs_unlink() in fs/afs/dir.c | `Afs1`, `Afs2`, `Afs3` +1 | `Afs1`, `Afs2`, `Afs3` +1 |  |  |
-| afs_rename() in fs/afs/dir.c |  |  |  | d_count_freeze() to read the count with d_lock held, around the unhashing of its target. Under sequential consistency a plain look is as good, so no TLA+ model has it. It is in the litmus tests (`DREF-S1`, `DREF-S1z`) |
+| afs_unlink() in fs/afs/dir.c | `Afs1`, `Afs2`, `Afs3` +1 | `Afs1`, `Afs3`, `Afs4` |  |  |
+| afs_rename() in fs/afs/dir.c |  |  |  | d_lock_frozen() to read the count, d_unlock_frozen() behind the unhashing of its target. Under sequential consistency a plain look is as good, so no TLA+ model has it. It is in the litmus tests (`DREF-S1`, `DREF-S1z`) |
 | positive_after() in fs/autofs/expire.c |  |  |  | dget_dlock() of a child found on its parent's list with both locks held |
 | autofs_lookup_active() in fs/autofs/root.c |  |  |  | dget_dlock() with d_lock held of a dentry on a list of the filesystem, after a look at d_count() |
 | autofs_lookup_expiring() in fs/autofs/root.c |  |  |  | the same |
@@ -281,18 +282,18 @@ their own with dget() and dput().
 | d_find_primary() in fs/ceph/mds_client.c | `IAlias1`, `IAlias2`, `Alias3` | `Alias1`, `Alias3` |  |  |
 | detach_attrs() in fs/configfs/dir.c |  |  |  | dget_dlock() of a child with both locks held |
 | find_acceptable_alias() in fs/exportfs/expfs.c |  |  |  | dget_alias_ilocked() under i_lock: the alias walk of the single-dentry models (`alias`), by another caller |
-| fuse_dentry_tree_work() in fs/fuse/dir.c |  |  |  | d_count_freeze() and d_count_unfreeze() around the store of DCACHE_OP_DELETE, which the last dput() reads without d_lock, and then `__move_to_shrink_list()`: the shape of dentry_lru_isolate() with another bit of d_flags. In the models that bit is a constant of the dentry. It is in the litmus tests (`DREF-A4`) |
+| fuse_dentry_tree_work() in fs/fuse/dir.c |  |  |  | d_lock_frozen() and d_unlock_frozen() around the store of DCACHE_OP_DELETE, which the last dput() reads without d_lock, and around `__move_to_shrink_list()`. It holds no reference, so the dentry can be dead, and then the two change nothing. In the models that bit is a constant of the dentry and nobody freezes a dead count. It is in the litmus tests (`DREF-A4`) |
 | scan_positives() in fs/libfs.c |  |  |  | dget_dlock() of a child with both locks held |
 | find_next_child() in fs/libfs.c |  |  |  | the same |
 | stashed_dentry_get() in fs/libfs.c | `Get`, `GetOut`, `Stash1` +1 | `Get`, `GetOut`, `Stash1` +1 |  |  |
 | stash_dentry() in fs/libfs.c |  |  |  | dget_not_dead() of the stashed dentry, as stashed_dentry_get() (`stash`) |
 | __legitimize_path() in fs/namei.c | `Get`, `Walk2`, `GetPeek` | `Get`, `Walk2`, `GetPeek` | `Walk6`, `Walk9` |  |
 | try_to_unlazy_next() in fs/namei.c | `Get`, `GetOut`, `Walk2` +1 | `Get`, `GetOut`, `Walk2` +1 | `Walk6`, `Walk8`, `Walk9` +1 |  |
-| nfs_unlink() in fs/nfs/dir.c |  |  |  | d_count_freeze() at the look, held across block_revalidate(), which a lookup that left RCU mode reads after it took its reference: the shape of afs_unlink() (`afs`), with the block in place of the unhashing. The block against a get is in the litmus tests (`DREF-U6`) |
+| nfs_unlink() in fs/nfs/dir.c |  |  |  | d_lock_frozen() for the look, d_unlock_frozen() behind block_revalidate(), which a lookup that left RCU mode reads after it took its reference: the shape of afs_unlink() (`afs`), with the block in place of the unhashing. The block against a get is in the litmus tests (`DREF-U6`) |
 | nfs_rename() in fs/nfs/dir.c |  |  |  | the same for the target of the rename |
 | ocfs2_find_local_alias() in fs/ocfs2/dcache.c |  |  |  | dget_dlock() with d_lock held in a walk of the aliases under i_lock |
-| ovl_lookup_positive_unlocked() in fs/overlayfs/namei.c |  |  |  | d_count_freeze_if_one() for a negative dentry, which is taken off the hash if its caller holds the only reference: the shape of afs_unlink() (`afs`), by another caller |
-| __cifs_unlink() in fs/smb/client/inode.c |  |  |  | d_count_freeze_if_one() to read the count with d_lock held, behind the store of DCACHE_PRIVATE, which an open reads after it took its reference. Under sequential consistency a plain look is as good, as for afs_rename(), so no TLA+ model has it. It is in the litmus tests (`DREF-S2`, `DREF-S2z`) |
+| ovl_lookup_positive_unlocked() in fs/overlayfs/namei.c |  |  |  | d_lock_frozen() and d_unlock_frozen() around the unhashing of a negative dentry that its caller holds the only reference to: the shape of afs_unlink() (`afs`), by another caller |
+| __cifs_unlink() in fs/smb/client/inode.c |  |  |  | d_lock_frozen() to read the count, behind the store of DCACHE_PRIVATE, which an open reads after it took its reference. Under sequential consistency a plain look is as good, as for afs_rename(), so no TLA+ model has it. It is in the litmus tests (`DREF-S2`, `DREF-S2z`) |
 
 Outside fs/dcache.c d_count() is read in 15 places of 13 files. They
 look at the count and don't change it, and no model has them. The looks

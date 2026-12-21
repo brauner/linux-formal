@@ -1,13 +1,16 @@
-C DREF-U5o-delete-busy-walk-frozen
+C DREF-U5o-delete-busy-walk-unfrozen
 
 (*
- * Expected: Never
+ * Expected: Sometimes
  *
- * DREF-U5 with __d_drop() under the frozen count, as d_delete() had it
- * before d_count_freeze_if_one(): freeze, __d_drop(), unfreeze.  The
- * store to ->d_seq is in front of the fully ordered unfreeze then, and
- * a walk that read the count that the unfreeze wrote sees it, as in
- * DREF-U1.
+ * DREF-U5 with the unfreeze in front of __d_drop(), as d_delete() had
+ * it while it used a helper that only left a count of one frozen:
+ * freeze, unfreeze, __d_drop().  P0 can read the count that the
+ * unfreeze wrote, and the store to ->d_seq comes behind the unfreeze.
+ *
+ * Nothing was wrong with that.  It is as good as the walk that took
+ * its reference before d_delete() came: the dentry stays positive, and
+ * d_delete() doesn't look at the count again.
  *)
 
 {
@@ -50,9 +53,11 @@ P1(atomic_t *cnt, int *seq, spinlock_t *dl)
 	spin_lock(dl);
 	r0 = atomic_fetch_or(-128, cnt);
 	if (r0 != 1) {
+		r1 = atomic_fetch_andnot(-128, cnt);
 		WRITE_ONCE(*seq, 2);
+	} else {
+		r1 = atomic_fetch_andnot(-128, cnt);
 	}
-	r1 = atomic_fetch_andnot(-128, cnt);
 	spin_unlock(dl);
 }
 

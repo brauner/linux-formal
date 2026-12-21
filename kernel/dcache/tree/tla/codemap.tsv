@@ -1,93 +1,93 @@
 # codemap.tsv: the C code behind each step and operator of the model, see README.md (The code map).
-# atomic: ff6c985a246d
+# atomic: 686ae35a64aa
 # lockref: 64d0b2eb8742
 step	model	file	function	part	lines	hash
 Init	atomic	-	-	the dentries at the start (Lays, De0) and who holds what	-	-
-Init	atomic	fs/dcache.c	__d_init	the count of a new dentry is one	2192-2192	2c522779924b1e2e
-Init	atomic	fs/dcache.c	d_alloc	a new dentry is put on the list of its parent	2340-2340	7622de5ce150f2f8
+Init	atomic	fs/dcache.c	__d_init	the count of a new dentry is one	2193-2193	2c522779924b1e2e
+Init	atomic	fs/dcache.c	d_alloc	a new dentry is put on the list of its parent	2341-2341	7622de5ce150f2f8
 Program	atomic	-	-	what the tasks do, one operation after the other	-	-
 Start	atomic	-	-	the registers and the first label of an operation	-	-
 Fin	atomic	-	-	the end of an operation and the start of the next	-	-
 Touch	atomic	-	-	an access to the memory of a dentry	-	-
 InRcu	atomic	-	-	rcu_read_lock(), a region with preemption disabled, a spinlock held	-	-
 MemStep	atomic	-	-	call_rcu(), and the grace periods stop waiting for a task that left its read-side section	-	-
-Kids	atomic	fs/dcache.c	d_add_child		811-816	1fba8028b91f82ec
-Kids	atomic	fs/dcache.c	d_del_child		818-823	5a762e2ec4991d9f
-Idle	atomic	fs/dcache.c	d_idle		454-457	e375d39475318cbd
-Cnt	atomic	include/linux/dcache.h	d_count		437-446	84f40ca3dd88d3d8
-Keep	atomic	fs/dcache.c	retain_dentry	d_unhashed() and DCACHE_DONTCACHE	1070-1085	13a1be0957ea45f2
-Retained	atomic	fs/dcache.c	retain_dentry	d_lru_add() or DCACHE_REFERENCED	1093-1102	13a1be0957ea45f2
+Kids	atomic	fs/dcache.c	d_add_child		812-817	1fba8028b91f82ec
+Kids	atomic	fs/dcache.c	d_del_child		819-824	5a762e2ec4991d9f
+Idle	atomic	fs/dcache.c	d_idle		455-458	69bdd077301bff4c
+Cnt	atomic	include/linux/dcache.h	d_count		437-446	5096ede7a55b43d2
+Keep	atomic	fs/dcache.c	retain_dentry	d_unhashed() and DCACHE_DONTCACHE	1071-1086	13a1be0957ea45f2
+Retained	atomic	fs/dcache.c	retain_dentry	d_lru_add() or DCACHE_REFERENCED	1094-1103	13a1be0957ea45f2
 InMove	atomic	-	-	->d_lock of the dentry is held by __d_move()	-	-
-Get	atomic	include/linux/dcache.h	dget_not_dead	atomic_long_add_negative_relaxed(1)	629-630	c7f992ff8d06efea
-GetSlow	atomic	fs/dcache.c	dget_not_dead_slowpath	unfrozen in the meantime	514-515	087c05cda259403e
-GetLock	atomic	fs/dcache.c	dget_not_dead_slowpath	spin_lock()	517-517	087c05cda259403e
-GetLocked	atomic	fs/dcache.c	dget_not_dead_slowpath	the count with the lock held, spin_unlock()	518-536	087c05cda259403e
-PutDec	atomic	fs/dcache.c	fast_dput	the decrement, a frozen count, not the last reference	1182-1200	21150097aee7b3d6
-PutLook	atomic	fs/dcache.c	fast_dput	retain_dentry(dentry, false)	1211-1213	21150097aee7b3d6
-PutLook	atomic	fs/dcache.c	retain_dentry		1055-1103	13a1be0957ea45f2
-PutLock	atomic	fs/dcache.c	fast_dput_slowpath	rcu_read_lock(), preempt_enable(), spin_lock(), rcu_read_unlock()	1145-1148	0c55fa2d23ee0a6d
-PutLock	atomic	fs/dcache.c	fast_dput	the last reference went with the cmpxchg: spin_lock(), rcu_read_unlock()	1221-1221	21150097aee7b3d6
-PutLocked	atomic	fs/dcache.c	fast_dput_slowpath	d_idle() and retain_dentry(dentry, true)	1156-1160	0c55fa2d23ee0a6d
-Kill1	atomic	fs/dcache.c	lock_for_kill	d_count_freeze_if_zero(), or the look at the lockref	917-919	0db789a455670232
-Kill1	atomic	fs/dcache.c	lock_for_kill	and again with both locks	943-948	0db789a455670232
-Kill1	atomic	fs/dcache.c	d_count_freeze_if_zero		469-480	d4f1e4022a8814b2
-Kill1u	atomic	fs/dcache.c	d_count_freeze_if_zero	d_count_unfreeze() of a count with references	477-478	d4f1e4022a8814b2
-Kill2	atomic	fs/dcache.c	lock_for_kill	spin_trylock(&inode->i_lock), or unfreeze, rcu_read_lock(), spin_unlock()	922-932	0db789a455670232
-Kill2a	atomic	fs/dcache.c	lock_for_kill	spin_lock(&inode->i_lock)	933-933	0db789a455670232
-Kill2b	atomic	fs/dcache.c	lock_for_kill	spin_lock(&dentry->d_lock), the inode, rcu_read_unlock()	934-942	0db789a455670232
-Kill3	atomic	fs/dcache.c	dentry_kill	d_mark_dead(), d_lru_del(), __d_drop()	1001-1015	c3b1bf051bcf2583
-Kill3	atomic	fs/dcache.c	d_mark_dead		487-491	19b4313ef8e68c16
-Kill3	atomic	fs/dcache.c	__d_drop		719-726	906acd0d38faf3ca
-Kill4	atomic	fs/dcache.c	dentry_kill	dentry_unlink_inode() or spin_unlock()	1016-1019	c3b1bf051bcf2583
-Kill4	atomic	fs/dcache.c	dentry_unlink_inode		614-625	01fd364849eb5a51
-Kill4	atomic	fs/dcache.c	__dentry_unlink_inode	->d_seq, the inode, the alias list	579-592	bda149d1764dc64d
-Kill5	atomic	fs/dcache.c	dentry_kill	the parent and its lock	1026-1028	c3b1bf051bcf2583
-Kill6	atomic	fs/dcache.c	dentry_kill	spin_lock_nested()	1030-1030	c3b1bf051bcf2583
-Kill7	atomic	fs/dcache.c	dentry_kill	dentry_unlist(), spin_unlock(), dentry_free()	1031-1036	c3b1bf051bcf2583
-Kill7	atomic	fs/dcache.c	dentry_unlist	DCACHE_DENTRY_KILLED and d_del_child()	850-858	9df481752faac3a5
-Kill7	atomic	fs/dcache.c	dentry_free		545-562	25186de1c83f62b5
-Kill8	atomic	fs/dcache.c	dentry_kill	the look at the parent	1037-1041	c3b1bf051bcf2583
-Kill8	atomic	fs/dcache.c	shrink_kill	reg.sh: the parent is killed whatever it is worth	1519-1523	0fc82cb935041338
-KillUp	atomic	fs/dcache.c	finish_dput		1224-1233	915d88138c1ef0ad
-MoveLock	atomic	fs/dcache.c	d_move	write_seqlock(&rename_lock)	3646-3646	58f8e7b2efa8fee4
-MoveLock	atomic	fs/dcache.c	d_exchange	write_seqlock(&rename_lock)	3659-3659	b91e69751e3b09dd
-Move1	atomic	fs/dcache.c	__d_move	the lock of the target's parent	3563-3570	a0a7a8c3a720cd3e
-Move2	atomic	fs/dcache.c	__d_move	the lock of the old parent	3571-3571	a0a7a8c3a720cd3e
-Move3	atomic	fs/dcache.c	__d_move		3579-3579	a0a7a8c3a720cd3e
-Move4	atomic	fs/dcache.c	__d_move		3580-3580	a0a7a8c3a720cd3e
-Move5	atomic	fs/dcache.c	__d_move	__d_lookup_unhash() of a target in the in-lookup hash, write_seqcount_begin() of both	3582-3589	a0a7a8c3a720cd3e
-Move6	atomic	fs/dcache.c	__d_move	___d_drop() of both, ->d_parent, the names, the target unhashed	3592-3604	a0a7a8c3a720cd3e
-Move7	atomic	fs/dcache.c	__d_move	the exchange: d_del_child() of the target	3605-3606	a0a7a8c3a720cd3e
-Move8	atomic	fs/dcache.c	__d_move	the exchange: d_add_child() and __d_rehash() of the target	3607-3608	a0a7a8c3a720cd3e
-Move9	atomic	fs/dcache.c	__d_move	d_del_child() from the old parent	3611-3612	a0a7a8c3a720cd3e
-Move10	atomic	fs/dcache.c	__d_move	d_add_child() to the new parent	3613-3613	a0a7a8c3a720cd3e
-Move11	atomic	fs/dcache.c	__d_move	the warning	3615-3615	a0a7a8c3a720cd3e
-Move12	atomic	fs/dcache.c	__d_move	__d_rehash(), write_seqcount_end() of both	3616-3621	a0a7a8c3a720cd3e
-Move13	atomic	fs/dcache.c	__d_move	the wakeup and the unlocks	3623-3632	a0a7a8c3a720cd3e
-MoveUnlock	atomic	fs/dcache.c	d_move	write_sequnlock(&rename_lock)	3648-3648	58f8e7b2efa8fee4
-MoveUnlock	atomic	fs/dcache.c	d_exchange	write_sequnlock(&rename_lock)	3668-3668	b91e69751e3b09dd
-Splice0	atomic	fs/dcache.c	d_splice_alias_ops	spin_lock(&inode->i_lock)	3745-3745	9b780624b543b249
-Splice1	atomic	fs/dcache.c	d_splice_alias_ops	__d_find_dir_alias()	3747-3747	9b780624b543b249
-Splice1	atomic	fs/dcache.c	__d_find_dir_alias		1385-1395	c04f41a55595d4ad
-Splice1	atomic	include/linux/dcache.h	dget_alias_ilocked		635-652	0fd61962e9ea8b6c
-SpliceFail	atomic	fs/dcache.c	__d_find_dir_alias	dget_alias_ilocked() failed	1392-1393	c04f41a55595d4ad
-Splice2	atomic	fs/dcache.c	d_splice_alias_ops	spin_unlock(&inode->i_lock)	3750-3750	9b780624b543b249
-Splice3	atomic	fs/dcache.c	d_splice_alias_ops	write_seqlock(&rename_lock)	3751-3751	9b780624b543b249
-Splice4	atomic	fs/dcache.c	d_splice_alias_ops	dget(new->d_parent)	3762-3763	9b780624b543b249
-Splice4	atomic	fs/dcache.c	d_splice_alias_ops	a root is moved as it is	3778-3778	9b780624b543b249
-Splice4	atomic	include/linux/dcache.h	dget		592-597	d60c187e9662a81d
-Splice5	atomic	fs/dcache.c	d_splice_alias_ops		3764-3764	9b780624b543b249
-Splice5	atomic	fs/dcache.c	__d_unalias		3700-3731	8a9c4da86cfd9e61
-Splice7	atomic	fs/dcache.c	d_splice_alias_ops	write_sequnlock(), dput(new) after an error, dput(old_parent)	3765-3770	9b780624b543b249
-Add1	atomic	fs/dcache.c	__d_add	spin_lock()	3427-3427	79cfc8f7478d9c11
-Add2	atomic	fs/dcache.c	__d_add	out of the in-lookup hash, the inode, into the hash, the unlocks	3428-3445	79cfc8f7478d9c11
-Add2	atomic	fs/dcache.c	__d_instantiate		2536-2553	a11a61a59c66eb79
-Add2	atomic	fs/dcache.c	__d_lookup_unhash		3388-3401	40a2f9f93cbe9008
+Get	atomic	include/linux/dcache.h	dget_not_dead	atomic_long_add_negative_relaxed(1)	634-635	c7f992ff8d06efea
+GetSlow	atomic	fs/dcache.c	dget_not_dead_slowpath	unfrozen in the meantime	515-516	087c05cda259403e
+GetLock	atomic	fs/dcache.c	dget_not_dead_slowpath	spin_lock()	518-518	087c05cda259403e
+GetLocked	atomic	fs/dcache.c	dget_not_dead_slowpath	the count with the lock held, spin_unlock()	519-537	087c05cda259403e
+PutDec	atomic	fs/dcache.c	fast_dput	the decrement, a frozen count, not the last reference	1183-1201	21150097aee7b3d6
+PutLook	atomic	fs/dcache.c	fast_dput	retain_dentry(dentry, false)	1212-1214	21150097aee7b3d6
+PutLook	atomic	fs/dcache.c	retain_dentry		1056-1104	13a1be0957ea45f2
+PutLock	atomic	fs/dcache.c	fast_dput_slowpath	rcu_read_lock(), preempt_enable(), spin_lock(), rcu_read_unlock()	1146-1149	0c55fa2d23ee0a6d
+PutLock	atomic	fs/dcache.c	fast_dput	the last reference went with the cmpxchg: spin_lock(), rcu_read_unlock()	1222-1222	21150097aee7b3d6
+PutLocked	atomic	fs/dcache.c	fast_dput_slowpath	d_idle() and retain_dentry(dentry, true)	1157-1161	0c55fa2d23ee0a6d
+Kill1	atomic	fs/dcache.c	lock_for_kill	d_count_freeze_if_zero(), or the look at the lockref	918-920	0db789a455670232
+Kill1	atomic	fs/dcache.c	lock_for_kill	and again with both locks	944-949	0db789a455670232
+Kill1	atomic	fs/dcache.c	d_count_freeze_if_zero		470-481	d4f1e4022a8814b2
+Kill1u	atomic	fs/dcache.c	d_count_freeze_if_zero	d_count_unfreeze() of a count with references	478-479	d4f1e4022a8814b2
+Kill2	atomic	fs/dcache.c	lock_for_kill	spin_trylock(&inode->i_lock), or unfreeze, rcu_read_lock(), spin_unlock()	923-933	0db789a455670232
+Kill2a	atomic	fs/dcache.c	lock_for_kill	spin_lock(&inode->i_lock)	934-934	0db789a455670232
+Kill2b	atomic	fs/dcache.c	lock_for_kill	spin_lock(&dentry->d_lock), the inode, rcu_read_unlock()	935-943	0db789a455670232
+Kill3	atomic	fs/dcache.c	dentry_kill	d_mark_dead(), d_lru_del(), __d_drop()	1002-1016	c3b1bf051bcf2583
+Kill3	atomic	fs/dcache.c	d_mark_dead		488-492	19b4313ef8e68c16
+Kill3	atomic	fs/dcache.c	__d_drop		720-727	906acd0d38faf3ca
+Kill4	atomic	fs/dcache.c	dentry_kill	dentry_unlink_inode() or spin_unlock()	1017-1020	c3b1bf051bcf2583
+Kill4	atomic	fs/dcache.c	dentry_unlink_inode		615-626	01fd364849eb5a51
+Kill4	atomic	fs/dcache.c	__dentry_unlink_inode	->d_seq, the inode, the alias list	580-593	bda149d1764dc64d
+Kill5	atomic	fs/dcache.c	dentry_kill	the parent and its lock	1027-1029	c3b1bf051bcf2583
+Kill6	atomic	fs/dcache.c	dentry_kill	spin_lock_nested()	1031-1031	c3b1bf051bcf2583
+Kill7	atomic	fs/dcache.c	dentry_kill	dentry_unlist(), spin_unlock(), dentry_free()	1032-1037	c3b1bf051bcf2583
+Kill7	atomic	fs/dcache.c	dentry_unlist	DCACHE_DENTRY_KILLED and d_del_child()	851-859	9df481752faac3a5
+Kill7	atomic	fs/dcache.c	dentry_free		546-563	25186de1c83f62b5
+Kill8	atomic	fs/dcache.c	dentry_kill	the look at the parent	1038-1042	c3b1bf051bcf2583
+Kill8	atomic	fs/dcache.c	shrink_kill	reg.sh: the parent is killed whatever it is worth	1520-1524	0fc82cb935041338
+KillUp	atomic	fs/dcache.c	finish_dput		1225-1234	915d88138c1ef0ad
+MoveLock	atomic	fs/dcache.c	d_move	write_seqlock(&rename_lock)	3645-3645	58f8e7b2efa8fee4
+MoveLock	atomic	fs/dcache.c	d_exchange	write_seqlock(&rename_lock)	3658-3658	b91e69751e3b09dd
+Move1	atomic	fs/dcache.c	__d_move	the lock of the target's parent	3562-3569	a0a7a8c3a720cd3e
+Move2	atomic	fs/dcache.c	__d_move	the lock of the old parent	3570-3570	a0a7a8c3a720cd3e
+Move3	atomic	fs/dcache.c	__d_move		3578-3578	a0a7a8c3a720cd3e
+Move4	atomic	fs/dcache.c	__d_move		3579-3579	a0a7a8c3a720cd3e
+Move5	atomic	fs/dcache.c	__d_move	__d_lookup_unhash() of a target in the in-lookup hash, write_seqcount_begin() of both	3581-3588	a0a7a8c3a720cd3e
+Move6	atomic	fs/dcache.c	__d_move	___d_drop() of both, ->d_parent, the names, the target unhashed	3591-3603	a0a7a8c3a720cd3e
+Move7	atomic	fs/dcache.c	__d_move	the exchange: d_del_child() of the target	3604-3605	a0a7a8c3a720cd3e
+Move8	atomic	fs/dcache.c	__d_move	the exchange: d_add_child() and __d_rehash() of the target	3606-3607	a0a7a8c3a720cd3e
+Move9	atomic	fs/dcache.c	__d_move	d_del_child() from the old parent	3610-3611	a0a7a8c3a720cd3e
+Move10	atomic	fs/dcache.c	__d_move	d_add_child() to the new parent	3612-3612	a0a7a8c3a720cd3e
+Move11	atomic	fs/dcache.c	__d_move	the warning	3614-3614	a0a7a8c3a720cd3e
+Move12	atomic	fs/dcache.c	__d_move	__d_rehash(), write_seqcount_end() of both	3615-3620	a0a7a8c3a720cd3e
+Move13	atomic	fs/dcache.c	__d_move	the wakeup and the unlocks	3622-3631	a0a7a8c3a720cd3e
+MoveUnlock	atomic	fs/dcache.c	d_move	write_sequnlock(&rename_lock)	3647-3647	58f8e7b2efa8fee4
+MoveUnlock	atomic	fs/dcache.c	d_exchange	write_sequnlock(&rename_lock)	3667-3667	b91e69751e3b09dd
+Splice0	atomic	fs/dcache.c	d_splice_alias_ops	spin_lock(&inode->i_lock)	3744-3744	9b780624b543b249
+Splice1	atomic	fs/dcache.c	d_splice_alias_ops	__d_find_dir_alias()	3746-3746	9b780624b543b249
+Splice1	atomic	fs/dcache.c	__d_find_dir_alias		1386-1396	c04f41a55595d4ad
+Splice1	atomic	include/linux/dcache.h	dget_alias_ilocked		640-657	0fd61962e9ea8b6c
+SpliceFail	atomic	fs/dcache.c	__d_find_dir_alias	dget_alias_ilocked() failed	1393-1394	c04f41a55595d4ad
+Splice2	atomic	fs/dcache.c	d_splice_alias_ops	spin_unlock(&inode->i_lock)	3749-3749	9b780624b543b249
+Splice3	atomic	fs/dcache.c	d_splice_alias_ops	write_seqlock(&rename_lock)	3750-3750	9b780624b543b249
+Splice4	atomic	fs/dcache.c	d_splice_alias_ops	dget(new->d_parent)	3761-3762	9b780624b543b249
+Splice4	atomic	fs/dcache.c	d_splice_alias_ops	a root is moved as it is	3777-3777	9b780624b543b249
+Splice4	atomic	include/linux/dcache.h	dget		597-602	d60c187e9662a81d
+Splice5	atomic	fs/dcache.c	d_splice_alias_ops		3763-3763	9b780624b543b249
+Splice5	atomic	fs/dcache.c	__d_unalias		3699-3730	8a9c4da86cfd9e61
+Splice7	atomic	fs/dcache.c	d_splice_alias_ops	write_sequnlock(), dput(new) after an error, dput(old_parent)	3764-3769	9b780624b543b249
+Add1	atomic	fs/dcache.c	__d_add	spin_lock()	3426-3426	79cfc8f7478d9c11
+Add2	atomic	fs/dcache.c	__d_add	out of the in-lookup hash, the inode, into the hash, the unlocks	3427-3444	79cfc8f7478d9c11
+Add2	atomic	fs/dcache.c	__d_instantiate		2537-2554	a11a61a59c66eb79
+Add2	atomic	fs/dcache.c	__d_lookup_unhash		3387-3400	40a2f9f93cbe9008
 Walk0	atomic	-	-	the walk got to the directory without a reference, with its ->d_seq as nd->seq	-	-
-Walk1	atomic	fs/dcache.c	__d_lookup_rcu	the chain	2899-2899	5429fc3fb3e5d29f
-Walk2	atomic	fs/dcache.c	__d_lookup_rcu		2919-2919	5429fc3fb3e5d29f
-Walk3	atomic	fs/dcache.c	__d_lookup_rcu		2920-2921	5429fc3fb3e5d29f
-Walk4	atomic	fs/dcache.c	__d_lookup_rcu	the name and d_unhashed()	2922-2935	5429fc3fb3e5d29f
+Walk1	atomic	fs/dcache.c	__d_lookup_rcu	the chain	2900-2900	5429fc3fb3e5d29f
+Walk2	atomic	fs/dcache.c	__d_lookup_rcu		2920-2920	5429fc3fb3e5d29f
+Walk3	atomic	fs/dcache.c	__d_lookup_rcu		2921-2922	5429fc3fb3e5d29f
+Walk4	atomic	fs/dcache.c	__d_lookup_rcu	the name and d_unhashed()	2923-2936	5429fc3fb3e5d29f
 Walk6	atomic	fs/namei.c	lookup_fast	the ->d_seq of the directory	1901-1902	b64ed3f87e60f819
 Walk6	atomic	fs/namei.c	try_to_unlazy_next	dget_not_dead() of the directory	1007-1008	c722fbc82838b5ff
 Walk6	atomic	fs/namei.c	__legitimize_path	a walk that stepped into the child: dget_not_dead()	886-888	314b98f1ec5fef65
@@ -97,37 +97,37 @@ Walk9	atomic	fs/namei.c	__legitimize_path		890-890	314b98f1ec5fef65
 WalkOut	atomic	fs/namei.c	try_to_unlazy_next		988-1041	c722fbc82838b5ff
 WalkNone	atomic	fs/namei.c	lookup_fast	nothing found: try_to_unlazy()	1891-1894	b64ed3f87e60f819
 WalkNone	atomic	fs/namei.c	try_to_unlazy		947-974	1f7832ec070474d5
-Parent0	atomic	fs/dcache.c	dget_parent		1350-1351	77278428d2bfdf5c
-Parent1	atomic	fs/dcache.c	dget_parent		1352-1353	77278428d2bfdf5c
-Parent3	atomic	fs/dcache.c	dget_parent		1354-1358	77278428d2bfdf5c
-Parent3f	atomic	fs/dcache.c	dget_parent		1355-1355	77278428d2bfdf5c
-Parent5	atomic	fs/dcache.c	dget_parent		1366-1367	77278428d2bfdf5c
-Parent6	atomic	fs/dcache.c	dget_parent		1368-1368	77278428d2bfdf5c
-Parent7	atomic	fs/dcache.c	dget_parent		1369-1372	77278428d2bfdf5c
-Parent8	atomic	fs/dcache.c	dget_parent		1375-1378	77278428d2bfdf5c
-Look1	atomic	fs/dcache.c	__d_lookup		3012-3014	d51a967ef158d0fb
-Look2	atomic	fs/dcache.c	__d_lookup		3019-3019	d51a967ef158d0fb
-Look3	atomic	fs/dcache.c	__d_lookup		3020-3034	d51a967ef158d0fb
-Par1	atomic	fs/dcache.c	__d_alloc_parallel		3215-3216	4a5d7abc02783473
-Par2	atomic	fs/dcache.c	__d_lookup_rcu		2919-2919	5429fc3fb3e5d29f
-Par3	atomic	fs/dcache.c	__d_lookup_rcu		2920-2935	5429fc3fb3e5d29f
-Par3	atomic	fs/dcache.c	__d_alloc_parallel	dget_not_dead()	3218-3218	4a5d7abc02783473
-ParRetry	atomic	fs/dcache.c	__d_alloc_parallel		3219-3220	4a5d7abc02783473
-Par4	atomic	fs/dcache.c	__d_alloc_parallel		3223-3228	4a5d7abc02783473
-Par5	atomic	fs/dcache.c	__d_alloc_parallel	the in-lookup hash	3249-3257	4a5d7abc02783473
-Par6	atomic	fs/dcache.c	__d_alloc_parallel		3258-3259	4a5d7abc02783473
-Par7	atomic	fs/dcache.c	__d_alloc_parallel	d_dead(), dget_dlock(), d_wait_lookup()	3261-3276	4a5d7abc02783473
-Par8	atomic	fs/dcache.c	d_wait_lookup		3165-3181	719c1e2faa04e096
-Par9	atomic	fs/dcache.c	__d_alloc_parallel		3283-3294	4a5d7abc02783473
-Par9	atomic	fs/dcache.c	__d_alloc_parallel	the mismatch	3300-3303	4a5d7abc02783473
-LookupDone	atomic	fs/dcache.c	__d_lookup_unhash_wake		3411-3417	5ff95241f073b745
-Inval1	atomic	fs/dcache.c	d_invalidate		2138-2138	2974a44a471a50b6
-Inval2	atomic	fs/dcache.c	d_invalidate		2139-2144	2974a44a471a50b6
-Lru1	atomic	fs/dcache.c	dentry_lru_isolate	spin_trylock()	1555-1556	3dfca6457b05962d
-Lru2	atomic	fs/dcache.c	dentry_lru_isolate	d_count() and d_count_freeze()	1567-1568	3dfca6457b05962d
-Lru3	atomic	fs/dcache.c	dentry_lru_isolate	d_lru_isolate() and d_count_unfreeze()	1569-1574	3dfca6457b05962d
-Lru4	atomic	fs/dcache.c	dentry_lru_isolate	DCACHE_REFERENCED or the shrink list	1577-1606	3dfca6457b05962d
-Lru5	atomic	fs/dcache.c	shrink_dentry_list		1525-1540	a9f7f7624129e44d
+Parent0	atomic	fs/dcache.c	dget_parent		1351-1352	77278428d2bfdf5c
+Parent1	atomic	fs/dcache.c	dget_parent		1353-1354	77278428d2bfdf5c
+Parent3	atomic	fs/dcache.c	dget_parent		1355-1359	77278428d2bfdf5c
+Parent3f	atomic	fs/dcache.c	dget_parent		1356-1356	77278428d2bfdf5c
+Parent5	atomic	fs/dcache.c	dget_parent		1367-1368	77278428d2bfdf5c
+Parent6	atomic	fs/dcache.c	dget_parent		1369-1369	77278428d2bfdf5c
+Parent7	atomic	fs/dcache.c	dget_parent		1370-1373	77278428d2bfdf5c
+Parent8	atomic	fs/dcache.c	dget_parent		1376-1379	77278428d2bfdf5c
+Look1	atomic	fs/dcache.c	__d_lookup		3013-3015	d51a967ef158d0fb
+Look2	atomic	fs/dcache.c	__d_lookup		3020-3020	d51a967ef158d0fb
+Look3	atomic	fs/dcache.c	__d_lookup		3021-3035	d51a967ef158d0fb
+Par1	atomic	fs/dcache.c	__d_alloc_parallel		3214-3215	4a5d7abc02783473
+Par2	atomic	fs/dcache.c	__d_lookup_rcu		2920-2920	5429fc3fb3e5d29f
+Par3	atomic	fs/dcache.c	__d_lookup_rcu		2921-2936	5429fc3fb3e5d29f
+Par3	atomic	fs/dcache.c	__d_alloc_parallel	dget_not_dead()	3217-3217	4a5d7abc02783473
+ParRetry	atomic	fs/dcache.c	__d_alloc_parallel		3218-3219	4a5d7abc02783473
+Par4	atomic	fs/dcache.c	__d_alloc_parallel		3222-3227	4a5d7abc02783473
+Par5	atomic	fs/dcache.c	__d_alloc_parallel	the in-lookup hash	3248-3256	4a5d7abc02783473
+Par6	atomic	fs/dcache.c	__d_alloc_parallel		3257-3258	4a5d7abc02783473
+Par7	atomic	fs/dcache.c	__d_alloc_parallel	d_dead(), dget_dlock(), d_wait_lookup()	3260-3275	4a5d7abc02783473
+Par8	atomic	fs/dcache.c	d_wait_lookup		3164-3180	719c1e2faa04e096
+Par9	atomic	fs/dcache.c	__d_alloc_parallel		3282-3293	4a5d7abc02783473
+Par9	atomic	fs/dcache.c	__d_alloc_parallel	the mismatch	3299-3302	4a5d7abc02783473
+LookupDone	atomic	fs/dcache.c	__d_lookup_unhash_wake		3410-3416	5ff95241f073b745
+Inval1	atomic	fs/dcache.c	d_invalidate		2139-2139	2974a44a471a50b6
+Inval2	atomic	fs/dcache.c	d_invalidate		2140-2145	2974a44a471a50b6
+Lru1	atomic	fs/dcache.c	dentry_lru_isolate	spin_trylock()	1556-1557	3dfca6457b05962d
+Lru2	atomic	fs/dcache.c	dentry_lru_isolate	d_count() and d_count_freeze()	1568-1569	3dfca6457b05962d
+Lru3	atomic	fs/dcache.c	dentry_lru_isolate	d_lru_isolate() and d_count_unfreeze()	1570-1575	3dfca6457b05962d
+Lru4	atomic	fs/dcache.c	dentry_lru_isolate	DCACHE_REFERENCED or the shrink list	1578-1607	3dfca6457b05962d
+Lru5	atomic	fs/dcache.c	shrink_dentry_list		1526-1541	a9f7f7624129e44d
 Init	lockref	-	-	the dentries at the start (Lays, De0) and who holds what	-	-
 Init	lockref	fs/dcache.c	__d_init	the count of a new dentry is one	2022-2022	f3f0192b56ba29c3
 Init	lockref	fs/dcache.c	d_alloc	a new dentry is put on the list of its parent	2170-2170	7622de5ce150f2f8

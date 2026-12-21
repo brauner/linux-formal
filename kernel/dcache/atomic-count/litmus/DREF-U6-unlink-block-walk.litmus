@@ -5,11 +5,12 @@ C DREF-U6-unlink-block-walk
  *
  * A get against nfs_unlink(), as the series has it.
  *
- * P1 is nfs_unlink() by the only user: ->d_lock, d_count_freeze()
- * returns one, so there is no silly rename: block_revalidate() sets
- * DCACHE_NFSFS_BLOCKED in ->d_flags, d_count_unfreeze(),
- * spin_unlock(), and then the file is removed on the server.
- * nfs_rename() does the same for a target that nobody else holds.
+ * P1 is nfs_unlink() by the only user: d_lock_frozen() takes ->d_lock,
+ * freezes the count and returns one, so there is no silly rename:
+ * block_revalidate() sets DCACHE_NFSFS_BLOCKED in ->d_flags,
+ * d_unlock_frozen() unfreezes and unlocks, and then the file is
+ * removed on the server.  nfs_rename() does the same for a target that
+ * nobody else holds.
  *
  * P0 is a lookup in RCU mode for which ->d_revalidate() said -ECHILD,
  * as it does for the open of a regular file where the server has no
@@ -33,12 +34,12 @@ C DREF-U6-unlink-block-walk
  * with a look in its place the increment lands between the look and
  * the block (DREF-U6m).
  *
- * Code (fs/nfs/dir.c at ff6c985a246d):
- *    2663   if (d_count_freeze(dentry) > 1 &&
- *    2685   block_revalidate(dentry);
- *    2687   d_count_unfreeze(dentry);
+ * Code (fs/nfs/dir.c at 686ae35a64aa):
+ *    2662   if (d_lock_frozen(dentry) > 1 &&
+ *    2682   block_revalidate(dentry);
+ *    2684   d_unlock_frozen(dentry);
  *    1920   dentry->d_flags |= DCACHE_NFSFS_BLOCKED;
- *    2881   if (d_count_freeze(new_dentry) > 2) {
+ *    2876   if (d_lock_frozen(new_dentry) > 2) {
  *    1892   !(smp_load_acquire(&dentry->d_flags) &
  * fs/namei.c:
  *    1017   if (unlikely(!dget_not_dead(dentry)))

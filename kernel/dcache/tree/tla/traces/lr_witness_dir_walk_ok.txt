@@ -2,13 +2,12 @@ Invariant NoWalkOk is violated.
 tasks: T1 mv, T2 wac
   1 Initial       A[2 P/P a hashed seq=0 lru R own] B[1 Q/Q b hashed seq=0 lru R own] C[0 A/A c hashed seq=0 lru R own] P[2 R/R p hashed seq=0 lru R own] Q[2 R/R q hashed seq=0 lru R own] R[2 R/- / unhashed seq=0 - own] | T1=mv0(ABPQ) T2=w0()
   2 Walk0      T2  | T1=mv0(ABPQ) T2=w1()*
-  3 MoveLock   T1  rl=T1 | T1=m1(ABPQ) T2=w1()*
-  4 Walk1      T2  rl=T1 | T1=m1(ABPQ) T2=w2()*
-  5 Walk2      T2  rl=T1 | T1=m1(ABPQ) T2=w3()*
-  6 Walk3      T2  rl=T1 | T1=m1(ABPQ) T2=w4()*
-  7 Walk4      T2  rl=T1 | T1=m1(ABPQ) T2=w6()*
-  8 Walk6      T2  rl=T1 | T1=m1(ABPQ) T2=g()*
-  9 Get        T2 A[3 P/P a hashed seq=0 lru R own] rl=T1 | T1=m1(ABPQ) T2=w8(A)*
- 10 Walk8      T2  rl=T1 | T1=m1(ABPQ) T2=g(A)*
- 11 Get        T2 C[1 A/A c hashed seq=0 lru R own] rl=T1 | T1=m1(ABPQ) T2=w9(AC)*
- 12 Walk9      T2  rl=T1 | T1=m1(ABPQ) T2=dp(AC)
+  3 Walk1      T2  | T1=mv0(ABPQ) T2=w2()*
+  4 Walk2      T2  | T1=mv0(ABPQ) T2=w3()*
+  5 Walk3      T2  | T1=mv0(ABPQ) T2=w4()*
+  6 Walk4      T2  | T1=mv0(ABPQ) T2=w6()*
+  7 Walk6      T2  | T1=mv0(ABPQ) T2=g()*
+  8 Get        T2 A[3 P/P a hashed seq=0 lru R own] | T1=mv0(ABPQ) T2=w8(A)*
+  9 Walk8      T2  | T1=mv0(ABPQ) T2=g(A)*
+ 10 Get        T2 C[1 A/A c hashed seq=0 lru R own] | T1=mv0(ABPQ) T2=w9(AC)*
+ 11 Walk9      T2  | T1=mv0(ABPQ) T2=dp(AC)

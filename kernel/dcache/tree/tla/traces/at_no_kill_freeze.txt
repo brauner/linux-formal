@@ -6,9 +6,9 @@ tasks: T1 pa, T2 wpa
   4 PutLock    T1 A[0 L=T1 P/P a hashed seq=0 lru R own] | T1=dk() T2=w0()
   5 PutLocked  T1  | T1=k1() T2=w0()
   6 Kill1      T1  | T1=k2() T2=w0()
-  7 Walk0      T2  | T1=k2() T2=w1()*
-  8 Walk1      T2  | T1=k2() T2=w2()*
-  9 Kill2      T1  | T1=k3() T2=w2()*
+  7 Kill2      T1  | T1=k3() T2=w0()
+  8 Walk0      T2  | T1=k3() T2=w1()*
+  9 Walk1      T2  | T1=k3() T2=w2()*
  10 Walk2      T2  | T1=k3() T2=w3()*
  11 Walk3      T2  | T1=k3() T2=w4()*
  12 Walk4      T2  | T1=k3() T2=w6()*

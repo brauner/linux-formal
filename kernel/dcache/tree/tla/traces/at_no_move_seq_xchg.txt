@@ -12,9 +12,9 @@ tasks: T1 xc, T2 wqb
  10 Walk2      T2  rl=T1 | T1=m6(ABPQ) T2=w3()*
  11 Walk3      T2  rl=T1 | T1=m6(ABPQ) T2=w4()*
  12 Walk4      T2  rl=T1 | T1=m6(ABPQ) T2=w6()*
- 13 Move6      T1 A[1 L=T1 Q/P b off seq=0 lru R own] B[1 L=T1 P/Q a off seq=0 lru R own] rl=T1 | T1=m7(ABPQ) T2=w6()*
- 14 Walk6      T2  rl=T1 | T1=m7(ABPQ) T2=g()*
- 15 Get        T2 Q[3 L=T1 R/R q hashed seq=0 lru R own] rl=T1 | T1=m7(ABPQ) T2=w8(Q)*
- 16 Walk8      T2  rl=T1 | T1=m7(ABPQ) T2=g(Q)*
+ 13 Walk6      T2  rl=T1 | T1=m6(ABPQ) T2=g()*
+ 14 Get        T2 Q[3 L=T1 R/R q hashed seq=0 lru R own] rl=T1 | T1=m6(ABPQ) T2=w8(Q)*
+ 15 Walk8      T2  rl=T1 | T1=m6(ABPQ) T2=g(Q)*
+ 16 Move6      T1 A[1 L=T1 Q/P b off seq=0 lru R own] B[1 L=T1 P/Q a off seq=0 lru R own] rl=T1 | T1=m7(ABPQ) T2=g(Q)*
  17 Get        T2 B[2 L=T1 P/Q a off seq=0 lru R own] rl=T1 | T1=m7(ABPQ) T2=w9(BQ)*
  18 Walk9      T2  rl=T1 | T1=m7(ABPQ) T2=dp(BQ)  bad={walk_wrong}

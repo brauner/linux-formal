@@ -3,7 +3,7 @@
 (* The reference count of a dentry as an atomic_long_t next to ->d_lock,   *)
 (* with a bit that freezes it: fs/dcache.c, include/linux/dcache.h,        *)
 (* fs/namei.c, fs/libfs.c, fs/afs/dir.c and fs/ceph/mds_client.c at        *)
-(* ff6c985a246d, the series "dcache: scale the reference count".           *)
+(* 686ae35a64aa, the series "dcache: scale the reference count".           *)
 (*                                                                         *)
 (* The count (->__d_count), scaled from 64 bits to BITS bits:              *)
 (*                                                                         *)
@@ -21,8 +21,8 @@
 (* afs_unlink() freeze here.  Who else freezes is in ../README.md.         *)
 (*                                                                         *)
 (* GET is how dget_not_dead() takes its reference: "xadd" is the increment *)
-(* of a20c78d55c6e, "cas" the cmpxchg loop that an earlier version of that *)
-(* patch had.  ff6c985a246d replaces rcu_read_lock() in fast_dput() by a   *)
+(* of 001a5c4098bf, "cas" the cmpxchg loop that an earlier version of that *)
+(* patch had.  686ae35a64aa replaces rcu_read_lock() in fast_dput() by a   *)
 (* region with preemption disabled.  The model has one kind of read-side   *)
 (* section, so that commit is the same model; what it adds is the          *)
 (* hand-over in fast_dput_slowpath(), FIX_PUT_BRIDGE.                      *)
@@ -71,8 +71,8 @@ CONSTANTS
     FIX_FREEZE_DEAD,    \* d_count_freeze_if_zero() leaves a count alone that was negative already
     FIX_UNLINK_DEAD,    \* the kill has no unfreeze (d_delete() unfreezes by itself); off: it has one
     FIX_LRU_FREEZE,     \* dentry_lru_isolate() freezes before it takes a busy dentry off the LRU
-    FIX_DELETE_FREEZE,  \* d_delete() freezes
-    FIX_AFS_FREEZE,     \* afs_unlink() freezes
+    FIX_DELETE_FREEZE,  \* d_delete() freezes: d_lock_frozen(), not spin_lock()
+    FIX_AFS_FREEZE,     \* afs_unlink() freezes: d_lock_frozen(), not spin_lock()
     FIX_GET_FROZEN,     \* dget_not_dead() waits for ->d_lock when the count is frozen
     FIX_SLOW_LOCK,      \* dget_not_dead_slowpath() takes ->d_lock before it says that a count is dead
     FIX_SLOW_DEAD,      \* dget_not_dead_slowpath() fails for a dead count
@@ -116,9 +116,10 @@ CONSTANTS
 \* orders its stores before it: the fully ordered d_count_freeze_if_zero(),
 \* d_count_freeze(), d_count_unfreeze(), with KILL = "cas" the cmpxchg (if
 \* it fails the unlock follows), and with DISCARD = "release" or "full" the
-\* decrement of d_make_discardable()
+\* decrement of d_make_discardable().  The unfreeze of d_unlock_frozen()
+\* isn't here: the unlock is in the same step
 Flushing == (IF KILL = "freeze" THEN {"k1", "k6"} ELSE IF KILL = "cas" THEN {"kd"} ELSE {})
-            \cup (IF FIX_DELETE_FREEZE THEN {"x3", "xu"} ELSE {})
+            \cup (IF FIX_DELETE_FREEZE THEN {"x3"} ELSE {})
             \cup (IF FIX_AFS_FREEZE THEN {"a2"} ELSE {})
             \cup (IF FIX_LRU_FREEZE THEN {"s3", "s5"} ELSE {})
             \cup (IF DISCARD \in {"release", "full"} THEN {"v2"} ELSE {})
@@ -308,16 +309,15 @@ IsFrozen(c) == c < DeadLo               \* __d_count_frozen()
 IsDead(c) == c >= DeadLo /\ c < DeadHi  \* __d_count_dead()
 \* d_count()
 Refs(c) == IF c >= 0 THEN c ELSE IF IsFrozen(c) THEN c - FROZEN ELSE 0
+\* d_idle(): no references and not dead.  It masks D_COUNT_FROZEN, so a
+\* count that is frozen at zero is idle as well
+Idle(c) == c = 0 \/ c = FROZEN
 Or(c) == IF c >= 0 THEN c + FROZEN ELSE c       \* | D_COUNT_FROZEN
 AndNot(c) == IF c < 0 THEN c - FROZEN ELSE c    \* & ~D_COUNT_FROZEN
 \* d_count_unfreeze() at a place
 Unfreeze(place, t) == IF NO_UNFREEZE = place THEN cnt
                       ELSE IF FIX_UNFREEZE_ATOMIC THEN AndNot(cnt)
                       ELSE reg[t].x
-\* d_delete() found somebody else's reference and unfroze the count: it
-\* holds ->d_lock and the __d_drop() is still to come
-BusyDrop == dlock # NoTask /\ pc[dlock] = "x4" /\ reg[dlock].x # 1
-BusyHist(w) == IF BusyDrop THEN {w} ELSE {}
 
 (* ---- dget_not_dead() ---------------------------------------------------- *)
 (* entered at "g" with reg.gt where to go with the reference; without one    *)
@@ -346,8 +346,7 @@ Get(t) ==
     /\ bad' = bad \cup Touch(t)
     /\ hist' = Hist((IF pend THEN {"get_pending"} ELSE {})
                     \cup (IF ~ok /\ IsDead(cnt) THEN {"get_dead"} ELSE {})
-                    \cup (IF early THEN {"get_early"} ELSE {})
-                    \cup (IF ok THEN BusyHist("delete_busy_get") ELSE {}))
+                    \cup (IF early THEN {"get_early"} ELSE {}))
     /\ UNCHANGED <<dlock, ilock, d>>
     /\ MemStep(t)
 
@@ -374,7 +373,7 @@ GetSlow(t) ==
     /\ pc' = [pc EXCEPT ![t] = IF r.n = "t" THEN reg[t].gt ELSE IF r.n = "f" THEN GetFail(t) ELSE "gl"]
     /\ bad' = bad \cup Touch(t)
                   \cup (IF r.n = "f" /\ HashGet(t) /\ d.hashed THEN {"dead_hashed"} ELSE {})
-    /\ hist' = Hist(IF r.n = "t" THEN {"get_unfrozen"} \cup BusyHist("delete_busy_get") ELSE {})
+    /\ hist' = Hist(IF r.n = "t" THEN {"get_unfrozen"} ELSE {})
     /\ UNCHANGED <<dlock, ilock, d>>
     /\ MemStep(t)
 
@@ -539,7 +538,7 @@ PutDecQ(t) ==
     /\ reg' = [reg EXCEPT ![t].fl = @ /\ nxt = "ph", ![t].fr = @ /\ nxt = "ph"]
     /\ pc' = [pc EXCEPT ![t] = nxt]
     /\ bad' = bad \cup Touch(t)
-    /\ hist' = Hist((IF IsFrozen(c) THEN {"put_frozen"} ELSE BusyHist("delete_busy_put"))
+    /\ hist' = Hist((IF IsFrozen(c) THEN {"put_frozen"} ELSE {})
                     \cup (IF nxt = "ph" THEN {"put_early"} ELSE {}))
     /\ UNCHANGED <<dlock, ilock, d>>
     /\ MemStep(t)
@@ -563,7 +562,7 @@ PutDec(t) ==
                           ![t].rd = IF nxt = "next" THEN @ ELSE @ + G]
     /\ pc' = [pc EXCEPT ![t] = nxt]
     /\ bad' = bad \cup Touch(t)
-    /\ hist' = Hist(IF IsFrozen(c) THEN {"put_frozen"} ELSE BusyHist("delete_busy_put"))
+    /\ hist' = Hist(IF IsFrozen(c) THEN {"put_frozen"} ELSE {})
     /\ UNCHANGED <<dlock, ilock, d, reg>>
     /\ MemStep(t)
 
@@ -622,7 +621,7 @@ PutLocked(t) ==
 
 \* !d_idle(dentry): somebody else has it or it is dead, spin_unlock()
 PutIdle(t) ==
-    LET idle == IF FIX_PUT_IDLE THEN cnt = 0 ELSE Refs(cnt) = 0 IN
+    LET idle == IF FIX_PUT_IDLE THEN Idle(cnt) ELSE Refs(cnt) = 0 IN
     /\ pc[t] = "pi"
     /\ dlock' = IF idle THEN dlock ELSE NoTask
     /\ pc' = [pc EXCEPT ![t] = IF idle THEN "pr" ELSE "next"]
@@ -972,7 +971,7 @@ Del1(t) ==
     /\ UNCHANGED <<cnt, dlock, d, reg, own, bad, hist>>
     /\ MemStep(t)
 
-\* spin_lock(&dentry->d_lock)
+\* d_lock_frozen(): spin_lock(&dentry->d_lock)
 Del2(t) ==
     /\ pc[t] = "x2"
     /\ dlock = NoTask
@@ -982,27 +981,18 @@ Del2(t) ==
     /\ UNCHANGED <<cnt, ilock, d, reg, own, hist>>
     /\ MemStep(t)
 
-\* d_count_freeze_if_one(): d_count_freeze()
+\* d_lock_frozen(): d_count_freeze()
 Del3(t) ==
     /\ pc[t] = "x3"
     /\ cnt' = IF FIX_DELETE_FREEZE THEN Or(cnt) ELSE cnt
     /\ reg' = [reg EXCEPT ![t].x = cnt]
-    /\ pc' = [pc EXCEPT ![t] = IF cnt = 1 \/ ~FIX_DELETE_FREEZE THEN "x4" ELSE "xu"]
+    /\ pc' = [pc EXCEPT ![t] = "x4"]
     /\ bad' = bad \cup Touch(t)
     /\ UNCHANGED <<dlock, ilock, d, own, hist>>
     /\ MemStep(t)
 
-\* d_count_freeze_if_one(): somebody else holds a reference, d_count_unfreeze()
-DelBusy(t) ==
-    /\ pc[t] = "xu"
-    /\ cnt' = Unfreeze("delete_busy", t)
-    /\ pc' = [pc EXCEPT ![t] = "x4"]
-    /\ bad' = bad \cup Touch(t)
-    /\ UNCHANGED <<dlock, ilock, d, reg, own, hist>>
-    /\ MemStep(t)
-
 \* the only user: __dentry_unlink_inode() turns it negative; else __d_drop(),
-\* with the count unfrozen
+\* with the count frozen as well
 Del4(t) ==
     LET sole == reg[t].x = 1 /\ d.pos IN
     /\ pc[t] = "x4"
@@ -1016,10 +1006,14 @@ Del4(t) ==
     /\ UNCHANGED <<cnt, dlock, ilock, reg>>
     /\ MemStep(t)
 
-\* the only user: d_count_unfreeze(), in d_delete() itself; the unlocks
+\* d_unlock_frozen(): d_count_unfreeze() and spin_unlock(), one call for
+\* the only user and one for a busy dentry; spin_unlock(&inode->i_lock).
+\* The count isn't dead here: whoever calls d_delete() holds a reference
 Del5(t) ==
     /\ pc[t] = "x5"
-    /\ cnt' = IF FIX_DELETE_FREEZE /\ reg[t].x = 1 THEN Unfreeze("delete", t) ELSE cnt
+    /\ cnt' = IF FIX_DELETE_FREEZE
+              THEN Unfreeze(IF reg[t].x = 1 THEN "delete" ELSE "delete_busy", t)
+              ELSE cnt
     /\ dlock' = NoTask
     /\ ilock' = NoTask
     /\ reg' = [reg EXCEPT ![t].x = 0]
@@ -1042,7 +1036,7 @@ Drop(t) ==
 
 \* ---- afs_unlink() ----
 
-\* spin_lock(&dentry->d_lock)
+\* d_lock_frozen(): spin_lock(&dentry->d_lock)
 Afs1(t) ==
     /\ pc[t] = "a1"
     /\ dlock = NoTask
@@ -1052,7 +1046,7 @@ Afs1(t) ==
     /\ UNCHANGED <<cnt, ilock, d, reg, own, hist>>
     /\ MemStep(t)
 
-\* d_count_freeze_if_one(): d_count_freeze()
+\* d_lock_frozen(): d_count_freeze()
 Afs2(t) ==
     /\ pc[t] = "a2"
     /\ cnt' = IF FIX_AFS_FREEZE THEN Or(cnt) ELSE cnt
@@ -1062,9 +1056,9 @@ Afs2(t) ==
     /\ UNCHANGED <<dlock, ilock, d, own, hist>>
     /\ MemStep(t)
 
-\* not the only user: the silly rename; else __d_drop()
+\* more than one: the silly rename; else the only user: __d_drop()
 Afs3(t) ==
-    LET sole == reg[t].x = 1 IN
+    LET sole == reg[t].x \in {0, 1} IN
     /\ pc[t] = "a3"
     /\ d' = IF sole THEN [d EXCEPT !.hashed = FALSE, !.seq = IF d.hashed THEN @ + 1 ELSE @,
                                    !.sseq = IF d.hashed THEN d.seq + 1 ELSE @]
@@ -1075,12 +1069,12 @@ Afs3(t) ==
     /\ UNCHANGED <<cnt, dlock, ilock, reg, own>>
     /\ MemStep(t)
 
-\* d_count_unfreeze(), for a busy dentry the one of
-\* d_count_freeze_if_one(); spin_unlock()
+\* d_unlock_frozen(): d_count_unfreeze() and spin_unlock(), one call for a
+\* busy dentry and one for the only user
 Afs4(t) ==
     /\ pc[t] = "a4"
     /\ cnt' = IF FIX_AFS_FREEZE
-              THEN Unfreeze(IF reg[t].x = 1 THEN "afs" ELSE "afs_busy", t)
+              THEN Unfreeze(IF reg[t].x \in {0, 1} THEN "afs" ELSE "afs_busy", t)
               ELSE cnt
     /\ dlock' = NoTask
     /\ reg' = [reg EXCEPT ![t].x = 0]
@@ -1183,7 +1177,7 @@ Col2(t) ==
 \* __move_to_shrink_list(): d_idle(), a second look at a count that ->d_lock
 \* doesn't keep still, and not on a shrink list yet; spin_unlock()
 ColMove(t) ==
-    LET move == cnt = 0 /\ d.lru # "shrink" IN
+    LET move == Idle(cnt) /\ d.lru # "shrink" IN
     /\ pc[t] = "cm"
     /\ d' = IF move THEN [d EXCEPT !.lru = "shrink", !.shr = t] ELSE d
     /\ dlock' = NoTask
@@ -1216,7 +1210,7 @@ Col4(t) ==
 \* __move_to_shrink_list() with its own look; what it doesn't move is the
 \* victim: rcu_read_lock(); spin_unlock()
 ColVictim(t) ==
-    LET move == cnt = 0 /\ d.lru # "shrink" IN
+    LET move == Idle(cnt) /\ d.lru # "shrink" IN
     /\ pc[t] = "cn"
     /\ d' = IF move THEN [d EXCEPT !.lru = "shrink", !.shr = t] ELSE d
     /\ dlock' = NoTask
@@ -1349,7 +1343,7 @@ Prune2(t) ==
 
 \* not DCACHE_NORCU: __move_to_shrink_list(); the unlocks
 Prune3(t) ==
-    LET move == ~d.norcu /\ cnt = 0 /\ d.lru # "shrink" IN
+    LET move == ~d.norcu /\ Idle(cnt) /\ d.lru # "shrink" IN
     /\ pc[t] = "q3"
     /\ d' = IF move THEN [d EXCEPT !.lru = "shrink", !.shr = t] ELSE d
     /\ dlock' = NoTask
@@ -1411,8 +1405,8 @@ Lput1(t) ==
 \* !d_idle(parent): spin_unlock(); else finish_dput(): retain_dentry()
 Lput3(t) ==
     /\ pc[t] = "u3"
-    /\ dlock' = IF cnt = 0 THEN dlock ELSE NoTask
-    /\ pc' = [pc EXCEPT ![t] = IF cnt = 0 THEN "pr" ELSE "next"]
+    /\ dlock' = IF Idle(cnt) THEN dlock ELSE NoTask
+    /\ pc' = [pc EXCEPT ![t] = IF Idle(cnt) THEN "pr" ELSE "next"]
     /\ bad' = bad \cup Touch(t)
     /\ UNCHANGED <<cnt, ilock, d, reg, own, hist>>
     /\ MemStep(t)
@@ -1538,7 +1532,7 @@ Step(t) ==
     \/ KillDetach(t) \/ KillRelock(t) \/ KillUnlist(t)
     \/ ListLock(t) \/ ListDel(t)
     \/ Walk1(t) \/ Walk2(t) \/ Lookup1(t) \/ Lookup2(t) \/ Lookup3(t) \/ Dget(t)
-    \/ Del1(t) \/ Del2(t) \/ Del3(t) \/ DelBusy(t) \/ Del4(t) \/ Del5(t) \/ Drop(t)
+    \/ Del1(t) \/ Del2(t) \/ Del3(t) \/ Del4(t) \/ Del5(t) \/ Drop(t)
     \/ Afs1(t) \/ Afs2(t) \/ Afs3(t) \/ Afs4(t)
     \/ Lru1(t) \/ Lru2(t) \/ Lru3(t) \/ Lru4(t) \/ Lru5(t) \/ Lru6(t)
     \/ Col1(t) \/ Col2(t) \/ ColMove(t) \/ Col3(t) \/ Col4(t) \/ ColVictim(t) \/ Col5(t) \/ Col6(t)
@@ -1572,14 +1566,14 @@ PrioSpec == /\ Init /\ [][PrioNext]_vars
 Labels == {"next", "done", "sleep", "g", "gs", "gl", "gk", "gx", "gn", "n1", "n2", "n3",
            "p", "pq", "pw", "pf", "ph", "pb", "pl", "pi", "pr", "pn", "pm",
            "k1", "ku", "k3", "k4", "k5", "k6", "kd", "kx", "ky", "kz", "free", "sl", "sm",
-           "w1", "w2", "l1", "l2", "l3", "dg", "x1", "x2", "x3", "xu", "x4", "x5", "r1",
+           "w1", "w2", "l1", "l2", "l3", "dg", "x1", "x2", "x3", "x4", "x5", "r1",
            "a1", "a2", "a3", "a4", "s1", "s2", "s3", "s4", "s5", "s6",
            "c1", "c2", "cm", "c3", "c4", "cn", "c5", "c6", "c7", "i1", "i3", "i4", "j1", "j2", "j3",
            "q1", "q2", "q3", "t1", "t2", "y1", "u1", "u3", "v1", "v2", "v3", "ap1", "ap2", "e1",
            "e2"}
 \* where a task holds ->d_lock
 DLocked == {"gk", "n2", "n3", "pm", "pi", "pr", "k1", "ku", "k3", "k6", "kd", "kx", "kz", "sm",
-            "l3", "x3", "xu", "x4", "x5", "a2", "a3", "a4", "s2", "s3", "s4", "s5", "s6",
+            "l3", "x3", "x4", "x5", "a2", "a3", "a4", "s2", "s3", "s4", "s5", "s6",
             "c2", "cm", "c4", "cn", "c6", "j3", "q3", "u3", "v2", "v3"}
 
 TotalRefs == BaseRefs + own["T1"].refs + own["T2"].refs + own["T3"].refs + own["T4"].refs
@@ -1666,7 +1660,7 @@ Terminates == <>AllDone
 
 \* a count is only frozen by whoever holds ->d_lock, and unfrozen before the
 \* lock is dropped
-FrozenAt == {"kd", "k3", "ku", "xu", "x4", "x5", "a3", "a4", "s4", "s5"}
+FrozenAt == {"kd", "k3", "ku", "x4", "x5", "a3", "a4", "s4", "s5"}
 FreezeHeld == IsFrozen(cnt) => dlock # NoTask /\ pc[dlock] \in FrozenAt
 
 \* witnesses (TRACK_HIST): violated when the case is reached
@@ -1689,8 +1683,6 @@ NoWalkOk == "walk_ok" \notin hist
 NoWalkRetry == "walk_retry" \notin hist
 NoDeleteSole == "delete_sole" \notin hist
 NoDeleteBusy == "delete_busy" \notin hist
-NoDeleteBusyGet == "delete_busy_get" \notin hist
-NoDeleteBusyPut == "delete_busy_put" \notin hist
 NoAfsSole == "afs_sole" \notin hist
 NoAfsBusy == "afs_busy" \notin hist
 NoLruIsolate == "lru_isolate" \notin hist

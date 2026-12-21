@@ -1,7 +1,7 @@
 C DREF-U5-delete-busy-walk+mb+rel
 
 (*
- * Expected: Sometimes
+ * Expected: Never
  *
  * DREF-U5 with the unfreeze as atomic_long_fetch_andnot_release().
  *)
@@ -46,11 +46,9 @@ P1(atomic_t *cnt, int *seq, spinlock_t *dl)
 	spin_lock(dl);
 	r0 = atomic_fetch_or(-128, cnt);
 	if (r0 != 1) {
-		r1 = atomic_fetch_andnot_release(-128, cnt);
 		WRITE_ONCE(*seq, 2);
-	} else {
-		r1 = atomic_fetch_andnot_release(-128, cnt);
 	}
+	r1 = atomic_fetch_andnot_release(-128, cnt);
 	spin_unlock(dl);
 }
 

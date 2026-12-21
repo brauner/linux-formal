@@ -5,9 +5,9 @@ tasks: T1 mv, T2 ga
   3 Move1      T1 Q[2 L=T1 R/R q hashed seq=0 lru R own] rl=T1 | T1=m2(ABPQ) T2=g0(A)
   4 Move2      T1 P[2 L=T1 R/R p hashed seq=0 lru R own] rl=T1 | T1=m3(ABPQ) T2=g0(A)
   5 Move3      T1 A[2 L=T1 P/P a hashed seq=0 lru R own] rl=T1 | T1=m4(ABPQ) T2=g0(A)
-  6 Parent0    T2  rl=T1 | T1=m4(ABPQ) T2=g1(A)*
-  7 Move4      T1 B[1 L=T1 Q/Q b hashed seq=0 lru R own] rl=T1 | T1=m5(ABPQ) T2=g1(A)*
-  8 Parent1    T2  rl=T1 | T1=m5(ABPQ) T2=g(A)*
-  9 Get        T2 P[3 L=T1 R/R p hashed seq=0 lru R own] rl=T1 | T1=m5(ABPQ) T2=g3(AP)*
- 10 Move5      T1 A[2 L=T1 P/P a hashed seq=1 lru R own] B[1 L=T1 Q/Q b hashed seq=1 lru R own] rl=T1 | T1=m6(ABPQ) T2=g3(AP)*
+  6 Move4      T1 B[1 L=T1 Q/Q b hashed seq=0 lru R own] rl=T1 | T1=m5(ABPQ) T2=g0(A)
+  7 Parent0    T2  rl=T1 | T1=m5(ABPQ) T2=g1(A)*
+  8 Move5      T1 A[2 L=T1 P/P a hashed seq=1 lru R own] B[1 L=T1 Q/Q b hashed seq=1 lru R own] rl=T1 | T1=m6(ABPQ) T2=g1(A)*
+  9 Parent1    T2  rl=T1 | T1=m6(ABPQ) T2=g(A)*
+ 10 Get        T2 P[3 L=T1 R/R p hashed seq=0 lru R own] rl=T1 | T1=m6(ABPQ) T2=g3(AP)*
  11 Parent3    T2  rl=T1 | T1=m6(ABPQ) T2=dp(AP)

@@ -13,11 +13,11 @@ tasks: T1 pa, T2 wpa
  11 Walk3      T2  | T1=k3() T2=w4()*
  12 Walk4      T2  | T1=k3() T2=w6()*
  13 Kill3      T1 A[DEAD L=T1 P/P a unhashed seq=2 - R own] | T1=k4() T2=w6()*
- 14 Walk6      T2  | T1=k4() T2=g()*
- 15 Get        T2 P[2 R/R p hashed seq=0 lru R own] | T1=k4() T2=w8(P)*
- 16 Walk8      T2  | T1=k4() T2=g(P)*
- 17 Get        T2  | T1=k4() T2=gs(P)*
- 18 Kill4      T1 A[DEAD P/P a unhashed seq=4 - R neg] | T1=k5() T2=gs(P)*
+ 14 Kill4      T1 A[DEAD P/P a unhashed seq=4 - R neg] | T1=k5() T2=w6()*
+ 15 Walk6      T2  | T1=k5() T2=g()*
+ 16 Get        T2 P[2 R/R p hashed seq=0 lru R own] | T1=k5() T2=w8(P)*
+ 17 Walk8      T2  | T1=k5() T2=g(P)*
+ 18 Get        T2  | T1=k5() T2=gs(P)*
  19 GetSlow    T2  | T1=k5() T2=gl(P)*
  20 GetLock    T2 A[DEAD L=T2 P/P a unhashed seq=4 - R neg] | T1=k5() T2=gk(P)*
  21 GetLocked  T2 A[DEAD P/P a unhashed seq=4 - R neg] | T1=k5() T2=wb(P)*

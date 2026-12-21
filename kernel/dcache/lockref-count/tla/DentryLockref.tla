@@ -1272,14 +1272,14 @@ PrioSpec == /\ Init /\ [][PrioNext]_vars
 Labels == {"next", "done", "sleep", "g", "gs", "gl", "gk", "gx", "gn", "n1", "n2", "n3",
            "p", "pq", "pw", "pf", "ph", "pb", "pl", "pi", "pr", "pn", "pm",
            "k1", "ku", "k3", "k4", "k5", "k6", "kd", "kx", "ky", "kz", "free", "sl", "sm",
-           "w1", "w2", "l1", "l2", "l3", "dg", "x1", "x2", "x3", "xu", "x4", "x5", "r1",
+           "w1", "w2", "l1", "l2", "l3", "dg", "x1", "x2", "x3", "x4", "x5", "r1",
            "a1", "a2", "a3", "a4", "s1", "s2", "s3", "s4", "s5", "s6",
            "c1", "c2", "cm", "c3", "c4", "cn", "c5", "c6", "c7", "i1", "i3", "i4", "j1", "j2", "j3",
            "q1", "q2", "q3", "t1", "t2", "y1", "u1", "u3", "v1", "v2", "v3", "ap1", "ap2", "e1",
            "e2"}
 \* where a task holds ->d_lock
 DLocked == {"gk", "n2", "n3", "pm", "pi", "pr", "k1", "ku", "k3", "k6", "kd", "kx", "kz", "sm",
-            "l3", "x3", "xu", "x4", "x5", "a2", "a3", "a4", "s2", "s3", "s4", "s5", "s6",
+            "l3", "x3", "x4", "x5", "a2", "a3", "a4", "s2", "s3", "s4", "s5", "s6",
             "c2", "cm", "c4", "cn", "c6", "j3", "q3", "u3", "v2", "v3"}
 
 TotalRefs == BaseRefs + own["T1"].refs + own["T2"].refs + own["T3"].refs + own["T4"].refs

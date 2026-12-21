@@ -6,34 +6,38 @@ C DREF-A4-tree-work-freeze
  * The last dput() against fuse_dentry_tree_work(), as the series has
  * it.
  *
- * P1 is the work that evicts stale dentries: ->d_lock,
- * d_count_freeze(), DCACHE_OP_DELETE set in ->d_flags,
- * d_count_unfreeze(), and then __move_to_shrink_list(), which looks at
- * the count with d_idle().  A dentry that somebody holds is left to the
- * dput() that drops the last reference: with DCACHE_OP_DELETE set the
- * lockless retain_dentry() doesn't keep it.
+ * P1 is the work that evicts stale dentries: d_lock_frozen() takes
+ * ->d_lock and freezes the count, DCACHE_OP_DELETE is set in
+ * ->d_flags, __move_to_shrink_list() looks at the count with d_idle(),
+ * which masks the frozen bit, and d_unlock_frozen() unfreezes and
+ * unlocks.  A dentry that somebody holds is left to the dput() that
+ * drops the last reference: with DCACHE_OP_DELETE set the lockless
+ * retain_dentry() doesn't keep it.
  *
  * P0 is that dput(): atomic_long_dec_return_release(), and for zero
  * the smp_rmb() of retain_dentry() and its read of ->d_flags.  A
  * decrement that returns the frozen bit goes for ->d_lock.
  *
- * Bad outcome: P1 finds the dentry in use (1:r0=1) and P0 doesn't see
- * the flag, neither without the lock (0:r0=0, 0:r1=0) nor with it
- * (0:r2=0): a dentry that was to be evicted stays.
+ * Bad outcome: P1 finds the dentry in use (1:r0=-127, a count that is
+ * frozen with one reference) and P0 doesn't see the flag, neither
+ * without the lock (0:r0=0, 0:r1=0) nor with it (0:r2=0): a dentry
+ * that was to be evicted stays.
  *
- * The store is between the freeze and the unfreeze, as it is in
- * dentry_lru_isolate() (DREF-A3): a decrement that reads the count
- * that the unfreeze wrote sees the flag.  Without the freeze nothing
+ * The store and the look are both between the freeze and the
+ * unfreeze.  A decrement that the look doesn't see lands on the frozen
+ * count and goes for ->d_lock, or it reads the count that the unfreeze
+ * wrote and sees the flag, as in DREF-A3.  Without the freeze nothing
  * orders the store before the look (DREF-A4m).
  *
- * Code (fs/fuse/dir.c at ff6c985a246d):
- *     185   d_count_freeze(fd->dentry);
- *     186   fd->dentry->d_flags |= DCACHE_OP_DELETE;
- *     187   d_count_unfreeze(fd->dentry);
- *     188   __move_to_shrink_list(fd->dentry, &dispose);
+ * Code (fs/fuse/dir.c at 686ae35a64aa):
+ *     177   d_lock_frozen(fd->dentry);
+ *     179   fd->dentry->d_flags |= DCACHE_OP_DELETE;
+ *     180   __move_to_shrink_list(fd->dentry, &dispose);
+ *     181   d_unlock_frozen(fd->dentry);
  * fs/dcache.c:
- *    1310   if (likely(d_idle(dentry) &&
- *    1079   if (unlikely(d_flags & DCACHE_OP_DELETE)) {
+ *    1311   if (likely(d_idle(dentry) &&
+ *     457   return !(atomic_long_read(&dentry->__d_count) & ~D_COUNT_FROZEN);
+ *    1080   if (unlikely(d_flags & DCACHE_OP_DELETE)) {
  *)
 
 {
@@ -71,9 +75,9 @@ P1(atomic_t *cnt, int *flags, spinlock_t *dl)
 	spin_lock(dl);
 	r1 = atomic_fetch_or(-128, cnt);
 	WRITE_ONCE(*flags, 1);
-	r2 = atomic_fetch_andnot(-128, cnt);
 	r0 = atomic_read(cnt);
+	r2 = atomic_fetch_andnot(-128, cnt);
 	spin_unlock(dl);
 }
 
-exists (1:r0=1 /\ ((0:r0=0 /\ 0:r1=0) \/ 0:r2=0))
+exists (1:r0=-127 /\ ((0:r0=0 /\ 0:r1=0) \/ 0:r2=0))

@@ -1,14 +1,15 @@
 Test DREF-A4-tree-work-freeze+rlx+rel Allowed
-States 4
-0:r0=-128; 0:r1=-9; 0:r2=1; 1:r0=0;
-0:r0=0; 0:r1=0; 0:r2=-9; 1:r0=0;
-0:r0=0; 0:r1=1; 0:r2=-9; 1:r0=0;
-0:r0=0; 0:r1=1; 0:r2=-9; 1:r0=1;
+States 5
+0:r0=-128; 0:r1=-9; 0:r2=1; 1:r0=-128;
+0:r0=-128; 0:r1=-9; 0:r2=1; 1:r0=-127;
+0:r0=0; 0:r1=0; 0:r2=-9; 1:r0=-128;
+0:r0=0; 0:r1=1; 0:r2=-9; 1:r0=-128;
+0:r0=0; 0:r1=1; 0:r2=-9; 1:r0=-127;
 No
 Witnesses
 Positive: 0 Negative: 5
-Condition exists (1:r0=1 /\ (0:r0=0 /\ 0:r1=0 \/ 0:r2=0))
+Condition exists (1:r0=-127 /\ (0:r0=0 /\ 0:r1=0 \/ 0:r2=0))
 Observation DREF-A4-tree-work-freeze+rlx+rel Never 0 5
-Time DREF-A4-tree-work-freeze+rlx+rel 0.15
-Hash=292e4611e8d8268f4cdc0632be4ea2c8
+Time DREF-A4-tree-work-freeze+rlx+rel 0.08
+Hash=5d0d2e59a111c945a5793ccdf6d82474
 

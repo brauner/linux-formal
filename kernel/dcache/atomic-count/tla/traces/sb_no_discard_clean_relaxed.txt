@@ -5,9 +5,9 @@ tasks: T1 discard, T2 put
   3 Discard1    T1 cnt=2    dl=T1 il=-  HP - R-- seq=0         live       T1=v2(1)v T2=next(1)v
   4 Discard2    T1 cnt=1    dl=T1 il=-  HP - R-- seq=0         live       T1=v3(0) T2=next(1)v
   5 Dispatch    T2 cnt=1    dl=T1 il=-  HP - R-- seq=0         live       T1=v3(0) T2=p(1)v
-  6 PutPeek     T2 cnt=1    dl=T1 il=-  HP - R-- seq=0         live       T1=v3(0) T2=pq(1)*v
-  7 PutDecQ     T2 cnt=0    dl=T1 il=-  HP - R-- seq=0         live       T1=v3(0) T2=ph(0)*
-  8 Discard3    T1 cnt=0    dl=-  il=-  HP - R-- seq=0         live       T1=next(0) T2=ph(0)*
-  9 Dispatch    T1 cnt=0    dl=-  il=-  HP - R-- seq=0         live       T1=done(0) T2=ph(0)*
- 10 PutHashed   T2 cnt=0    dl=-  il=-  HP - R-- seq=0         live       T1=done(0) T2=next(0)
+  6 PutDec      T2 cnt=0    dl=T1 il=-  HP - R-- seq=0         live       T1=v3(0) T2=pf(0)*
+  7 PutFlags    T2 cnt=0    dl=T1 il=-  HP - R-- seq=0         live       T1=v3(0) T2=ph(0)*
+  8 PutHashed   T2 cnt=0    dl=T1 il=-  HP - R-- seq=0         live       T1=v3(0) T2=next(0)
+  9 Discard3    T1 cnt=0    dl=-  il=-  HP - R-- seq=0         live       T1=next(0) T2=next(0)
+ 10 Dispatch    T1 cnt=0    dl=-  il=-  HP - R-- seq=0         live       T1=done(0) T2=next(0)
  11 Dispatch    T2 cnt=0    dl=-  il=-  HP - R-- seq=0         live       T1=done(0) T2=done(0)

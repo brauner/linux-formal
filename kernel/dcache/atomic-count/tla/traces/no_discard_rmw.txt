@@ -6,6 +6,6 @@ tasks: T1 discard, T2 put
   4 Dispatch    T2 cnt=2    dl=T1 il=-  HP - R-- seq=0         live       T1=v2(1)v T2=p(1)v
   5 PutDec      T2 cnt=1    dl=T1 il=-  HP - R-- seq=0         live       T1=v2(1)v T2=next(0)
   6 Discard2    T1 cnt=0    dl=T1 il=-  HP - R-- seq=0         live       T1=v3(0) T2=next(0)
-  7 Dispatch    T2 cnt=0    dl=T1 il=-  HP - R-- seq=0         live       T1=v3(0) T2=done(0)
-  8 Discard3    T1 cnt=0    dl=-  il=-  HP - R-- seq=0         live       T1=next(0) T2=done(0)
+  7 Discard3    T1 cnt=0    dl=-  il=-  HP - R-- seq=0         live       T1=next(0) T2=next(0)
+  8 Dispatch    T2 cnt=0    dl=-  il=-  HP - R-- seq=0         live       T1=next(0) T2=done(0)
   9 Dispatch    T1 cnt=0    dl=-  il=-  HP - R-- seq=0         live       T1=done(0) T2=done(0)

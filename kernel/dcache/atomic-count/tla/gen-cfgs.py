@@ -307,8 +307,6 @@ WITNESSES = {
     "witness_walk_retry":     ("delete", "NoWalkRetry"),
     "witness_delete_sole":    ("delete", "NoDeleteSole"),
     "witness_delete_busy":    ("delete", "NoDeleteBusy"),
-    "witness_delete_busy_get": ("delete_lookup", "NoDeleteBusyGet"),
-    "witness_delete_busy_put": ("aliash", "NoDeleteBusyPut"),
     "witness_afs_sole":       ("afs", "NoAfsSole"),
     "witness_afs_busy":       ("afs", "NoAfsBusy"),
     "witness_lru_isolate":    ("lru", "NoLruIsolate"),

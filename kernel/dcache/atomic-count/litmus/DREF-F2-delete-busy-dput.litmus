@@ -6,10 +6,11 @@ C DREF-F2-delete-busy-dput
  * d_delete() of a dentry that somebody else holds, against the last
  * dput() of that somebody.
  *
- * P1 is d_delete() by a holder: ->d_lock, d_count_freeze_if_one()
- * freezes the count, finds two (1:r0=2) and unfreezes it, so the dentry
- * is only taken off the hash: __d_drop(), unlock.  Later P1 drops its
- * own reference.  P0 is the dput() of the other holder.
+ * P1 is d_delete() by a holder: d_lock_frozen() takes ->d_lock,
+ * freezes the count and returns two (1:r0=2), so the dentry is only
+ * taken off the hash: __d_drop() under the frozen count, and
+ * d_unlock_frozen() unfreezes and unlocks.  Later P1 drops its own
+ * reference.  P0 is the dput() of the other holder.
  *
  * Bad outcome: P0's decrement is the last one (0:r0=0) and it still
  * finds the dentry hashed (0:r1=1).
@@ -17,16 +18,14 @@ C DREF-F2-delete-busy-dput
  * P0's decrement can only be the last one behind P1's, because P1 holds
  * a reference while it is in d_delete().  So what orders the unhashing
  * for P0 is P1's own release decrement, and the smp_wmb() of
- * write_seqcount_invalidate(), as in DREF-R1.  The unfreeze plays no
- * part: it comes in front of the unhashing, and a decrement that reads
- * the count that the unfreeze wrote isn't the last one (DREF-F2m).
+ * write_seqcount_invalidate(), as in DREF-R1.  The ordering of the
+ * unfreeze plays no part: a decrement that reads the count that the
+ * unfreeze wrote isn't the last one (DREF-F2m).
  *
- * Code (fs/dcache.c at ff6c985a246d):
- *    3101   if (d_count_freeze_if_one(dentry)) {
- *    3111   __d_drop(dentry);
- * include/linux/dcache.h:
- *     538   if (d_count_freeze(dentry) == 1)
- *     540   d_count_unfreeze(dentry);
+ * Code (fs/dcache.c at 686ae35a64aa):
+ *    3101   if (d_lock_frozen(dentry) == 1) {
+ *    3110   __d_drop(dentry);
+ *    3111   d_unlock_frozen(dentry);
  *)
 
 {
@@ -54,13 +53,11 @@ P1(atomic_t *cnt, int *hashed, int *seq, spinlock_t *dl)
 	spin_lock(dl);
 	r0 = atomic_fetch_or(-128, cnt);
 	if (r0 != 1) {
-		r1 = atomic_fetch_andnot(-128, cnt);
 		WRITE_ONCE(*hashed, 0);
 		smp_wmb();
 		WRITE_ONCE(*seq, 2);
-	} else {
-		r1 = atomic_fetch_andnot(-128, cnt);
 	}
+	r1 = atomic_fetch_andnot(-128, cnt);
 	spin_unlock(dl);
 	r2 = atomic_dec_return_release(cnt);
 }

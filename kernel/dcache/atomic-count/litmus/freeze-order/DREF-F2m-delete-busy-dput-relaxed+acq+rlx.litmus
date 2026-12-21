@@ -33,13 +33,11 @@ P1(atomic_t *cnt, int *hashed, int *seq, spinlock_t *dl)
 	spin_lock(dl);
 	r0 = atomic_fetch_or_acquire(-128, cnt);
 	if (r0 != 1) {
-		r1 = atomic_fetch_andnot_relaxed(-128, cnt);
 		WRITE_ONCE(*hashed, 0);
 		smp_wmb();
 		WRITE_ONCE(*seq, 2);
-	} else {
-		r1 = atomic_fetch_andnot_relaxed(-128, cnt);
 	}
+	r1 = atomic_fetch_andnot_relaxed(-128, cnt);
 	spin_unlock(dl);
 	r2 = atomic_dec_return_release(cnt);
 }

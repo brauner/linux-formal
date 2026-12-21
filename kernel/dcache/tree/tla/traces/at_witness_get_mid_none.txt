@@ -7,7 +7,7 @@ tasks: T1 mv, T2 wpa
   5 Move3      T1 A[1 L=T1 P/P a hashed seq=0 lru R own] rl=T1 | T1=m4(ABPQ) T2=w0()
   6 Move4      T1 B[1 L=T1 Q/Q b hashed seq=0 lru R own] rl=T1 | T1=m5(ABPQ) T2=w0()
   7 Move5      T1 A[1 L=T1 P/P a hashed seq=1 lru R own] B[1 L=T1 Q/Q b hashed seq=1 lru R own] rl=T1 | T1=m6(ABPQ) T2=w0()
-  8 Walk0      T2  rl=T1 | T1=m6(ABPQ) T2=w1()*
-  9 Move6      T1 A[1 L=T1 Q/P b off seq=1 lru R own] B[1 L=T1 Q/Q b unhashed seq=1 lru R own] rl=T1 | T1=m9(ABPQ) T2=w1()*
+  8 Move6      T1 A[1 L=T1 Q/P b off seq=1 lru R own] B[1 L=T1 Q/Q b unhashed seq=1 lru R own] rl=T1 | T1=m9(ABPQ) T2=w0()
+  9 Walk0      T2  rl=T1 | T1=m9(ABPQ) T2=w1()*
  10 Walk1      T2  rl=T1 | T1=m9(ABPQ) T2=g()*
  11 Get        T2 P[3 L=T1 R/R p hashed seq=0 lru R own] rl=T1 | T1=m9(ABPQ) T2=wn(P)*

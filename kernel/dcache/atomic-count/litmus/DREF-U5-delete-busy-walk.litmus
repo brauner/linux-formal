@@ -1,36 +1,35 @@
 C DREF-U5-delete-busy-walk
 
 (*
- * Expected: Sometimes
+ * Expected: Never
  *
- * A get against d_delete() of a dentry that somebody else holds.
+ * A get against d_delete() of a dentry that somebody else holds, as
+ * the series has it.
  *
- * P1 is d_delete() by a holder: ->d_lock, d_count_freeze_if_one()
- * freezes the count, finds two (1:r0=2) and unfreezes it, and only then
- * the dentry is taken off the hash: __d_drop() (the write to ->d_seq
- * stands for all of it), spin_unlock().
+ * P1 is d_delete() by a holder: d_lock_frozen() takes ->d_lock,
+ * freezes the count and returns two (1:r0=2), so the dentry is only
+ * taken off the hash: __d_drop() under the frozen count (the write to
+ * ->d_seq stands for all of it), and d_unlock_frozen() unfreezes and
+ * unlocks.
  *
  * P0 is the walk of DREF-U1 for a count of two.
  *
- * Outcome: P1 didn't count P0's increment (1:r0=2) and P0's second look
- * at ->d_seq is the first one (0:r0=0, 0:r4=0): the walk goes on with
- * its reference although the dentry is off the hash.
+ * Bad outcome: P1 didn't count P0's increment (1:r0=2) and P0's second
+ * look at ->d_seq is the first one (0:r0=0, 0:r4=0): the walk goes on
+ * with its reference although the dentry is off the hash.
  *
- * Nothing forbids it.  P0 read the count that the unfreeze wrote, and
- * the store to ->d_seq comes behind the unfreeze.  It is as good as the
- * walk that took its reference before d_delete() came: the dentry stays
- * positive, and d_delete() went by nothing but that the count wasn't
- * one.  With __d_drop() under the frozen count the walk failed its
- * check (DREF-U5o).  Nothing relied on that: d_delete() doesn't look at
- * the count again.
+ * The store to ->d_seq is in front of the fully ordered unfreeze, and
+ * a walk that read the count that the unfreeze wrote sees it, as in
+ * DREF-U1.  Nothing relies on that here: the dentry stays positive,
+ * and d_delete() went by nothing but that the count wasn't one.  With
+ * the unfreeze in front of __d_drop() the walk gets through
+ * (DREF-U5o).
  *
- * Code (fs/dcache.c at ff6c985a246d):
- *    3101   if (d_count_freeze_if_one(dentry)) {
- *    3111   __d_drop(dentry);
- *     514   if (atomic_long_read(&dentry->__d_count) >= 0)
- * include/linux/dcache.h:
- *     538   if (d_count_freeze(dentry) == 1)
- *     540   d_count_unfreeze(dentry);
+ * Code (fs/dcache.c at 686ae35a64aa):
+ *    3101   if (d_lock_frozen(dentry) == 1) {
+ *    3110   __d_drop(dentry);
+ *    3111   d_unlock_frozen(dentry);
+ *     515   if (atomic_long_read(&dentry->__d_count) >= 0)
  * fs/namei.c:
  *     886   if (unlikely(!dget_not_dead(path->dentry))) {
  *     890   return !read_seqcount_retry(&path->dentry->d_seq, seq);
@@ -76,11 +75,9 @@ P1(atomic_t *cnt, int *seq, spinlock_t *dl)
 	spin_lock(dl);
 	r0 = atomic_fetch_or(-128, cnt);
 	if (r0 != 1) {
-		r1 = atomic_fetch_andnot(-128, cnt);
 		WRITE_ONCE(*seq, 2);
-	} else {
-		r1 = atomic_fetch_andnot(-128, cnt);
 	}
+	r1 = atomic_fetch_andnot(-128, cnt);
 	spin_unlock(dl);
 }
 

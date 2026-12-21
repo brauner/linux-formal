@@ -1,8 +1,8 @@
 Invariant NoWalkRetry is violated.
 tasks: T1 mv, T2 wpa
   1 Initial       A[1 P/P a hashed seq=0 lru R own] B[1 Q/Q b hashed seq=0 lru R own] C[0 R/R c hashed seq=0 lru R own] P[2 R/R p hashed seq=0 lru R own] Q[2 R/R q hashed seq=0 lru R own] R[2 R/- / unhashed seq=0 - own] | T1=mv0(ABPQ) T2=w0()
-  2 Walk0      T2  | T1=mv0(ABPQ) T2=w1()*
-  3 MoveLock   T1  rl=T1 | T1=m1(ABPQ) T2=w1()*
+  2 MoveLock   T1  rl=T1 | T1=m1(ABPQ) T2=w0()
+  3 Walk0      T2  rl=T1 | T1=m1(ABPQ) T2=w1()*
   4 Move1      T1 Q[2 L=T1 R/R q hashed seq=0 lru R own] rl=T1 | T1=m2(ABPQ) T2=w1()*
   5 Walk1      T2  rl=T1 | T1=m2(ABPQ) T2=w2()*
   6 Walk2      T2  rl=T1 | T1=m2(ABPQ) T2=w3()*
@@ -10,8 +10,8 @@ tasks: T1 mv, T2 wpa
   8 Walk4      T2  rl=T1 | T1=m2(ABPQ) T2=w6()*
   9 Walk6      T2  rl=T1 | T1=m2(ABPQ) T2=g()*
  10 Get        T2 P[3 R/R p hashed seq=0 lru R own] rl=T1 | T1=m2(ABPQ) T2=w8(P)*
- 11 Walk8      T2  rl=T1 | T1=m2(ABPQ) T2=g(P)*
- 12 Move2      T1 P[3 L=T1 R/R p hashed seq=0 lru R own] rl=T1 | T1=m3(ABPQ) T2=g(P)*
+ 11 Move2      T1 P[3 L=T1 R/R p hashed seq=0 lru R own] rl=T1 | T1=m3(ABPQ) T2=w8(P)*
+ 12 Walk8      T2  rl=T1 | T1=m3(ABPQ) T2=g(P)*
  13 Get        T2 A[2 P/P a hashed seq=0 lru R own] rl=T1 | T1=m3(ABPQ) T2=w9(AP)*
  14 Move3      T1 A[2 L=T1 P/P a hashed seq=0 lru R own] rl=T1 | T1=m4(ABPQ) T2=w9(AP)*
  15 Move4      T1 B[1 L=T1 Q/Q b hashed seq=0 lru R own] rl=T1 | T1=m5(ABPQ) T2=w9(AP)*

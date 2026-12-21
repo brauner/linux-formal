@@ -3,12 +3,12 @@ C DREF-A4y-tree-work-store-freeze
 (*
  * Expected: Never
  *
- * DREF-A4m with the look as a freeze: d_count_freeze_if_zero() in
- * place of d_idle() in __move_to_shrink_list(), behind the store.
- * 1:r0 is what the freeze returned.  That is the order of DREF-A1.
- * The series freezes in fuse_dentry_tree_work() instead (DREF-A4).
+ * DREF-A4m with the look as a freeze behind the store.  1:r0 is what
+ * the freeze returned.  That is the order of DREF-A1, and the one
+ * __cifs_unlink() has (DREF-S2z).  The series has the store inside
+ * the frozen window instead (DREF-A4).
  *
- * Bad outcome: as in DREF-A4.
+ * Bad outcome: as in DREF-A4, with one for a dentry that is in use.
  *)
 
 {

@@ -4,7 +4,7 @@
 that moves them, looks them up, takes and drops references to them and
 kills them, and up to four tasks that run it. `COUNT` picks the count:
 `"lockref"` is the code at 64d0b2eb8742, `"atomic"` the series at
-ff6c985a246d. [`../README.md`](../README.md) says what the model is for
+686ae35a64aa. [`../README.md`](../README.md) says what the model is for
 and what it found.
 
 A step is one access to something that another task can see, or a
@@ -126,7 +126,7 @@ DCACHE_REFERENCED or off the LRU.
 `codemap.tsv` names the C code behind every step of `DentryTree.tla` and
 behind the operators the steps share: the file, the function, the part
 of it that the step does and its lines. A step has two sets of rows:
-those of model `atomic` are the series at ff6c985a246d, those of model
+those of model `atomic` are the series at 686ae35a64aa, those of model
 `lockref` the code at 64d0b2eb8742. Six steps are in the first set only,
 because only the atomic count has them: `GetSlow`, `GetLock`,
 `GetLocked`, `Kill1u`, `Lru3` and `SpliceFail`. Every row has a hash of

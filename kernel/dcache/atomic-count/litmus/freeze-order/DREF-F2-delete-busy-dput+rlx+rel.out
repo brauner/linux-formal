@@ -1,16 +1,15 @@
 Test DREF-F2-delete-busy-dput+rlx+rel Allowed
-States 6
+States 5
 0:r0=-127; 0:r1=0; 1:r0=2;
 0:r0=-127; 0:r1=1; 1:r0=2;
 0:r0=0; 0:r1=0; 1:r0=2;
 0:r0=1; 0:r1=0; 1:r0=2;
 0:r0=1; 0:r1=1; 1:r0=1;
-0:r0=1; 0:r1=1; 1:r0=2;
 No
 Witnesses
-Positive: 0 Negative: 6
+Positive: 0 Negative: 5
 Condition exists (1:r0=2 /\ 0:r0=0 /\ 0:r1=1)
-Observation DREF-F2-delete-busy-dput+rlx+rel Never 0 6
-Time DREF-F2-delete-busy-dput+rlx+rel 0.19
-Hash=2270b8526bfd45d2dcc7c6d9e7f0b5a5
+Observation DREF-F2-delete-busy-dput+rlx+rel Never 0 5
+Time DREF-F2-delete-busy-dput+rlx+rel 0.14
+Hash=88a7f43799153beab878827d9a22a45f
 

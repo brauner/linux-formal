@@ -4,9 +4,10 @@ C DREF-S1z-freeze-drop-walk
  * Expected: Never
  *
  * afs_rename() as the series has it: DREF-S1 with the look as a
- * freeze, in the order of afs_unlink().  P1 takes ->d_lock, freezes
- * the count, takes the dentry off the hash, unfreezes and drops the
- * lock.  It goes by what the freeze returned.
+ * freeze, in the order of afs_unlink().  P1 takes ->d_lock and freezes
+ * the count with d_lock_frozen(), takes the dentry off the hash, and
+ * unfreezes and drops the lock with d_unlock_frozen().  It goes by
+ * what d_lock_frozen() returned.
  *
  * P0's increment either comes before the freeze and is counted
  * (1:r0=3), or it lands on the frozen count, or it reads the count
@@ -20,11 +21,11 @@ C DREF-S1z-freeze-drop-walk
  * the unfreeze, before the store that unfreezes the count (DREF-S1zm is
  * with a relaxed unfreeze).  The ordering of the freeze plays no part.
  *
- * Code (fs/afs/dir.c at ff6c985a246d):
- *    2165   count = d_count_freeze(new_dentry);
- *    2167   __d_drop(new_dentry);
- *    2170   d_count_unfreeze(new_dentry);
- *    2173   if (count > 2) {
+ * Code (fs/afs/dir.c at 686ae35a64aa):
+ *    2162   count = d_lock_frozen(new_dentry);
+ *    2164   __d_drop(new_dentry);
+ *    2167   d_unlock_frozen(new_dentry);
+ *    2169   if (count > 2) {
  *)
 
 {

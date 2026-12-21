@@ -16,15 +16,16 @@ C DREF-F3-freeze-busy-get
  *
  * No ordering is involved.  The freeze, the unfreeze and the increment
  * are read-modify-writes of one word, and P0 only takes the lock
- * because of what its increment read.  d_count_freeze_if_one() is the
- * same for a dentry that somebody else holds, with one reference more.
+ * because of what its increment read.  d_lock_frozen() and
+ * d_unlock_frozen() of a dentry that somebody else holds are the same
+ * with one reference more.
  *
- * Code (fs/dcache.c at ff6c985a246d):
- *     917   if (unlikely(!d_count_freeze_if_zero(dentry))) {
- *     474   count = atomic_long_fetch_or(D_COUNT_FROZEN, &dentry->__d_count);
- *     477   if (count > 0)
- *     478   d_count_unfreeze(dentry);
- *     514   if (atomic_long_read(&dentry->__d_count) >= 0)
+ * Code (fs/dcache.c at 686ae35a64aa):
+ *     918   if (unlikely(!d_count_freeze_if_zero(dentry))) {
+ *     475   count = atomic_long_fetch_or(D_COUNT_FROZEN, &dentry->__d_count);
+ *     478   if (count > 0)
+ *     479   d_count_unfreeze(dentry);
+ *     515   if (atomic_long_read(&dentry->__d_count) >= 0)
  *)
 
 {

@@ -7,6 +7,5 @@ tasks: T1 walk, T2 del
   5 Dispatch    T2 cnt=2    dl=-  il=-  HP lru R-- seq=0       live       T1=w2(1)* T2=x1(1)v
   6 Del1        T2 cnt=2    dl=-  il=T2 HP lru R-- seq=0       live       T1=w2(1)* T2=x2(1)v
   7 Del2        T2 cnt=2    dl=T2 il=T2 HP lru R-- seq=0       live       T1=w2(1)* T2=x3(1)v
-  8 Del3        T2 cnt=-30  dl=T2 il=T2 HP lru R-- seq=0       live       T1=w2(1)* T2=xu(1)v
-  9 DelBusy     T2 cnt=2    dl=T2 il=T2 HP lru R-- seq=0       live       T1=w2(1)* T2=x4(1)v
- 10 Del4        T2 cnt=2    dl=T2 il=T2 -P lru R-- seq=1       live       T1=w2(1)* T2=x5(1)v
+  8 Del3        T2 cnt=-30  dl=T2 il=T2 HP lru R-- seq=0       live       T1=w2(1)* T2=x4(1)v
+  9 Del4        T2 cnt=-30  dl=T2 il=T2 -P lru R-- seq=1       live       T1=w2(1)* T2=x5(1)v

@@ -1,37 +1,38 @@
 # codemap.tsv: the C code behind each step and operator of the model, see README.md (The code map).
-# atomic: ff6c985a246d
-# switch: a20c78d55c6e
+# atomic: 686ae35a64aa
+# switch: 001a5c4098bf
 # cas: 1f924564b62b
 step	model	file	function	part	lines	hash
-Init	atomic	fs/dcache.c	__d_init	the count of a new dentry is one	2192-2192	2c522779924b1e2e
+Init	atomic	fs/dcache.c	__d_init	the count of a new dentry is one	2193-2193	2c522779924b1e2e
 Init	atomic	-	-	the dentry at the start (Inits) and who holds what	-	-
 Program	atomic	-	-	what the tasks do, one operation after the other	-	-
 Dispatch	atomic	-	-	the next operation of a task	-	-
-FROZEN	atomic	include/linux/dcache.h	D_COUNT_FROZEN		411-411	aab267b4bb9723d3
+FROZEN	atomic	include/linux/dcache.h	D_COUNT_FROZEN		411-411	85babcb2f994b377
 DEAD	atomic	include/linux/dcache.h	D_COUNT_DEAD		413-413	f543775abea1bb45
 DeadLo	atomic	include/linux/dcache.h	D_COUNT_DEAD_MIN		412-412	cdcb885d4ab4af1a
 DeadHi	atomic	include/linux/dcache.h	D_COUNT_DEAD_MAX	one below DeadHi	414-414	fb2a4ed51f8fe6e5
 IsFrozen	atomic	include/linux/dcache.h	__d_count_frozen		416-419	b888476f2aff0c7a
 IsDead	atomic	include/linux/dcache.h	__d_count_dead		421-424	0e923781a712c6f4
 IsDead	atomic	include/linux/dcache.h	d_dead		458-461	6d8495ef11250b8b
-Refs	atomic	include/linux/dcache.h	d_count		437-446	84f40ca3dd88d3d8
-Or	atomic	include/linux/dcache.h	d_count_freeze	atomic_long_fetch_or()	501-501	65be2aac3415942b
-AndNot	atomic	include/linux/dcache.h	d_count_unfreeze	atomic_long_fetch_andnot()	519-519	74eae81279f8d695
-Unfreeze	atomic	include/linux/dcache.h	d_count_unfreeze		508-522	74eae81279f8d695
+Refs	atomic	include/linux/dcache.h	d_count		437-446	5096ede7a55b43d2
+Idle	atomic	fs/dcache.c	d_idle		455-458	69bdd077301bff4c
+Or	atomic	include/linux/dcache.h	d_count_freeze	atomic_long_fetch_or()	477-477	4de4d7553a963011
+AndNot	atomic	include/linux/dcache.h	d_count_unfreeze	atomic_long_fetch_andnot()	491-491	a5762d62843bd2cf
+Unfreeze	atomic	include/linux/dcache.h	d_count_unfreeze		480-494	a5762d62843bd2cf
 Touch	atomic	-	-	an access to the memory of the dentry	-	-
 InRcu	atomic	-	-	rcu_read_lock(), a region with preemption disabled, a spinlock held	-	-
 MemStep	atomic	-	-	the grace period stops waiting for a task that left its read-side section	-	-
-Get	atomic	include/linux/dcache.h	dget_not_dead	atomic_long_add_negative_relaxed(1)	629-630	c7f992ff8d06efea
+Get	atomic	include/linux/dcache.h	dget_not_dead	atomic_long_add_negative_relaxed(1)	634-635	c7f992ff8d06efea
 Get	atomic	fs/namei.c	__legitimize_path	the reference of the walk	886-888	314b98f1ec5fef65
 Get	atomic	fs/namei.c	try_to_unlazy_next	the reference to the next dentry	1017-1018	c722fbc82838b5ff
 Get	atomic	fs/libfs.c	stashed_dentry_get	the reference	2122-2123	9a8d74e2c2c1da06
-Get	atomic	fs/dcache.c	dget_parent	the try without the lock	1353-1353	77278428d2bfdf5c
-Get	atomic	include/linux/dcache.h	dget_alias_ilocked	not DCACHE_NORCU: dget_not_dead()	641-642	0fd61962e9ea8b6c
-GetSlow	atomic	fs/dcache.c	dget_not_dead_slowpath	in front of spin_lock(): unfrozen in the meantime	514-515	087c05cda259403e
-GetLock	atomic	fs/dcache.c	dget_not_dead_slowpath	spin_lock()	517-517	087c05cda259403e
-GetLocked	atomic	fs/dcache.c	dget_not_dead_slowpath	the count with the lock held, the warning, dead or below zero, spin_unlock()	518-536	087c05cda259403e
-Get	atomic	fs/dcache.c	__d_alloc_parallel	the reference	3218-3218	4a5d7abc02783473
-GetOut	atomic	fs/dcache.c	__d_alloc_parallel	rcu_read_unlock() without the reference, the retry	3219-3220	4a5d7abc02783473
+Get	atomic	fs/dcache.c	dget_parent	the try without the lock	1354-1354	77278428d2bfdf5c
+Get	atomic	include/linux/dcache.h	dget_alias_ilocked	not DCACHE_NORCU: dget_not_dead()	646-647	0fd61962e9ea8b6c
+GetSlow	atomic	fs/dcache.c	dget_not_dead_slowpath	in front of spin_lock(): unfrozen in the meantime	515-516	087c05cda259403e
+GetLock	atomic	fs/dcache.c	dget_not_dead_slowpath	spin_lock()	518-518	087c05cda259403e
+GetLocked	atomic	fs/dcache.c	dget_not_dead_slowpath	the count with the lock held, the warning, dead or below zero, spin_unlock()	519-537	087c05cda259403e
+Get	atomic	fs/dcache.c	__d_alloc_parallel	the reference	3217-3217	4a5d7abc02783473
+GetOut	atomic	fs/dcache.c	__d_alloc_parallel	rcu_read_unlock() without the reference, the retry	3218-3219	4a5d7abc02783473
 HashGet	atomic	-	-	whose reference is for a dentry found in the hash: the walk and __d_alloc_parallel()	-	-
 Flushing	atomic	-	-	SB: the steps with a fully ordered read-modify-write under ->d_lock	-	-
 View	atomic	-	-	SB: DCACHE_LRU_LIST and DCACHE_REFERENCED of ->d_flags	-	-
@@ -41,154 +42,153 @@ Runs	atomic	-	-	PRIO: nobody else runs while the task with priority can, as two 
 GetOut	atomic	fs/namei.c	try_to_unlazy	leave_rcu() without the reference	971-973	1f7832ec070474d5
 GetOut	atomic	fs/namei.c	try_to_unlazy_next	leave_rcu() without the reference	1034-1036	c722fbc82838b5ff
 GetOut	atomic	fs/libfs.c	stashed_dentry_get	the guard ends without the reference	2123-2123	9a8d74e2c2c1da06
-GetOut	atomic	fs/dcache.c	dget_parent	rcu_read_unlock() without the reference	1354-1354	77278428d2bfdf5c
-GetNorcu	atomic	include/linux/dcache.h	dget_alias_ilocked	DCACHE_NORCU: only a count above zero	646-651	0fd61962e9ea8b6c
+GetOut	atomic	fs/dcache.c	dget_parent	rcu_read_unlock() without the reference	1355-1355	77278428d2bfdf5c
+GetNorcu	atomic	include/linux/dcache.h	dget_alias_ilocked	DCACHE_NORCU: only a count above zero	651-656	0fd61962e9ea8b6c
 NorcuLock	atomic	-	-	NORCU_ALIAS = "dlock": the base's spin_lock(), count > 0, count++ on the atomic count	-	-
 NorcuLook	atomic	-	-	NORCU_ALIAS = "dlock"	-	-
 NorcuInc	atomic	-	-	NORCU_ALIAS = "dlock"	-	-
-PutDec	atomic	fs/dcache.c	dput		1261-1269	7d614bd5de62add4
-PutDec	atomic	fs/dcache.c	fast_dput	preempt_disable(), the decrement, frozen or more references left	1182-1202	21150097aee7b3d6
-PutWarn	atomic	fs/dcache.c	fast_dput_slowpath	a count below zero that isn't frozen	1134-1137	0c55fa2d23ee0a6d
-PutFlags	atomic	fs/dcache.c	retain_dentry	smp_rmb(), READ_ONCE(->d_flags)	1065-1066	13a1be0957ea45f2
-PutHashed	atomic	fs/dcache.c	retain_dentry	d_unhashed() and the tests of the flags, without the lock	1070-1102	13a1be0957ea45f2
-PutHashed	atomic	fs/dcache.c	fast_dput	nothing to do: preempt_enable(); else fast_dput_slowpath()	1211-1221	21150097aee7b3d6
+PutDec	atomic	fs/dcache.c	dput		1262-1270	7d614bd5de62add4
+PutDec	atomic	fs/dcache.c	fast_dput	preempt_disable(), the decrement, frozen or more references left	1183-1203	21150097aee7b3d6
+PutWarn	atomic	fs/dcache.c	fast_dput_slowpath	a count below zero that isn't frozen	1135-1138	0c55fa2d23ee0a6d
+PutFlags	atomic	fs/dcache.c	retain_dentry	smp_rmb(), READ_ONCE(->d_flags)	1066-1067	13a1be0957ea45f2
+PutHashed	atomic	fs/dcache.c	retain_dentry	d_unhashed() and the tests of the flags, without the lock	1071-1103	13a1be0957ea45f2
+PutHashed	atomic	fs/dcache.c	fast_dput	nothing to do: preempt_enable(); else fast_dput_slowpath()	1212-1222	21150097aee7b3d6
 PutBridge	atomic	-	-	FIX_PUT_BRIDGE off: preempt_enable() in front of rcu_read_lock()	-	-
-PutLocked	atomic	fs/dcache.c	fast_dput_slowpath	rcu_read_lock(), preempt_enable(), spin_lock(), rcu_read_unlock()	1145-1148	0c55fa2d23ee0a6d
-PutIdle	atomic	fs/dcache.c	fast_dput_slowpath	!d_idle(): spin_unlock()	1156-1158	0c55fa2d23ee0a6d
-PutIdle	atomic	fs/dcache.c	d_idle		454-457	e375d39475318cbd
-Retain	atomic	fs/dcache.c	fast_dput_slowpath	retain_dentry(dentry, true)	1156-1160	0c55fa2d23ee0a6d
-Retain	atomic	fs/dcache.c	retain_dentry	with the lock: d_lru_add() or DCACHE_REFERENCED	1070-1102	13a1be0957ea45f2
-Retain	atomic	fs/dcache.c	d_lru_add		646-655	244a6cbda2ceba46
-Retain	atomic	fs/dcache.c	finish_dput		1224-1233	915d88138c1ef0ad
-Kill1	atomic	fs/dcache.c	dentry_kill	lock_for_kill()	995-996	c3b1bf051bcf2583
-Kill1	atomic	fs/dcache.c	lock_for_kill	d_count_freeze_if_zero(), the trylock of ->i_lock	917-923	0db789a455670232
-Kill1	atomic	fs/dcache.c	d_count_freeze_if_zero	the fetch_or and what it returned	474-476	d4f1e4022a8814b2
-KillBusy	atomic	fs/dcache.c	d_count_freeze_if_zero	a count above zero: d_count_unfreeze()	477-479	d4f1e4022a8814b2
-KillBusy	atomic	fs/dcache.c	lock_for_kill	the unlocks	945-948	0db789a455670232
-Kill3	atomic	fs/dcache.c	lock_for_kill	d_count_unfreeze(), rcu_read_lock(), spin_unlock()	929-932	0db789a455670232
-Kill4	atomic	fs/dcache.c	lock_for_kill	spin_lock(&inode->i_lock)	933-933	0db789a455670232
-Kill5	atomic	fs/dcache.c	lock_for_kill	spin_lock(&dentry->d_lock)	934-934	0db789a455670232
-Kill6	atomic	fs/dcache.c	lock_for_kill	the inode again, rcu_read_unlock(), d_count_freeze_if_zero() again	937-948	0db789a455670232
-Kill6	atomic	fs/dcache.c	d_count_freeze_if_zero		469-480	d4f1e4022a8814b2
-KillDead	atomic	fs/dcache.c	dentry_kill	d_mark_dead()	1001-1001	c3b1bf051bcf2583
-KillDead	atomic	fs/dcache.c	d_mark_dead		487-491	19b4313ef8e68c16
-KillDetach	atomic	fs/dcache.c	dentry_kill	->d_prune(), off the LRU, unhash, the inode, the unlocks	1007-1019	c3b1bf051bcf2583
+PutLocked	atomic	fs/dcache.c	fast_dput_slowpath	rcu_read_lock(), preempt_enable(), spin_lock(), rcu_read_unlock()	1146-1149	0c55fa2d23ee0a6d
+PutIdle	atomic	fs/dcache.c	fast_dput_slowpath	!d_idle(): spin_unlock()	1157-1159	0c55fa2d23ee0a6d
+Retain	atomic	fs/dcache.c	fast_dput_slowpath	retain_dentry(dentry, true)	1157-1161	0c55fa2d23ee0a6d
+Retain	atomic	fs/dcache.c	retain_dentry	with the lock: d_lru_add() or DCACHE_REFERENCED	1071-1103	13a1be0957ea45f2
+Retain	atomic	fs/dcache.c	d_lru_add		647-656	244a6cbda2ceba46
+Retain	atomic	fs/dcache.c	finish_dput		1225-1234	915d88138c1ef0ad
+Kill1	atomic	fs/dcache.c	dentry_kill	lock_for_kill()	996-997	c3b1bf051bcf2583
+Kill1	atomic	fs/dcache.c	lock_for_kill	d_count_freeze_if_zero(), the trylock of ->i_lock	918-924	0db789a455670232
+Kill1	atomic	fs/dcache.c	d_count_freeze_if_zero	the fetch_or and what it returned	475-477	d4f1e4022a8814b2
+KillBusy	atomic	fs/dcache.c	d_count_freeze_if_zero	a count above zero: d_count_unfreeze()	478-480	d4f1e4022a8814b2
+KillBusy	atomic	fs/dcache.c	lock_for_kill	the unlocks	946-949	0db789a455670232
+Kill3	atomic	fs/dcache.c	lock_for_kill	d_count_unfreeze(), rcu_read_lock(), spin_unlock()	930-933	0db789a455670232
+Kill4	atomic	fs/dcache.c	lock_for_kill	spin_lock(&inode->i_lock)	934-934	0db789a455670232
+Kill5	atomic	fs/dcache.c	lock_for_kill	spin_lock(&dentry->d_lock)	935-935	0db789a455670232
+Kill6	atomic	fs/dcache.c	lock_for_kill	the inode again, rcu_read_unlock(), d_count_freeze_if_zero() again	938-949	0db789a455670232
+Kill6	atomic	fs/dcache.c	d_count_freeze_if_zero		470-481	d4f1e4022a8814b2
+KillDead	atomic	fs/dcache.c	dentry_kill	d_mark_dead()	1002-1002	c3b1bf051bcf2583
+KillDead	atomic	fs/dcache.c	d_mark_dead		488-492	19b4313ef8e68c16
+KillDetach	atomic	fs/dcache.c	dentry_kill	->d_prune(), off the LRU, unhash, the inode, the unlocks	1008-1020	c3b1bf051bcf2583
 KillDetach	atomic	fs/libfs.c	stashed_dentry_prune		2247-2264	d32928909031c28a
-KillDetach	atomic	fs/dcache.c	d_lru_del		657-666	f5c1aea138746b04
-KillDetach	atomic	fs/dcache.c	__d_drop		719-726	906acd0d38faf3ca
-KillDetach	atomic	fs/dcache.c	dentry_unlink_inode	the kill path: the detach, the unlocks, dentry_iput(); it has no unfreeze	614-625	01fd364849eb5a51
-KillDetach	atomic	fs/dcache.c	__dentry_unlink_inode	->d_seq, the inode, the alias list	579-592	bda149d1764dc64d
-KillRelock	atomic	fs/dcache.c	dentry_kill	spin_lock_nested()	1030-1030	c3b1bf051bcf2583
-KillUnlist	atomic	fs/dcache.c	dentry_kill	dentry_unlist(), on a shrink list?, spin_unlock()	1031-1036	c3b1bf051bcf2583
-KillUnlist	atomic	fs/dcache.c	dentry_unlist	DCACHE_DENTRY_KILLED, the waiters	850-851	9df481752faac3a5
-Free	atomic	fs/dcache.c	dentry_free		545-562	25186de1c83f62b5
+KillDetach	atomic	fs/dcache.c	d_lru_del		658-667	f5c1aea138746b04
+KillDetach	atomic	fs/dcache.c	__d_drop		720-727	906acd0d38faf3ca
+KillDetach	atomic	fs/dcache.c	dentry_unlink_inode	the kill path: the detach, the unlocks, dentry_iput(); it has no unfreeze	615-626	01fd364849eb5a51
+KillDetach	atomic	fs/dcache.c	__dentry_unlink_inode	->d_seq, the inode, the alias list	580-593	bda149d1764dc64d
+KillRelock	atomic	fs/dcache.c	dentry_kill	spin_lock_nested()	1031-1031	c3b1bf051bcf2583
+KillUnlist	atomic	fs/dcache.c	dentry_kill	dentry_unlist(), on a shrink list?, spin_unlock()	1032-1037	c3b1bf051bcf2583
+KillUnlist	atomic	fs/dcache.c	dentry_unlist	DCACHE_DENTRY_KILLED, the waiters	851-852	9df481752faac3a5
+Free	atomic	fs/dcache.c	dentry_free		546-563	25186de1c83f62b5
 Gone	atomic	fs/dcache.c	__d_free	the callback of call_rcu()	344-349	536297a74fa6eec9
-ListLock	atomic	fs/dcache.c	shrink_dentry_list	spin_lock()	1531-1531	a9f7f7624129e44d
-ListDel	atomic	fs/dcache.c	shrink_dentry_list	d_shrink_del(), killed already or shrink_kill()	1532-1538	a9f7f7624129e44d
-ListDel	atomic	fs/dcache.c	d_shrink_del		668-674	1a21ff26043c563b
-ListDel	atomic	fs/dcache.c	shrink_kill		1519-1523	0fc82cb935041338
-Walk1	atomic	fs/dcache.c	__d_lookup_rcu		2866-2941	5429fc3fb3e5d29f
+ListLock	atomic	fs/dcache.c	shrink_dentry_list	spin_lock()	1532-1532	a9f7f7624129e44d
+ListDel	atomic	fs/dcache.c	shrink_dentry_list	d_shrink_del(), killed already or shrink_kill()	1533-1539	a9f7f7624129e44d
+ListDel	atomic	fs/dcache.c	d_shrink_del		669-675	1a21ff26043c563b
+ListDel	atomic	fs/dcache.c	shrink_kill		1520-1524	0fc82cb935041338
+Walk1	atomic	fs/dcache.c	__d_lookup_rcu		2867-2942	5429fc3fb3e5d29f
 Walk2	atomic	fs/namei.c	__legitimize_path	read_seqcount_retry()	890-890	314b98f1ec5fef65
 Walk2	atomic	fs/namei.c	try_to_unlazy_next	read_seqcount_retry(), leave_rcu()	1019-1028	c722fbc82838b5ff
 Walk2	atomic	fs/namei.c	try_to_unlazy	leave_rcu()	964-966	1f7832ec070474d5
-Lookup1	atomic	fs/dcache.c	__d_lookup	rcu_read_lock(), the hash chain	3012-3014	d51a967ef158d0fb
-Lookup2	atomic	fs/dcache.c	__d_lookup	spin_lock()	3019-3019	d51a967ef158d0fb
-Lookup3	atomic	fs/dcache.c	__d_lookup	d_unhashed()?, dget_dlock(), the unlocks	3020-3034	d51a967ef158d0fb
-Lookup3	atomic	include/linux/dcache.h	dget_dlock		573-577	ffc251f519823400
-Dget	atomic	include/linux/dcache.h	dget		592-597	d60c187e9662a81d
-Del1	atomic	fs/dcache.c	d_delete	spin_lock(&inode->i_lock)	3095-3095	73ec122c45159767
-Del2	atomic	fs/dcache.c	d_delete	spin_lock(&dentry->d_lock)	3096-3096	73ec122c45159767
-Del3	atomic	fs/dcache.c	d_delete	d_count_freeze_if_one()	3101-3101	73ec122c45159767
-Del3	atomic	include/linux/dcache.h	d_count_freeze_if_one	d_count_freeze() and what it returned	538-539	c07d2aa483ed0545
-Del3	atomic	include/linux/dcache.h	d_count_freeze		493-502	65be2aac3415942b
-DelBusy	atomic	include/linux/dcache.h	d_count_freeze_if_one	not one: d_count_unfreeze()	540-541	c07d2aa483ed0545
-DelBusy	atomic	include/linux/dcache.h	d_count_unfreeze		508-522	74eae81279f8d695
-Del4	atomic	fs/dcache.c	d_delete	the only user: turn it negative	3102-3105	73ec122c45159767
-Del4	atomic	fs/dcache.c	d_delete_drop	NEG_POLICY: whether d_delete() unhashes what it turns negative	3062-3067	d636ed36e364c365
-Del4	atomic	fs/dcache.c	d_delete	else __d_drop(), with the count unfrozen	3111-3111	73ec122c45159767
-Del4	atomic	fs/dcache.c	__dentry_unlink_inode	->d_seq, the inode, the alias list	582-590	bda149d1764dc64d
-Del4	atomic	fs/dcache.c	__d_drop		719-726	906acd0d38faf3ca
-Del5	atomic	fs/dcache.c	d_delete	the only user: d_count_unfreeze() and the unlocks	3106-3108	73ec122c45159767
-Del5	atomic	fs/dcache.c	d_delete	somebody else holds it: the unlocks	3112-3113	73ec122c45159767
-Del5	atomic	include/linux/dcache.h	d_count_unfreeze		508-522	74eae81279f8d695
-Drop	atomic	fs/dcache.c	d_drop		747-752	64ae31aecdf8167c
-Drop	atomic	fs/dcache.c	__d_drop		719-726	906acd0d38faf3ca
-Afs1	atomic	fs/afs/dir.c	afs_unlink	spin_lock()	1590-1590	0a6bc966f48c2309
-Afs2	atomic	fs/afs/dir.c	afs_unlink	d_count_freeze_if_one()	1591-1591	0a6bc966f48c2309
-Afs2	atomic	include/linux/dcache.h	d_count_freeze_if_one	d_count_freeze() and what it returned	538-539	c07d2aa483ed0545
-Afs3	atomic	fs/afs/dir.c	afs_unlink	not the only user: silly rename; else __d_drop()	1591-1601	0a6bc966f48c2309
-Afs4	atomic	include/linux/dcache.h	d_count_freeze_if_one	not the only user: d_count_unfreeze()	540-541	c07d2aa483ed0545
-Afs4	atomic	fs/afs/dir.c	afs_unlink	the only user: d_count_unfreeze(); spin_unlock()	1603-1604	0a6bc966f48c2309
-Lru1	atomic	fs/dcache.c	dentry_lru_isolate	spin_trylock()	1555-1556	3dfca6457b05962d
-Lru2	atomic	fs/dcache.c	dentry_lru_isolate	if (d_count(dentry))	1567-1567	3dfca6457b05962d
-Lru2	atomic	include/linux/dcache.h	d_count		437-446	84f40ca3dd88d3d8
-Lru3	atomic	fs/dcache.c	dentry_lru_isolate	d_count_freeze()	1568-1568	3dfca6457b05962d
-Lru4	atomic	fs/dcache.c	dentry_lru_isolate	a count that isn't zero: d_lru_isolate()	1568-1569	3dfca6457b05962d
-Lru4	atomic	fs/dcache.c	d_lru_isolate		690-698	d16641676fb933e6
-Lru5	atomic	fs/dcache.c	dentry_lru_isolate	a count that isn't zero: d_count_unfreeze(), spin_unlock(), LRU_REMOVED	1570-1572	3dfca6457b05962d
-Lru5	atomic	fs/dcache.c	dentry_lru_isolate	a count that went to zero: d_count_unfreeze()	1574-1574	3dfca6457b05962d
-Lru6	atomic	fs/dcache.c	dentry_lru_isolate	DCACHE_REFERENCED: LRU_ROTATE; else d_lru_shrink_move()	1577-1606	3dfca6457b05962d
-Lru6	atomic	fs/dcache.c	d_lru_shrink_move		700-708	972ca631938f80f8
-Col1	atomic	fs/dcache.c	d_walk	the lock of a child	1727-1729	8e344840028b6fee
-Col2	atomic	fs/dcache.c	select_collect	!d_count()	1911-1911	a69efd1abccef08f
-Col2	atomic	include/linux/dcache.h	d_count		437-446	84f40ca3dd88d3d8
-ColMove	atomic	fs/dcache.c	select_collect	__move_to_shrink_list()	1912-1913	a69efd1abccef08f
-ColMove	atomic	fs/dcache.c	__move_to_shrink_list		1307-1318	0cbee7847d9542b2
-ColMove	atomic	fs/dcache.c	d_shrink_add		676-682	4a340ea7a5ffcc8f
-ColMove	atomic	fs/dcache.c	shrink_dcache_tree	the first d_walk(), shrink_dentry_list()	1985-1990	3b12960771919a40
-Col3	atomic	fs/dcache.c	d_walk	the lock of a child	1727-1729	8e344840028b6fee
-Col4	atomic	fs/dcache.c	select_collect2	!d_count()	1943-1943	349f77b269bcb5b2
-Col4	atomic	fs/dcache.c	shrink_dcache_tree	the second d_walk()	1997-1997	3b12960771919a40
-ColVictim	atomic	fs/dcache.c	select_collect2	__move_to_shrink_list(), or the victim under rcu_read_lock()	1944-1956	349f77b269bcb5b2
-ColVictim	atomic	fs/dcache.c	__move_to_shrink_list		1307-1318	0cbee7847d9542b2
-Col5	atomic	fs/dcache.c	shrink_dcache_tree	spin_lock(&v->d_lock), rcu_read_unlock()	2011-2012	3b12960771919a40
-Col6	atomic	fs/dcache.c	shrink_dcache_tree	d_dead(v): d_add_waiter(); else shrink_kill(v)	2014-2020	3b12960771919a40
-Col6	atomic	fs/dcache.c	d_add_waiter		771-779	4e6e3f97cc6f3d8a
-Col7	atomic	fs/dcache.c	shrink_dcache_tree	wait_for_completion()	2025-2025	3b12960771919a40
-Col7	atomic	fs/dcache.c	d_complete_waiters		781-793	7ff7631835f5af4f
-Alias1	atomic	fs/dcache.c	d_find_any_alias	spin_lock(&inode->i_lock)	1420-1421	2cef8028b10580fd
-Alias1	atomic	fs/dcache.c	__d_find_any_alias		1397-1407	10324c222b33f567
-Alias1	atomic	include/linux/dcache.h	dget_alias_ilocked	DCACHE_NORCU?	641-641	0fd61962e9ea8b6c
-Alias3	atomic	fs/dcache.c	d_find_any_alias	spin_unlock(&inode->i_lock)	1422-1423	2cef8028b10580fd
-Alias4	atomic	fs/dcache.c	d_find_any_alias	spin_unlock(&inode->i_lock)	1422-1423	2cef8028b10580fd
-AliasH1	atomic	fs/dcache.c	d_find_alias		1460-1470	a9d5803d782f9cd9
-AliasH2	atomic	fs/dcache.c	__d_find_alias	spin_lock(&alias->d_lock)	1435-1435	337214fd4ebcbda9
-AliasH3	atomic	fs/dcache.c	__d_find_alias	!d_unhashed(): dget_dlock()	1436-1441	337214fd4ebcbda9
-Prune1	atomic	fs/dcache.c	d_prune_aliases	spin_lock(&inode->i_lock)	1507-1507	14683d20a0ff2a92
-Prune2	atomic	fs/dcache.c	d_prune_aliases	spin_lock(&dentry->d_lock)	1509-1509	14683d20a0ff2a92
-Prune3	atomic	fs/dcache.c	d_prune_aliases	not DCACHE_NORCU: __move_to_shrink_list(); the unlocks; shrink_dentry_list()	1510-1515	14683d20a0ff2a92
-Prune3	atomic	fs/dcache.c	__move_to_shrink_list		1307-1318	0cbee7847d9542b2
+Lookup1	atomic	fs/dcache.c	__d_lookup	rcu_read_lock(), the hash chain	3013-3015	d51a967ef158d0fb
+Lookup2	atomic	fs/dcache.c	__d_lookup	spin_lock()	3020-3020	d51a967ef158d0fb
+Lookup3	atomic	fs/dcache.c	__d_lookup	d_unhashed()?, dget_dlock(), the unlocks	3021-3035	d51a967ef158d0fb
+Lookup3	atomic	include/linux/dcache.h	dget_dlock		578-582	ffc251f519823400
+Dget	atomic	include/linux/dcache.h	dget		597-602	d60c187e9662a81d
+Del1	atomic	fs/dcache.c	d_delete	spin_lock(&inode->i_lock)	3096-3096	46b5228d1986752a
+Del2	atomic	fs/dcache.c	d_delete	d_lock_frozen()	3101-3101	46b5228d1986752a
+Del2	atomic	include/linux/dcache.h	d_lock_frozen	spin_lock(&dentry->d_lock)	527-527	4020a1f27240b74f
+Del3	atomic	include/linux/dcache.h	d_lock_frozen	d_count_freeze() and what it returns	529-533	4020a1f27240b74f
+Del3	atomic	include/linux/dcache.h	d_count_freeze		469-478	4de4d7553a963011
+Del4	atomic	fs/dcache.c	d_delete	the only user: turn it negative	3102-3105	46b5228d1986752a
+Del4	atomic	fs/dcache.c	d_delete_drop	NEG_POLICY: whether d_delete() unhashes what it turns negative	3063-3068	d636ed36e364c365
+Del4	atomic	fs/dcache.c	d_delete	else __d_drop(), with the count frozen as well	3110-3110	46b5228d1986752a
+Del4	atomic	fs/dcache.c	__dentry_unlink_inode	->d_seq, the inode, the alias list	583-591	bda149d1764dc64d
+Del4	atomic	fs/dcache.c	__d_drop		720-727	906acd0d38faf3ca
+Del5	atomic	fs/dcache.c	d_delete	the only user: d_unlock_frozen(), spin_unlock(&inode->i_lock)	3106-3107	46b5228d1986752a
+Del5	atomic	fs/dcache.c	d_delete	somebody else holds it: the same	3111-3112	46b5228d1986752a
+Del5	atomic	include/linux/dcache.h	d_unlock_frozen	d_count_unfreeze() unless the count is dead, spin_unlock()	540-547	79c4013536466332
+Del5	atomic	include/linux/dcache.h	d_count_unfreeze		480-494	a5762d62843bd2cf
+Drop	atomic	fs/dcache.c	d_drop		748-753	64ae31aecdf8167c
+Drop	atomic	fs/dcache.c	__d_drop		720-727	906acd0d38faf3ca
+Afs1	atomic	fs/afs/dir.c	afs_unlink	d_lock_frozen()	1590-1590	d190d5f98bbbf018
+Afs1	atomic	include/linux/dcache.h	d_lock_frozen	spin_lock(&dentry->d_lock)	527-527	4020a1f27240b74f
+Afs2	atomic	include/linux/dcache.h	d_lock_frozen	d_count_freeze() and what it returns	529-533	4020a1f27240b74f
+Afs3	atomic	fs/afs/dir.c	afs_unlink	more than one: silly rename; else __d_drop()	1590-1600	d190d5f98bbbf018
+Afs4	atomic	fs/afs/dir.c	afs_unlink	more than one: d_unlock_frozen()	1591-1591	d190d5f98bbbf018
+Afs4	atomic	fs/afs/dir.c	afs_unlink	the only user: d_unlock_frozen()	1602-1602	d190d5f98bbbf018
+Afs4	atomic	include/linux/dcache.h	d_unlock_frozen		540-547	79c4013536466332
+Lru1	atomic	fs/dcache.c	dentry_lru_isolate	spin_trylock()	1556-1557	3dfca6457b05962d
+Lru2	atomic	fs/dcache.c	dentry_lru_isolate	if (d_count(dentry))	1568-1568	3dfca6457b05962d
+Lru2	atomic	include/linux/dcache.h	d_count		437-446	5096ede7a55b43d2
+Lru3	atomic	fs/dcache.c	dentry_lru_isolate	d_count_freeze()	1569-1569	3dfca6457b05962d
+Lru4	atomic	fs/dcache.c	dentry_lru_isolate	a count that isn't zero: d_lru_isolate()	1569-1570	3dfca6457b05962d
+Lru4	atomic	fs/dcache.c	d_lru_isolate		691-699	d16641676fb933e6
+Lru5	atomic	fs/dcache.c	dentry_lru_isolate	a count that isn't zero: d_count_unfreeze(), spin_unlock(), LRU_REMOVED	1571-1573	3dfca6457b05962d
+Lru5	atomic	fs/dcache.c	dentry_lru_isolate	a count that went to zero: d_count_unfreeze()	1575-1575	3dfca6457b05962d
+Lru6	atomic	fs/dcache.c	dentry_lru_isolate	DCACHE_REFERENCED: LRU_ROTATE; else d_lru_shrink_move()	1578-1607	3dfca6457b05962d
+Lru6	atomic	fs/dcache.c	d_lru_shrink_move		701-709	972ca631938f80f8
+Col1	atomic	fs/dcache.c	d_walk	the lock of a child	1728-1730	8e344840028b6fee
+Col2	atomic	fs/dcache.c	select_collect	!d_count()	1912-1912	a69efd1abccef08f
+Col2	atomic	include/linux/dcache.h	d_count		437-446	5096ede7a55b43d2
+ColMove	atomic	fs/dcache.c	select_collect	__move_to_shrink_list()	1913-1914	a69efd1abccef08f
+ColMove	atomic	fs/dcache.c	__move_to_shrink_list		1308-1319	0cbee7847d9542b2
+ColMove	atomic	fs/dcache.c	d_shrink_add		677-683	4a340ea7a5ffcc8f
+ColMove	atomic	fs/dcache.c	shrink_dcache_tree	the first d_walk(), shrink_dentry_list()	1986-1991	3b12960771919a40
+Col3	atomic	fs/dcache.c	d_walk	the lock of a child	1728-1730	8e344840028b6fee
+Col4	atomic	fs/dcache.c	select_collect2	!d_count()	1944-1944	349f77b269bcb5b2
+Col4	atomic	fs/dcache.c	shrink_dcache_tree	the second d_walk()	1998-1998	3b12960771919a40
+ColVictim	atomic	fs/dcache.c	select_collect2	__move_to_shrink_list(), or the victim under rcu_read_lock()	1945-1957	349f77b269bcb5b2
+ColVictim	atomic	fs/dcache.c	__move_to_shrink_list		1308-1319	0cbee7847d9542b2
+Col5	atomic	fs/dcache.c	shrink_dcache_tree	spin_lock(&v->d_lock), rcu_read_unlock()	2012-2013	3b12960771919a40
+Col6	atomic	fs/dcache.c	shrink_dcache_tree	d_dead(v): d_add_waiter(); else shrink_kill(v)	2015-2021	3b12960771919a40
+Col6	atomic	fs/dcache.c	d_add_waiter		772-780	4e6e3f97cc6f3d8a
+Col7	atomic	fs/dcache.c	shrink_dcache_tree	wait_for_completion()	2026-2026	3b12960771919a40
+Col7	atomic	fs/dcache.c	d_complete_waiters		782-794	7ff7631835f5af4f
+Alias1	atomic	fs/dcache.c	d_find_any_alias	spin_lock(&inode->i_lock)	1421-1422	2cef8028b10580fd
+Alias1	atomic	fs/dcache.c	__d_find_any_alias		1398-1408	10324c222b33f567
+Alias1	atomic	include/linux/dcache.h	dget_alias_ilocked	DCACHE_NORCU?	646-646	0fd61962e9ea8b6c
+Alias3	atomic	fs/dcache.c	d_find_any_alias	spin_unlock(&inode->i_lock)	1423-1424	2cef8028b10580fd
+Alias4	atomic	fs/dcache.c	d_find_any_alias	spin_unlock(&inode->i_lock)	1423-1424	2cef8028b10580fd
+AliasH1	atomic	fs/dcache.c	d_find_alias		1461-1471	a9d5803d782f9cd9
+AliasH2	atomic	fs/dcache.c	__d_find_alias	spin_lock(&alias->d_lock)	1436-1436	337214fd4ebcbda9
+AliasH3	atomic	fs/dcache.c	__d_find_alias	!d_unhashed(): dget_dlock()	1437-1442	337214fd4ebcbda9
+Prune1	atomic	fs/dcache.c	d_prune_aliases	spin_lock(&inode->i_lock)	1508-1508	14683d20a0ff2a92
+Prune2	atomic	fs/dcache.c	d_prune_aliases	spin_lock(&dentry->d_lock)	1510-1510	14683d20a0ff2a92
+Prune3	atomic	fs/dcache.c	d_prune_aliases	not DCACHE_NORCU: __move_to_shrink_list(); the unlocks; shrink_dentry_list()	1511-1516	14683d20a0ff2a92
+Prune3	atomic	fs/dcache.c	__move_to_shrink_list		1308-1319	0cbee7847d9542b2
 Stash1	atomic	fs/libfs.c	stashed_dentry_get	guard(rcu)(), rcu_dereference()	2116-2121	9a8d74e2c2c1da06
 Stash2	atomic	fs/libfs.c	stashed_dentry_get	the guard ends with the reference	2124-2124	9a8d74e2c2c1da06
-Stash2	atomic	fs/dcache.c	dget_parent	rcu_read_unlock() with the reference	1354-1358	77278428d2bfdf5c
-Parent1	atomic	fs/dcache.c	dget_parent	rcu_read_lock(), READ_ONCE(->d_parent)	1350-1352	77278428d2bfdf5c
-Lput1	atomic	fs/dcache.c	dentry_kill	the lock of the parent, dentry_unlist()	1027-1031	c3b1bf051bcf2583
-Lput1	atomic	fs/dcache.c	dentry_unlist	d_del_child()	858-858	9df481752faac3a5
-Lput1	atomic	fs/dcache.c	d_del_child		818-823	5a762e2ec4991d9f
-Lput3	atomic	fs/dcache.c	dentry_kill	!d_idle(parent): spin_unlock(); else the parent goes back to finish_dput()	1037-1041	c3b1bf051bcf2583
-Lput3	atomic	fs/dcache.c	finish_dput		1224-1233	915d88138c1ef0ad
-Discard1	atomic	fs/dcache.c	d_make_discardable	spin_lock(); DCACHE_PERSISTENT is cleared	1274-1276	aaa5ea44d1616a32
-Discard2	atomic	fs/dcache.c	d_make_discardable	the decrement	1282-1282	aaa5ea44d1616a32
-Discard3	atomic	fs/dcache.c	d_make_discardable	what it left isn't zero: spin_unlock(); else finish_dput()	1282-1286	aaa5ea44d1616a32
-Par1	atomic	fs/dcache.c	__d_alloc_parallel	rcu_read_lock(), __d_lookup_rcu()	3215-3216	4a5d7abc02783473
-Par1	atomic	fs/dcache.c	__d_lookup_rcu		2866-2941	5429fc3fb3e5d29f
-Par2	atomic	fs/dcache.c	__d_alloc_parallel	with the reference: rcu_read_unlock(), ->d_seq, return or retry	3222-3228	4a5d7abc02783473
+Stash2	atomic	fs/dcache.c	dget_parent	rcu_read_unlock() with the reference	1355-1359	77278428d2bfdf5c
+Parent1	atomic	fs/dcache.c	dget_parent	rcu_read_lock(), READ_ONCE(->d_parent)	1351-1353	77278428d2bfdf5c
+Lput1	atomic	fs/dcache.c	dentry_kill	the lock of the parent, dentry_unlist()	1028-1032	c3b1bf051bcf2583
+Lput1	atomic	fs/dcache.c	dentry_unlist	d_del_child()	859-859	9df481752faac3a5
+Lput1	atomic	fs/dcache.c	d_del_child		819-824	5a762e2ec4991d9f
+Lput3	atomic	fs/dcache.c	dentry_kill	!d_idle(parent): spin_unlock(); else the parent goes back to finish_dput()	1038-1042	c3b1bf051bcf2583
+Lput3	atomic	fs/dcache.c	finish_dput		1225-1234	915d88138c1ef0ad
+Discard1	atomic	fs/dcache.c	d_make_discardable	spin_lock(); DCACHE_PERSISTENT is cleared	1275-1277	aaa5ea44d1616a32
+Discard2	atomic	fs/dcache.c	d_make_discardable	the decrement	1283-1283	aaa5ea44d1616a32
+Discard3	atomic	fs/dcache.c	d_make_discardable	what it left isn't zero: spin_unlock(); else finish_dput()	1283-1287	aaa5ea44d1616a32
+Par1	atomic	fs/dcache.c	__d_alloc_parallel	rcu_read_lock(), __d_lookup_rcu()	3214-3215	4a5d7abc02783473
+Par1	atomic	fs/dcache.c	__d_lookup_rcu		2867-2942	5429fc3fb3e5d29f
+Par2	atomic	fs/dcache.c	__d_alloc_parallel	with the reference: rcu_read_unlock(), ->d_seq, return or retry	3221-3227	4a5d7abc02783473
 IAlias1	atomic	-	-	what ceph's d_find_primary() did before it used dget_alias_ilocked(): spin_lock(&inode->i_lock), the alias of a directory	-	-
 IAlias2	atomic	-	-	and a plain dget() of it	-	-
 Alias1	atomic	fs/ceph/mds_client.c	d_find_primary	spin_lock(&inode->i_lock), the alias of a directory, dget_alias_ilocked()	4911-4917	b496c700a7ee6a67
 Alias3	atomic	fs/ceph/mds_client.c	d_find_primary	spin_unlock(&inode->i_lock)	4932-4934	b496c700a7ee6a67
-PutPeek	atomic	fs/dcache.c	retain_dentry	PUT_ORDER: smp_rmb(), READ_ONCE(->d_flags), not ordered after the write of the decrement	1065-1066	13a1be0957ea45f2
-PutDecQ	atomic	fs/dcache.c	fast_dput	the decrement after the early look	1187-1187	21150097aee7b3d6
+PutPeek	atomic	fs/dcache.c	retain_dentry	PUT_ORDER: smp_rmb(), READ_ONCE(->d_flags), not ordered after the write of the decrement	1066-1067	13a1be0957ea45f2
+PutDecQ	atomic	fs/dcache.c	fast_dput	the decrement after the early look	1188-1188	21150097aee7b3d6
 WordWritten	atomic	-	-	what the get and the put are atomic against: a write of the count	-	-
 GetPeek	atomic	fs/namei.c	__legitimize_path	GET_ORDER: read_seqcount_retry(), not ordered after the write of the get	890-890	314b98f1ec5fef65
 GetPeek	atomic	fs/namei.c	try_to_unlazy_next	GET_ORDER: read_seqcount_retry()	1019-1019	c722fbc82838b5ff
-GetPeek	atomic	fs/dcache.c	__d_alloc_parallel	GET_ORDER: read_seqcount_retry()	3223-3223	4a5d7abc02783473
-GetPeekS	atomic	fs/dcache.c	dget_not_dead_slowpath	GET_ORDER: the second look, a plain read, with nothing between it and the read of ->d_seq	514-515	087c05cda259403e
+GetPeek	atomic	fs/dcache.c	__d_alloc_parallel	GET_ORDER: read_seqcount_retry()	3222-3222	4a5d7abc02783473
+GetPeekS	atomic	fs/dcache.c	dget_not_dead_slowpath	GET_ORDER: the second look, a plain read, with nothing between it and the read of ->d_seq	515-516	087c05cda259403e
 Seq2	atomic	-	-	the second read of ->d_seq of a lookup, the early one if it stands	-	-
 Blind	atomic	-	-	a check of ->d_seq that passes across an unlink by the only user (WalkSees)	-	-
-PutDec	switch	fs/dcache.c	fast_dput	rcu_read_lock(), the decrement, frozen or more references left	1173-1193	2e971f5141a192cc
-PutHashed	switch	fs/dcache.c	fast_dput	nothing to do: rcu_read_unlock(); else fast_dput_slowpath()	1202-1212	2e971f5141a192cc
-PutLocked	switch	fs/dcache.c	fast_dput_slowpath	spin_lock(), rcu_read_unlock()	1140-1141	74647ac2b9058fca
+PutDec	switch	fs/dcache.c	fast_dput	rcu_read_lock(), the decrement, frozen or more references left	1174-1194	2e971f5141a192cc
+PutHashed	switch	fs/dcache.c	fast_dput	nothing to do: rcu_read_unlock(); else fast_dput_slowpath()	1203-1213	2e971f5141a192cc
+PutLocked	switch	fs/dcache.c	fast_dput_slowpath	spin_lock(), rcu_read_unlock()	1141-1142	74647ac2b9058fca
 Get	cas	include/linux/dcache.h	dget_not_dead	the cmpxchg loop	530-537	630283073c84b97c
 GetSlow	cas	-	-	FIX_SLOW_LOCK off: d_dead() in front of spin_lock(), as the slowpath was at first	-	-
 GetLock	cas	fs/dcache.c	dget_not_dead_slow	spin_lock()	508-508	76e22a653891e7a6

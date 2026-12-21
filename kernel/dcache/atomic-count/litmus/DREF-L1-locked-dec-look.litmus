@@ -23,12 +23,12 @@ C DREF-L1-locked-dec-look
  * here, and the look is a plain load.  They are on the one word that P0
  * decrements, so what P1 reads is its own decrement or something later.
  *
- * Code (fs/dcache.c at ff6c985a246d):
- *     822   atomic_long_dec(&parent->__d_count);
- *    1037   if (parent && !d_idle(parent)) {
- *    1930   atomic_long_dec(&dentry->__d_count);
- *    1911   if (!d_count(dentry)) {
- *    1187   count = atomic_long_dec_return_release(&dentry->__d_count);
+ * Code (fs/dcache.c at 686ae35a64aa):
+ *     823   atomic_long_dec(&parent->__d_count);
+ *    1038   if (parent && !d_idle(parent)) {
+ *    1931   atomic_long_dec(&dentry->__d_count);
+ *    1912   if (!d_count(dentry)) {
+ *    1188   count = atomic_long_dec_return_release(&dentry->__d_count);
  *)
 
 {

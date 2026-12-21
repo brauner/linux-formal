@@ -1,8 +1,7 @@
 Invariant NoLruRotate is violated.
 tasks: T1 walk, T2 shrink
   1 Initial        cnt=0    dl=-  il=-  HP lru R-- seq=0       live       T1=next(0) T2=next(0)
-  2 Dispatch    T1 cnt=0    dl=-  il=-  HP lru R-- seq=0       live       T1=w1(0) T2=next(0)
-  3 Dispatch    T2 cnt=0    dl=-  il=-  HP lru R-- seq=0       live       T1=w1(0) T2=s1(0)
-  4 Lru1        T2 cnt=0    dl=T2 il=-  HP lru R-- seq=0       live       T1=w1(0) T2=s2(0)
-  5 Lru2        T2 cnt=0    dl=T2 il=-  HP lru R-- seq=0       live       T1=w1(0) T2=s6(0)
-  6 Lru6        T2 cnt=0    dl=-  il=-  HP lru --- seq=0       live       T1=w1(0) T2=next(0)
+  2 Dispatch    T2 cnt=0    dl=-  il=-  HP lru R-- seq=0       live       T1=next(0) T2=s1(0)
+  3 Lru1        T2 cnt=0    dl=T2 il=-  HP lru R-- seq=0       live       T1=next(0) T2=s2(0)
+  4 Lru2        T2 cnt=0    dl=T2 il=-  HP lru R-- seq=0       live       T1=next(0) T2=s6(0)
+  5 Lru6        T2 cnt=0    dl=-  il=-  HP lru --- seq=0       live       T1=next(0) T2=next(0)
