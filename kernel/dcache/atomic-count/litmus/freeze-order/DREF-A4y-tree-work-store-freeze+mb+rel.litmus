@@ -1,0 +1,48 @@
+C DREF-A4y-tree-work-store-freeze+mb+rel
+
+(*
+ * Expected: Never
+ *
+ * DREF-A4y with the unfreeze as atomic_long_fetch_andnot_release().
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(1);
+	flags=0;
+	0:r1=-9;
+	0:r2=-9;
+	1:r1=-9;
+	1:r2=-9;
+}
+
+P0(atomic_t *cnt, int *flags, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+	int r2;
+
+	r0 = atomic_dec_return_release(cnt);
+	if (r0 == 0) {
+		smp_rmb();
+		r1 = READ_ONCE(*flags);
+	} else {
+		spin_lock(dl);
+		r2 = READ_ONCE(*flags);
+		spin_unlock(dl);
+	}
+}
+
+P1(atomic_t *cnt, int *flags, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+	int r2;
+
+	spin_lock(dl);
+	WRITE_ONCE(*flags, 1);
+	r0 = atomic_fetch_or(-128, cnt);
+	r1 = atomic_fetch_andnot_release(-128, cnt);
+	spin_unlock(dl);
+}
+
+exists (1:r0=1 /\ ((0:r0=0 /\ 0:r1=0) \/ 0:r2=0))

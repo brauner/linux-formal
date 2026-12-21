@@ -1,0 +1,79 @@
+C DREF-S2-block-look-open
+
+(*
+ * Expected: Sometimes
+ *
+ * __cifs_unlink() as it is without the series, with the count of the
+ * series, against an open() that leaves RCU mode at the dentry.
+ *
+ * P1 is cifs_unlink(): __cifs_unlink() sets DCACHE_PRIVATE under
+ * ->d_lock to block opens, drops the lock, and later takes it again
+ * and looks at d_count() to decide on a silly rename.  It holds one
+ * reference itself.  cifs_rename2() blocks its target the same way.
+ *
+ * P0 is a lookup in RCU mode, for which cifs_d_revalidate() says
+ * -ECHILD: try_to_unlazy_next() takes the reference with
+ * dget_not_dead(), a relaxed increment, and checks ->d_seq (smp_rmb()
+ * and a load), and then cifs_d_revalidate() reads ->d_flags and waits
+ * while DCACHE_PRIVATE is set.
+ *
+ * Bad outcome: P1 sees its own reference and nothing else (1:r0=1)
+ * and P0 doesn't see the flag (0:r3=0): no silly rename, and an open
+ * that isn't blocked.
+ *
+ * This is DREF-S1 with the flag in place of ->d_seq.  P1 stores the
+ * flag and then loads the count, P0 stores the count and then loads
+ * the flag, and nothing orders a store before a later load on either
+ * side: the unlock and the lock in between are no full barrier, and
+ * the increment is relaxed.  With the lockref the reference was taken
+ * while ->d_lock was free, so in front of the look or behind the store
+ * (DREF-S2l).  A full barrier on one side isn't enough (DREF-S2p,
+ * DREF-S2b).  The series looks with d_count_freeze_if_one()
+ * (DREF-S2z).
+ *
+ * Code (fs/smb/client/inode.c at 64d0b2eb8742):
+ *    2000   dentry->d_flags |= DCACHE_PRIVATE;
+ *    2052   if (d_count(dentry) > 1)
+ * Code (fs/smb/client/dir.c at ff6c985a246d):
+ *     911   wait_var_event(&direntry->d_flags, !(direntry->d_flags & DCACHE_PRIVATE));
+ * fs/namei.c:
+ *    1017   if (unlikely(!dget_not_dead(dentry)))
+ *    1019   if (read_seqcount_retry(&dentry->d_seq, nd->next_seq))
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(1);
+	flags=0;
+	seq=0;
+}
+
+P0(atomic_t *cnt, int *seq, int *flags)
+{
+	int r0;
+	int r1;
+	int r2;
+	int r3;
+
+	rcu_read_lock();
+	r0 = READ_ONCE(*seq);
+	smp_rmb();
+	r1 = atomic_add_return_relaxed(1, cnt);
+	smp_rmb();
+	r2 = READ_ONCE(*seq);
+	rcu_read_unlock();
+	r3 = READ_ONCE(*flags);
+}
+
+P1(atomic_t *cnt, int *flags, spinlock_t *dl)
+{
+	int r0;
+
+	spin_lock(dl);
+	WRITE_ONCE(*flags, 1);
+	spin_unlock(dl);
+	spin_lock(dl);
+	r0 = atomic_read(cnt);
+	spin_unlock(dl);
+}
+
+exists (1:r0=1 /\ 0:r3=0)

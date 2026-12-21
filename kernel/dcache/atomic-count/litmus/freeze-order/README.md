@@ -19,7 +19,7 @@ read_seqcount_retry().
 
 ## The files
 
-64 of the 98 tests in `..` have a freeze or an unfreeze in
+69 of the 113 tests in `..` have a freeze or an unfreeze in
 one of their processes. A variant has the programs of its test with
 `atomic_fetch_or()` and `atomic_fetch_andnot()` replaced, and it is
 named after the orderings its programs end up with:
@@ -40,7 +40,7 @@ test or of another variant isn't written. So:
   carry once the freeze isn't fully ordered.
 - `A1r` has a relaxed freeze and no unfreeze, and no variant.
 
-That makes 214 files. The header of each says what it changes, and
+That makes 234 files. The header of each says what it changes, and
 why where its result isn't the one of its test.
 
 ## Running
@@ -72,6 +72,8 @@ D.
 | `A3fn-lru-isolate-full-no-rmb` | Never | Never | Never | Never | Never |
 | `A3n-lru-isolate-no-rmb` | Sometimes | Sometimes | Sometimes | Sometimes | Sometimes |
 | `A3r-lru-isolate-unfreeze-release` | Never | Never | Never | Never |  |
+| `A4-tree-work-freeze` | Never | Never | Never | Never | Never |
+| `A4y-tree-work-store-freeze` | Never | Never | Never | Never | Never |
 | `B1-put-load-buffering` | Never | Never | Never | Never | Never |
 | `B1a-put-load-buffering-acquire` | Sometimes | Sometimes | Sometimes | Sometimes | Sometimes |
 | `B1f-put-load-buffering-full` | Never | Never | Never | Never | Never |
@@ -101,6 +103,7 @@ D.
 | `P2m-put-handover-gap` | Sometimes | Sometimes | Sometimes | Sometimes | Sometimes |
 | `S1y-drop-freeze-walk` | Never | Never | Never | Never | Never |
 | `S1z-freeze-drop-walk` | Never | Never | Never | Never | Never |
+| `S2z-block-freeze-open` | Never | Never | Never | Never | Never |
 | `U1-unfreeze-walk` | Never | Never | Never | Never | Never |
 | `U1a-unfreeze-walk-acquire` | Never | Never | Never | Never | Never |
 | `U1f-unfreeze-walk-full` | Never | Never | Never | Never | Never |
@@ -117,6 +120,8 @@ D.
 | `U4n-unfreeze-cas-walk-no-rmb` | Sometimes | Sometimes | Sometimes | Sometimes | Sometimes |
 | `U5-delete-busy-walk` | Sometimes | Sometimes | Sometimes | Sometimes | Sometimes |
 | `U5o-delete-busy-walk-frozen` | Never | Never | Never | Never | Never |
+| `U6-unlink-block-walk` | Never | Never | Never | Never | Never |
+| `U6n-unlink-block-walk-no-rmb` | Sometimes | Sometimes | Sometimes | Sometimes | Sometimes |
 
 The tests with a relaxed unfreeze:
 

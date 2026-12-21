@@ -1,0 +1,52 @@
+C DREF-S2p-block-look-open-mnt-mb
+
+(*
+ * Expected: Sometimes
+ *
+ * DREF-S2 for a path that starts at the root: try_to_unlazy_next()
+ * then calls legitimize_root() behind its check of ->d_seq, and
+ * __legitimize_mnt() has an smp_mb() in it.  So there is a full
+ * barrier between the increment and the read of ->d_flags.  P0's side
+ * is closed, P1's isn't.
+ *
+ * Code (fs/namei.c at ff6c985a246d):
+ *    1025   if (unlikely(!legitimize_root(nd)))
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(1);
+	flags=0;
+	seq=0;
+}
+
+P0(atomic_t *cnt, int *seq, int *flags)
+{
+	int r0;
+	int r1;
+	int r2;
+	int r3;
+
+	rcu_read_lock();
+	r0 = READ_ONCE(*seq);
+	smp_rmb();
+	r1 = atomic_add_return_relaxed(1, cnt);
+	smp_rmb();
+	r2 = READ_ONCE(*seq);
+	smp_mb();
+	rcu_read_unlock();
+	r3 = READ_ONCE(*flags);
+}
+
+P1(atomic_t *cnt, int *flags, spinlock_t *dl)
+{
+	int r0;
+
+	spin_lock(dl);
+	WRITE_ONCE(*flags, 1);
+	spin_unlock(dl);
+	spin_lock(dl);
+	r0 = atomic_read(cnt);
+	spin_unlock(dl);
+}
+
+exists (1:r0=1 /\ 0:r3=0)

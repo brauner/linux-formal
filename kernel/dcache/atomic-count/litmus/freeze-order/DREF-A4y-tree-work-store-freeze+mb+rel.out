@@ -1,0 +1,14 @@
+Test DREF-A4y-tree-work-store-freeze+mb+rel Allowed
+States 4
+0:r0=-128; 0:r1=-9; 0:r2=1; 1:r0=1;
+0:r0=0; 0:r1=0; 0:r2=-9; 1:r0=0;
+0:r0=0; 0:r1=1; 0:r2=-9; 1:r0=0;
+0:r0=0; 0:r1=1; 0:r2=-9; 1:r0=1;
+No
+Witnesses
+Positive: 0 Negative: 4
+Condition exists (1:r0=1 /\ (0:r0=0 /\ 0:r1=0 \/ 0:r2=0))
+Observation DREF-A4y-tree-work-store-freeze+mb+rel Never 0 4
+Time DREF-A4y-tree-work-store-freeze+mb+rel 0.05
+Hash=6344a1b99cf9362c7dab949308a15f8f
+

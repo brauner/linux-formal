@@ -1,0 +1,13 @@
+Test DREF-S2z-block-freeze-open Allowed
+States 3
+0:r5=0; 1:r0=2;
+0:r5=1; 1:r0=1;
+0:r5=1; 1:r0=2;
+No
+Witnesses
+Positive: 0 Negative: 5
+Condition exists (1:r0=1 /\ 0:r5=0)
+Observation DREF-S2z-block-freeze-open Never 0 5
+Time DREF-S2z-block-freeze-open 0.45
+Hash=f937a5cb25b7220ef6c65582eaedb9dc
+

@@ -281,25 +281,26 @@ their own with dget() and dput().
 | d_find_primary() in fs/ceph/mds_client.c | `IAlias1`, `IAlias2`, `Alias3` | `Alias1`, `Alias3` |  |  |
 | detach_attrs() in fs/configfs/dir.c |  |  |  | dget_dlock() of a child with both locks held |
 | find_acceptable_alias() in fs/exportfs/expfs.c |  |  |  | dget_alias_ilocked() under i_lock: the alias walk of the single-dentry models (`alias`), by another caller |
-| fuse_dentry_tree_work() in fs/fuse/dir.c |  |  |  | d_count_freeze() and d_count_unfreeze() around the store of DCACHE_OP_DELETE, which the last dput() reads without d_lock, and then `__move_to_shrink_list()`: the shape of dentry_lru_isolate() with another bit of d_flags. In the models that bit is a constant of the dentry |
+| fuse_dentry_tree_work() in fs/fuse/dir.c |  |  |  | d_count_freeze() and d_count_unfreeze() around the store of DCACHE_OP_DELETE, which the last dput() reads without d_lock, and then `__move_to_shrink_list()`: the shape of dentry_lru_isolate() with another bit of d_flags. In the models that bit is a constant of the dentry. It is in the litmus tests (`DREF-A4`) |
 | scan_positives() in fs/libfs.c |  |  |  | dget_dlock() of a child with both locks held |
 | find_next_child() in fs/libfs.c |  |  |  | the same |
 | stashed_dentry_get() in fs/libfs.c | `Get`, `GetOut`, `Stash1` +1 | `Get`, `GetOut`, `Stash1` +1 |  |  |
 | stash_dentry() in fs/libfs.c |  |  |  | dget_not_dead() of the stashed dentry, as stashed_dentry_get() (`stash`) |
 | __legitimize_path() in fs/namei.c | `Get`, `Walk2`, `GetPeek` | `Get`, `Walk2`, `GetPeek` | `Walk6`, `Walk9` |  |
 | try_to_unlazy_next() in fs/namei.c | `Get`, `GetOut`, `Walk2` +1 | `Get`, `GetOut`, `Walk2` +1 | `Walk6`, `Walk8`, `Walk9` +1 |  |
-| nfs_unlink() in fs/nfs/dir.c |  |  |  | d_count_freeze() at the look, held across block_revalidate(), which a lookup that left RCU mode reads after it took its reference: the shape of afs_unlink() (`afs`), with the block in place of the unhashing |
+| nfs_unlink() in fs/nfs/dir.c |  |  |  | d_count_freeze() at the look, held across block_revalidate(), which a lookup that left RCU mode reads after it took its reference: the shape of afs_unlink() (`afs`), with the block in place of the unhashing. The block against a get is in the litmus tests (`DREF-U6`) |
 | nfs_rename() in fs/nfs/dir.c |  |  |  | the same for the target of the rename |
 | ocfs2_find_local_alias() in fs/ocfs2/dcache.c |  |  |  | dget_dlock() with d_lock held in a walk of the aliases under i_lock |
 | ovl_lookup_positive_unlocked() in fs/overlayfs/namei.c |  |  |  | d_count_freeze_if_one() for a negative dentry, which is taken off the hash if its caller holds the only reference: the shape of afs_unlink() (`afs`), by another caller |
-| __cifs_unlink() in fs/smb/client/inode.c |  |  |  | d_count_freeze_if_one() to read the count with d_lock held, behind the store of DCACHE_PRIVATE, which an open reads after it took its reference. Under sequential consistency a plain look is as good, as for afs_rename(), so no TLA+ model has it |
+| __cifs_unlink() in fs/smb/client/inode.c |  |  |  | d_count_freeze_if_one() to read the count with d_lock held, behind the store of DCACHE_PRIVATE, which an open reads after it took its reference. Under sequential consistency a plain look is as good, as for afs_rename(), so no TLA+ model has it. It is in the litmus tests (`DREF-S2`, `DREF-S2z`) |
 
 Outside fs/dcache.c d_count() is read in 15 places of 13 files. They
 look at the count and don't change it, and no model has them. The looks
 that afs_rename(), `__cifs_unlink()`, nfs_unlink() and nfs_rename() had
 were four more. The series makes them freezes, which are in the table
-above, and the look of afs_rename() as it was is in the litmus tests
-(`DREF-S1` in [`atomic-count/litmus/`](atomic-count/litmus/)).
+above, and the looks as they were are in the litmus tests (`DREF-S1`,
+`DREF-S2` and `DREF-U6m` in
+[`atomic-count/litmus/`](atomic-count/litmus/)).
 
 What no model here shows:
 

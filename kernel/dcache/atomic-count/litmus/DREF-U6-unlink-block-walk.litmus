@@ -1,0 +1,97 @@
+C DREF-U6-unlink-block-walk
+
+(*
+ * Expected: Never
+ *
+ * A get against nfs_unlink(), as the series has it.
+ *
+ * P1 is nfs_unlink() by the only user: ->d_lock, d_count_freeze()
+ * returns one, so there is no silly rename: block_revalidate() sets
+ * DCACHE_NFSFS_BLOCKED in ->d_flags, d_count_unfreeze(),
+ * spin_unlock(), and then the file is removed on the server.
+ * nfs_rename() does the same for a target that nobody else holds.
+ *
+ * P0 is a lookup in RCU mode for which ->d_revalidate() said -ECHILD,
+ * as it does for the open of a regular file where the server has no
+ * atomic open: try_to_unlazy_next() takes the reference with
+ * dget_not_dead() and checks ->d_seq, and then ->d_revalidate() runs
+ * again, where __nfs_lookup_revalidate() reads ->d_flags and waits
+ * while the block is set.  The increment either finds the count
+ * unfrozen (0:r1=2), or frozen, and then the slowpath finds it
+ * unfrozen in the meantime (0:r2=2) or waits for ->d_lock.
+ *
+ * Bad outcome: P1 counted one reference (1:r0=1) and P0 reads
+ * ->d_flags without the block (0:r5=0): the file is opened while it
+ * is removed, without a silly rename.
+ *
+ * This is DREF-U1 with the flag in place of ->d_seq.  An increment
+ * that came before the freeze is counted by it.  Every other one read
+ * the count after the fully ordered unfreeze wrote it, and the
+ * smp_rmb() of read_seqcount_retry() in try_to_unlazy_next() is
+ * between that read and the read of ->d_flags (DREF-U6n).  The waiter
+ * has the lock.  The freeze has to be held across block_revalidate():
+ * with a look in its place the increment lands between the look and
+ * the block (DREF-U6m).
+ *
+ * Code (fs/nfs/dir.c at ff6c985a246d):
+ *    2663   if (d_count_freeze(dentry) > 1 &&
+ *    2685   block_revalidate(dentry);
+ *    2687   d_count_unfreeze(dentry);
+ *    1920   dentry->d_flags |= DCACHE_NFSFS_BLOCKED;
+ *    2881   if (d_count_freeze(new_dentry) > 2) {
+ *    1892   !(smp_load_acquire(&dentry->d_flags) &
+ * fs/namei.c:
+ *    1017   if (unlikely(!dget_not_dead(dentry)))
+ *    1019   if (read_seqcount_retry(&dentry->d_seq, nd->next_seq))
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(1);
+	flags=0;
+	seq=0;
+	0:r2=-9;
+	0:r3=-9;
+}
+
+P0(atomic_t *cnt, int *seq, int *flags, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+	int r2;
+	int r3;
+	int r4;
+	int r5;
+
+	rcu_read_lock();
+	r0 = READ_ONCE(*seq);
+	smp_rmb();
+	r1 = atomic_add_return_relaxed(1, cnt);
+	if (r1 != 2) {
+		r2 = atomic_read(cnt);
+		if (r2 != 2) {
+			spin_lock(dl);
+			r3 = atomic_read(cnt);
+			spin_unlock(dl);
+		}
+	}
+	smp_rmb();
+	r4 = READ_ONCE(*seq);
+	rcu_read_unlock();
+	r5 = smp_load_acquire(flags);
+}
+
+P1(atomic_t *cnt, int *flags, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+
+	spin_lock(dl);
+	r0 = atomic_fetch_or(-128, cnt);
+	if (r0 == 1) {
+		WRITE_ONCE(*flags, 1);
+	}
+	r1 = atomic_fetch_andnot(-128, cnt);
+	spin_unlock(dl);
+}
+
+exists (1:r0=1 /\ 0:r5=0)

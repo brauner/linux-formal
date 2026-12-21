@@ -1,0 +1,13 @@
+Test DREF-A4l-tree-work-look-lockref Allowed
+States 3
+0:r0=0; 0:r1=0; 1:r0=0;
+0:r0=0; 0:r1=1; 1:r0=0;
+0:r0=0; 0:r1=1; 1:r0=1;
+No
+Witnesses
+Positive: 0 Negative: 3
+Condition exists (1:r0=1 /\ 0:r0=0 /\ 0:r1=0)
+Observation DREF-A4l-tree-work-look-lockref Never 0 3
+Time DREF-A4l-tree-work-look-lockref 0.03
+Hash=97c181dcbef9e518230d970b49e7607a
+

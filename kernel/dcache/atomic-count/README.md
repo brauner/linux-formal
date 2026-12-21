@@ -29,16 +29,21 @@ anymore. What it still does:
 - a count is only frozen and unfrozen with d_lock held, and it is never
   left frozen when the lock is dropped.
 
-The places that look at the count and then change the dentry in a way
-that is only fine while what they saw stays true freeze the count:
-lock_for_kill() (d_count_freeze_if_zero()), d_delete(), afs_unlink() and
-ovl_lookup_positive_unlocked() (d_count_freeze_if_one()) and
-dentry_lru_isolate() (d_count_freeze()). The two helpers only leave the
-count frozen if it is zero, or one. Otherwise they unfreeze it at once.
-afs_rename() freezes the count with d_count_freeze() to read it: it
-takes its target off the hash and has to know whether somebody else got
-a reference before that, and with the count in a word of its own a plain
-look can't tell (`DREF-S1` in [`litmus/`](litmus/)). While the count is
+Ten functions freeze the count. Seven of them look at the count and
+then change the dentry in a way that is only fine while what they saw
+stays true: lock_for_kill() (d_count_freeze_if_zero()), d_delete(),
+afs_unlink() and ovl_lookup_positive_unlocked()
+(d_count_freeze_if_one()), and dentry_lru_isolate(), nfs_unlink() and
+nfs_rename() (d_count_freeze()). The two helpers only leave the count
+frozen if it is zero, or one. Otherwise they unfreeze it at once.
+afs_rename() and `__cifs_unlink()` freeze the count to read it. The
+first takes its target off the hash and the second blocks opens of the
+dentry, and both have to know whether somebody else got a reference
+before that. With the count in a word of its own a plain look can't
+tell (`DREF-S1` and `DREF-S2` in [`litmus/`](litmus/)).
+fuse_dentry_tree_work() freezes the count around a store to d_flags
+that the last dput() of a dentry that is in use reads without d_lock
+(`DREF-A4`). While the count is
 frozen dget_not_dead() still adds to it and then waits for d_lock in
 dget_not_dead_slowpath(): what it added is a reference once the count is
 unfrozen, and it is gone if the dentry is marked dead. And whoever drops
@@ -78,7 +83,7 @@ same world and with the same properties, see
 | Method | Directory | What it covers |
 |---|---|---|
 | TLA+ (TLC) | [`tla/`](tla/) | the protocol: every way a reference is taken and dropped, the freezes of fs/dcache.c and of afs_unlink(), the kill, the LRU and the shrink lists, d_delete(), afs_unlink(), the alias list, a stashed dentry, DCACHE_NORCU, both shapes of the get, and the count at its limits |
-| LKMM litmus (herd7) | [`litmus/`](litmus/) | the ordering between the count and what is read after it without d_lock: d_flags in the last dput(), d_seq in the walk, the hash in a lookup that tries again, and the free by RCU |
+| LKMM litmus (herd7) | [`litmus/`](litmus/) | the ordering between the count and what is read after it without d_lock: d_flags in the last dput() and in a lookup that cifs or NFS blocks, d_seq in the walk, the hash in a lookup that tries again, and the free by RCU |
 
 ## Why a relaxed get and a release put are enough
 
@@ -171,7 +176,9 @@ What stands for what (the names of the tests without their `DREF-`):
 | the other freeze sites need the freeze to be one read-modify-write and nothing more | `F2`, `F3`, `F4` | `fixed_delete`, `fixed_afs`, `witness_kill_refused`, `fixed_alias_dance`; without the second freeze of lock_for_kill() `no_kill_recheck` |
 | d_delete() takes a dentry that somebody else holds off the hash with the count unfrozen, and a get or a put in between is as good as one that came before d_delete() | `U5`; under the frozen count, as it was before d_count_freeze_if_one(), `U5o`; the last dput() `F2` | `witness_delete_busy_get`, `witness_delete_busy_put`; every property with them in `fixed_delete_lookup`, `fixed_aliash` and the mixes |
 | with an acquire freeze and a release unfreeze every test that stands for a place in the code comes out the same | every test with a freeze or an unfreeze under four other pairs of orderings in [`litmus/freeze-order/`](litmus/freeze-order/); what the full ordering forbids beyond that `F6` to `F9` | none. `SB` empties the store buffer at a freeze, which is what a fully ordered one does |
-| a look at the count behind a store that a get checks isn't ordered against that get, which is why afs_rename() freezes | `S1`; with one full barrier `S1f`, `S1b`; with both `S1bf`; as the lockref has it `S1l`; with the freeze of the series `S1z`, and in the other order `S1y` | none: under sequential consistency the look is exact |
+| a look at the count behind a store that a get checks isn't ordered against that get, which is why afs_rename() and `__cifs_unlink()` freeze | `S1`; with one full barrier `S1f`, `S1b`; with both `S1bf`; as the lockref has it `S1l`; with the freeze of the series `S1z`, and in the other order `S1y`. For `__cifs_unlink()` `S2`, for a path from the root `S2p`, with one full barrier `S2b`, with both `S2bf`, as the lockref has it `S2l`, with the freeze of the series `S2z` | none: under sequential consistency the look is exact |
+| a look at the count in front of a store that a get checks has to be a freeze that is held until the store, which is why nfs_unlink() and nfs_rename() freeze | `U6`; with a look `U6m`; as the lockref has it `U6l`; without the smp_rmb() between the get and its read of the flag `U6n` | the steps of afs_unlink(): `fixed_afs`, `witness_afs_busy`; with a look `no_afs_freeze` |
+| a store to d_flags for the last dput() of a dentry that is in use needs a read-modify-write of the count on its side, which is why fuse_dentry_tree_work() freezes | `A4`; without it `A4m`, also against a fully ordered decrement `A4mf`; with the freeze as the look behind the store `A4y`; as the lockref has it `A4l` | none for this flag, which is a constant of the dentry in the model, and under sequential consistency the store is seen. The same store buffering with the bit that shrink_dentry_list() clears is `sb_no_kill_freeze_cas` |
 | the free can't come between a decrement and the look behind it | `P1`, `P2`; without the read-side section `P1m`, `P2m` | `no_put_guard`, `no_put_bridge` |
 | a DCACHE_NORCU dentry is only killed by who dropped its last reference | none: no ordering is involved | `mix3_norcu`; `no_norcu_alias_dlock`, `no_norcu_alias_plain`, `no_norcu_callers` |
 | the last dput() of somebody else sees what a holder took off the hash before it dropped its reference | `R1`, and through the gets and puts of others `R3`, `R4`, `R5`; also without the smp_wmb() of the write to d_seq `R1w`, `R3w`, and with a fully ordered decrement `R1wf`; not with a relaxed decrement and without the smp_wmb() `R1wx`, `R3wx` | none: the models have no store buffer for the hash |
@@ -245,7 +252,10 @@ step on the count:
   around `__dentry_unlink_inode()` and dentry_iput().
   ovl_lookup_positive_unlocked() has the shape of afs_unlink() for a
   negative dentry (freeze, unhash for the only user, unfreeze) and no
-  task of its own, and afs_rename() is in the litmus tests.
+  task of its own. nfs_unlink() and nfs_rename() have that shape as
+  well, with the block of revalidation in place of the unhashing, and
+  no task of their own either. afs_rename(), `__cifs_unlink()` and
+  fuse_dentry_tree_work() are in the litmus tests.
   d_count_unfreeze() warns when the count it unfreezes isn't frozen
   anymore, which one dput() too many on a count that is frozen at zero
   would do. In the model the count is still frozen at every unfreeze: a
@@ -291,10 +301,24 @@ that TLC reaches its zones and its limits.
 - PREEMPT_RT. A spinlock that sleeps is not modelled. What it means for
   a lookup that tries again is modelled as a task with priority over the
   task that kills the dentry (`PRIO`).
-- The users of d_count() outside fs/dcache.c that only read it. And
-  afs_rename() and ovl_lookup_positive_unlocked() as tasks: the first is
-  in the litmus tests (`S1`, `S1z`), the second has the shape of
-  afs_unlink().
+- The users of d_count() outside fs/dcache.c that only read it.
+- Six of the ten functions that freeze, as tasks of the TLA+ model. It
+  has lock_for_kill(), dentry_lru_isolate(), d_delete() and
+  afs_unlink(), and none of the others needs a step:
+  - ovl_lookup_positive_unlocked(), nfs_unlink() and nfs_rename() are
+    the steps of afs_unlink(): freeze and look, change the dentry as
+    its only user, unfreeze. Without the freeze a get lands between the
+    look and the change (`no_afs_freeze`: `SoleUser`). nfs_unlink()
+    sets a flag where afs_unlink() writes d_seq, and a lookup reads
+    that flag behind its get as a walk checks d_seq. That read is in
+    the litmus tests (`U6`).
+  - afs_rename() and `__cifs_unlink()` look behind their store. Under
+    sequential consistency a plain look is exact there, so a step for
+    them would pass with the freeze and without it. They are in the
+    litmus tests (`S1`, `S1z`, `S2`, `S2z`).
+  - The same goes for fuse_dentry_tree_work(), whose store comes before
+    its look at the count (`A4`). The flag it sets, DCACHE_OP_DELETE,
+    is a constant of the dentry in the TLA+ model.
 - What the atomics cost. The models say which orderings the protocol
   needs and not what they cost. That was measured on a Graviton3 with 64
   CPUs, with 64 processes that each stat() a file of their own, for 120
@@ -428,6 +452,22 @@ tables in [`../README.md`](../README.md). In short:
   consistency that look is exact, so the TLA+ model can't show it. The
   series freezes the count around the look now, as it does in
   afs_unlink() (`DREF-S1z`).
+- No model had the other filesystems that read d_count(), and reading
+  them found four more functions that relied on d_lock keeping the
+  count still. `__cifs_unlink()` is the case of afs_rename(): it sets
+  DCACHE_PRIVATE to block opens and then looks at the count, and an
+  open could take a reference that the look didn't see and read
+  d_flags without the flag (`DREF-S2`). fuse_dentry_tree_work() sets
+  DCACHE_OP_DELETE on a dentry that is in use, and the dput() that
+  drops the last reference could miss the flag while the work still
+  saw that reference (`DREF-A4m`). Both are store buffering, and the
+  TLA+ model has no store buffer for these two flags. nfs_unlink() and
+  nfs_rename() look at the count and then block revalidation. A lookup
+  that left RCU mode could take its reference in between and go on to
+  open a file that is being removed without a silly rename
+  (`DREF-U6m`). That takes no weak ordering. It is what the TLA+ model
+  has for afs_unlink() without its freeze (`no_afs_freeze`). The series
+  freezes the count in all four (`DREF-S2z`, `DREF-A4`, `DREF-U6`).
 
 What the litmus tests add is in [`litmus/README.md`](litmus/README.md).
 

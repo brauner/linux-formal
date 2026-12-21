@@ -1,0 +1,58 @@
+C DREF-U6m-unlink-look-block-walk
+
+(*
+ * Expected: Sometimes
+ *
+ * DREF-U6 with a look in place of the freeze, which is nfs_unlink()
+ * as it is without the series, with the count of the series: d_count()
+ * and then block_revalidate() under one ->d_lock.  There the block is
+ * a value of ->d_fsdata, which is read with smp_load_acquire() as
+ * well, and flags stands for it.
+ *
+ * The increment lands between the look and the block, and P0 reads
+ * flags before the block is there.  That takes no weak ordering, it
+ * is an interleaving.  With the lockref the reference was taken while
+ * ->d_lock was free (DREF-U6l).
+ *
+ * Code (fs/nfs/dir.c at 64d0b2eb8742):
+ *    2582   if (d_count(dentry) > 1 && !test_bit(NFS_INO_PRESERVE_UNLINKED,
+ *    2601   block_revalidate(dentry);
+ *    2796   if (d_count(new_dentry) > 2) {
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(1);
+	flags=0;
+	seq=0;
+}
+
+P0(atomic_t *cnt, int *seq, int *flags)
+{
+	int r0;
+	int r1;
+	int r4;
+	int r5;
+
+	rcu_read_lock();
+	r0 = READ_ONCE(*seq);
+	smp_rmb();
+	r1 = atomic_add_return_relaxed(1, cnt);
+	smp_rmb();
+	r4 = READ_ONCE(*seq);
+	rcu_read_unlock();
+	r5 = smp_load_acquire(flags);
+}
+
+P1(atomic_t *cnt, int *flags, spinlock_t *dl)
+{
+	int r0;
+
+	spin_lock(dl);
+	r0 = atomic_read(cnt);
+	if (r0 == 1) {
+		WRITE_ONCE(*flags, 1);
+	}
+	spin_unlock(dl);
+}
+
+exists (1:r0=1 /\ 0:r5=0)

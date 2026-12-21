@@ -1,0 +1,12 @@
+Test DREF-U6-unlink-block-walk+mb+rel Allowed
+States 2
+0:r5=0; 1:r0=2;
+0:r5=1; 1:r0=1;
+No
+Witnesses
+Positive: 0 Negative: 4
+Condition exists (1:r0=1 /\ 0:r5=0)
+Observation DREF-U6-unlink-block-walk+mb+rel Never 0 4
+Time DREF-U6-unlink-block-walk+mb+rel 0.19
+Hash=44296541083b48fb3bd171e121bf1e58
+

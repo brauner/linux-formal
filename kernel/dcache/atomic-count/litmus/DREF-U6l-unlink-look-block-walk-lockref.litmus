@@ -1,0 +1,50 @@
+C DREF-U6l-unlink-look-block-walk-lockref
+
+(*
+ * Expected: Never
+ *
+ * DREF-U6m with the reference taken as the lockref took it, written
+ * as DREF-S1l writes it: an increment inside a critical section of
+ * ->d_lock.
+ *
+ * Either P0's section comes first and the look sees the increment, or
+ * P1's comes first and P0 sees the block.
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(1);
+	flags=0;
+	seq=0;
+}
+
+P0(atomic_t *cnt, int *seq, int *flags, spinlock_t *dl)
+{
+	int r0;
+	int r4;
+	int r5;
+
+	rcu_read_lock();
+	r0 = READ_ONCE(*seq);
+	smp_rmb();
+	spin_lock(dl);
+	atomic_inc(cnt);
+	spin_unlock(dl);
+	smp_rmb();
+	r4 = READ_ONCE(*seq);
+	rcu_read_unlock();
+	r5 = smp_load_acquire(flags);
+}
+
+P1(atomic_t *cnt, int *flags, spinlock_t *dl)
+{
+	int r0;
+
+	spin_lock(dl);
+	r0 = atomic_read(cnt);
+	if (r0 == 1) {
+		WRITE_ONCE(*flags, 1);
+	}
+	spin_unlock(dl);
+}
+
+exists (1:r0=1 /\ 0:r5=0)

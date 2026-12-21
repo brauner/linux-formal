@@ -19,11 +19,11 @@ of the series had a loop around atomic_long_try_cmpxchg_relaxed() in
 dget_not_dead(). The tests of group K and U keep it as a second shape of
 the get (K2, U4).
 
-Tree: the series at ff6c985a246d. Twenty-four tests quote the code
+Tree: the series at ff6c985a246d. Thirty-one tests quote the code
 they encode with the line numbers of that commit, and `check-quotes.py`
-compares the quoted lines with the tree. `S1` quotes afs_rename() as it
-is without the series, at 64d0b2eb8742. The other tests are variants
-and name the test they vary.
+compares the quoted lines with the tree. `S1`, `S2`, `A4m` and `U6m`
+are code as it is without the series and quote it at 64d0b2eb8742. The
+other tests are variants and name the test they vary.
 
 ## Running
 
@@ -59,15 +59,17 @@ Sometimes. `r` is a relaxation that still holds, `c` and `b` are other
 ways to write the same place. `w` is the same without the smp_wmb() of
 the write to d_seq, and `o` is the place as it was before a change. `l`
 is the same with d_lock where the series has none, and `z` and `y` are
-the same with a freeze added, in two orders. In group S the plain name
-is the code as it is without the series, and `S1z` is the series.
+the same with a freeze added, in two orders. `p` is the same for a path
+that starts at the root, where the walk has the smp_mb() of
+`__legitimize_mnt()` behind its get. In group S the plain name is the
+code as it is without the series, and `S1z` and `S2z` are the series.
 
 | group | question |
 |---|---|
-| A | the last dput() without d_lock against somebody who changes what retain_dentry() reads and looks at the count: shrink_dentry_list() into lock_for_kill() (A1, A2) and dentry_lru_isolate() (A3) |
+| A | the last dput() without d_lock against somebody who changes what retain_dentry() reads and looks at the count: shrink_dentry_list() into lock_for_kill() (A1, A2), dentry_lru_isolate() (A3) and fuse_dentry_tree_work(), which sets DCACHE_OP_DELETE and leaves a dentry that is in use to its last dput() (A4) |
 | B | what a holder read before its dput() against d_delete() by the last other holder |
 | K | the kill against dget_not_dead() and its slowpath |
-| U | a get against d_delete(): the increment and the cmpxchg after the unfreeze, the slowpath that finds the count unfrozen in the meantime, and the one that waits for d_lock (U1 to U4), and a get against d_delete() of a dentry that somebody else holds (U5) |
+| U | a get against d_delete(): the increment and the cmpxchg after the unfreeze, the slowpath that finds the count unfrozen in the meantime, and the one that waits for d_lock (U1 to U4), a get against d_delete() of a dentry that somebody else holds (U5), and a get against nfs_unlink(), which blocks revalidation under the d_lock it looked at the count under (U6) |
 | P | the decrement and the look after it inside a read-side section against the free by call_rcu() |
 | L | a decrement under d_lock that has no ordering, against the last dput() |
 | D | d_make_discardable() against the last dput() of somebody else: what its caller stored before, and what it stores itself in front of its decrement |
@@ -75,7 +77,7 @@ is the code as it is without the series, and `S1z` is the series.
 | H | a get that fails against the unhashing of the dentry it failed for |
 | M | a rename, which changes d_parent and the hash without touching the count of the dentry it moves: dget_parent() and try_to_unlazy_next() against the old parent that gives up the reference for its child (M1, M2), and the target that it unhashes against the last dput() of somebody else (M3) |
 | F | the freeze and the unfreeze: what a freezer reads behind its freeze of something a holder changed before it dropped its reference (F1), the freeze sites that the other groups don't have (F2 to F5), and four shapes that only the full ordering of the two forbids and that no code has (F6 to F9) |
-| S | a look at the count behind a store that a lockless get checks, which the lockref orders: afs_rename() without the series takes the target off the hash and then reads d_count() (S1), and the series freezes the count around the look (S1z; S1y is the other order) |
+| S | a look at the count behind a store that a lockless get checks, which the lockref orders: afs_rename() without the series takes the target off the hash and then reads d_count() (S1), and the series freezes the count around the look (S1z; S1y is the other order). `__cifs_unlink()` without the series looks at d_count() behind DCACHE_PRIVATE, which an open reads after it took its reference (S2), and the series looks with d_count_freeze_if_one() (S2z) |
 
 ## Encodings
 
@@ -91,9 +93,10 @@ is the code as it is without the series, and `S1z` is the series.
   `_acquire` and fully ordered forms, atomic_long_fetch_or() and
   atomic_long_fetch_andnot() are themselves, d_mark_dead() is
   `atomic_set()`.
-- `flags` is d_flags: 1 is DCACHE_LRU_LIST, 2 DCACHE_REFERENCED.
-  `seq` is d_seq, `hashed` the dentry in its hash chain, `inode`
-  d_inode.
+- `flags` is d_flags: 1 is DCACHE_LRU_LIST, 2 DCACHE_REFERENCED. In A4,
+  S2 and U6 it is the one bit that the test is about: DCACHE_OP_DELETE,
+  DCACHE_PRIVATE and DCACHE_NFSFS_BLOCKED. `seq` is d_seq, `hashed` the
+  dentry in its hash chain, `inode` d_inode.
 - A region with preemption disabled is rcu_read_lock(): the memory model
   has no preempt_disable(). That such a region holds off the end of a
   grace period is a property of RCU since its flavours were merged in
@@ -115,9 +118,10 @@ smp_rmb() of retain_dentry().
 
 `RESULTS-lkmm.txt` has the result of every test and the `.out` files
 what herd7 printed. Every test comes out as its `Expected:` line says.
-`S1` is afs_rename() as it is without the series, with the count of the
-series. Its Sometimes is why the series changes afs_rename(): see the
-last item of "What follows".
+`S1`, `S2`, `A4m` and `U6m` are afs_rename(), `__cifs_unlink()`,
+fuse_dentry_tree_work() and nfs_unlink() as they are without the series,
+with the count of the series. Their Sometimes is why the series freezes
+there: see the last four items of "What follows".
 
 | Test | Result | Meaning |
 |---|---|---|
@@ -137,6 +141,11 @@ last item of "What follows".
 | `A3f-lru-isolate-full`, `A3fn-lru-isolate-full-no-rmb` | Never | a fully ordered decrement, with and without the smp_rmb() |
 | `A3r-lru-isolate-unfreeze-release` | Never | release ordering is enough for the unfreeze |
 | `A3m-lru-isolate-unfreeze-relaxed` | Sometimes | no ordering isn't |
+| `A4-tree-work-freeze` | Never | fuse_dentry_tree_work() freezes, sets DCACHE_OP_DELETE and unfreezes, and `__move_to_shrink_list()` finds the dentry in use; the dput() that drops the last reference sees the flag |
+| `A4m-tree-work-look` | Sometimes | without the freeze, as it is without the series: the store and then the look, and nothing orders them |
+| `A4mf-tree-work-look-full` | Sometimes | also against a fully ordered decrement: there is no barrier between the store of the flag and the load of the count |
+| `A4y-tree-work-store-freeze` | Never | with the look as a freeze behind the store, which is the order of `A1` |
+| `A4l-tree-work-look-lockref` | Never | nor with the reference dropped inside a critical section of d_lock, which is what the cmpxchg of the lockref came to |
 | `B1-put-load-buffering`, `B1f-put-load-buffering-full` | Never | a holder's read in front of its release decrement can't return what d_delete() stored after it saw that decrement, nor in front of a fully ordered one |
 | `B1x-put-load-buffering-relaxed` | Sometimes | it can in front of a relaxed one |
 | `B1a-put-load-buffering-acquire` | Sometimes | and in front of an acquire, which doesn't order what is in front of it |
@@ -161,6 +170,10 @@ last item of "What follows".
 | `U4f-unfreeze-cas-walk-full` | Never | a fully ordered cmpxchg |
 | `U5-delete-busy-walk` | Sometimes | d_delete() finds the dentry busy: d_count_freeze_if_one() unfreezes the count, and the dentry is taken off the hash behind that. A walk that d_delete() didn't count can take its reference in between and pass its check of d_seq. It is as good as the walk that came before d_delete(): the dentry stays positive, and d_delete() went by nothing but that the count wasn't one |
 | `U5o-delete-busy-walk-frozen` | Never | with `__d_drop()` under the frozen count, as d_delete() had it before d_count_freeze_if_one(), such a walk failed its check |
+| `U6-unlink-block-walk` | Never | nfs_unlink() freezes, counts one, blocks revalidation and unfreezes; a lookup that left RCU mode and wasn't counted reads d_flags with the block in it |
+| `U6n-unlink-block-walk-no-rmb` | Sometimes | not without the smp_rmb() of read_seqcount_retry() between its get and that read |
+| `U6m-unlink-look-block-walk` | Sometimes | with a look in place of the freeze, as it is without the series: the get lands between the look and the block. That takes no weak ordering |
+| `U6l-unlink-look-block-walk-lockref` | Never | not with the reference taken inside a critical section of d_lock |
 | `P1-put-rcu-free` | Never | the dentry isn't freed between the decrement and the look at d_flags |
 | `P1m-put-outside-rcu` | Sometimes | it is when the decrement is in front of the read-side section |
 | `P2-put-handover` | Never | nor between the region with preemption disabled and spin_lock(), with rcu_read_lock() taken first |
@@ -214,6 +227,12 @@ last item of "What follows".
 | `S1zm-freeze-drop-walk-relaxed` | Sometimes | which needs the ordering of the unfreeze |
 | `S1y-drop-freeze-walk` | Never | and in the other order: unhash, freeze, unfreeze |
 | `S1ym-drop-freeze-walk-relaxed` | Never | where the fully ordered freeze is enough by itself |
+| `S2-block-look-open` | Sometimes | `__cifs_unlink()` as it is without the series, with the atomic count: DCACHE_PRIVATE is set under d_lock and a look at d_count() under d_lock follows. An open that leaves RCU mode takes a reference that the look doesn't see and reads d_flags without the flag |
+| `S2p-block-look-open-mnt-mb` | Sometimes | also for a path that starts at the root, where the open has the smp_mb() of `__legitimize_mnt()` behind its get |
+| `S2b-block-look-open-mb` | Sometimes | and with smp_mb__after_spinlock() in front of the look |
+| `S2bf-block-look-open-mb-full` | Never | not with a full barrier on both sides |
+| `S2l-block-look-open-lockref` | Never | nor with the reference taken inside a critical section of d_lock |
+| `S2z-block-freeze-open` | Never | `__cifs_unlink()` as the series has it: d_count_freeze_if_one() in place of the look |
 
 ## What follows
 
@@ -325,3 +344,26 @@ last item of "What follows".
   look is a read-modify-write of the count then. So the series makes
   afs_rename() read the count with d_count_freeze(), as afs_unlink()
   does (S1z).
+- `__cifs_unlink()` is the same case in another place. It blocks opens
+  with DCACHE_PRIVATE and then looks at the count to decide on a silly
+  rename, and an open takes its reference and then reads the flag. With
+  the lockref one of the two saw the other (S2l). With the atomic count
+  both could miss each other (S2), also for a path from the root, where
+  the open has a full barrier behind its get (S2p). So the series looks
+  with d_count_freeze_if_one() (S2z).
+- nfs_unlink() and nfs_rename() look first and then block revalidation,
+  under one d_lock. A lookup that left RCU mode takes its reference
+  without d_lock and then reads the block. With the lockref that
+  reference came before the look or after the unlock (U6l). With the
+  atomic count it lands between the look and the block, which takes no
+  weak ordering (U6m). So the freeze is at the look and is held across
+  the block (U6), as d_delete() holds it while it turns a dentry
+  negative. What orders the read of the flag behind the get is the
+  smp_rmb() of the check of d_seq that lies in between (U6n).
+- fuse_dentry_tree_work() sets DCACHE_OP_DELETE on a dentry that is in
+  use and leaves it to the last dput(), which reads d_flags without
+  d_lock. That is the case of A1 and A3 with another bit: without a
+  read-modify-write of the count on the side that stores, the store and
+  the look aren't ordered (A4m), also against a fully ordered decrement
+  (A4mf). The series freezes around the store (A4). A freeze as the look
+  behind the store would do as well (A4y).

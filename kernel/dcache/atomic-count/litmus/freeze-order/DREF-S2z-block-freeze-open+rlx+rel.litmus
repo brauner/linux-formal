@@ -1,0 +1,59 @@
+C DREF-S2z-block-freeze-open+rlx+rel
+
+(*
+ * Expected: Never
+ *
+ * DREF-S2z with the freeze as atomic_long_fetch_or_relaxed() and the
+ * unfreeze as atomic_long_fetch_andnot_release().
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(1);
+	flags=0;
+	seq=0;
+	0:r3=-9;
+	0:r4=-9;
+}
+
+P0(atomic_t *cnt, int *seq, int *flags, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+	int r2;
+	int r3;
+	int r4;
+	int r5;
+
+	rcu_read_lock();
+	r0 = READ_ONCE(*seq);
+	smp_rmb();
+	r1 = atomic_add_return_relaxed(1, cnt);
+	if (r1 != 2) {
+		r3 = atomic_read(cnt);
+		if (r3 != 2) {
+			spin_lock(dl);
+			r4 = atomic_read(cnt);
+			spin_unlock(dl);
+		}
+	}
+	smp_rmb();
+	r2 = READ_ONCE(*seq);
+	rcu_read_unlock();
+	r5 = READ_ONCE(*flags);
+}
+
+P1(atomic_t *cnt, int *flags, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+
+	spin_lock(dl);
+	WRITE_ONCE(*flags, 1);
+	spin_unlock(dl);
+	spin_lock(dl);
+	r0 = atomic_fetch_or_relaxed(-128, cnt);
+	r1 = atomic_fetch_andnot_release(-128, cnt);
+	spin_unlock(dl);
+}
+
+exists (1:r0=1 /\ 0:r5=0)

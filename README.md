@@ -274,7 +274,15 @@ finding. In short:
   read the count, and a walk in RCU mode could take a reference that
   the look missed and still pass its check of d_seq. That is store
   buffering, which no interleaving shows. The series freezes the count
-  around that look now, as it does in afs_unlink().
+  around that look now, as it does in afs_unlink(). No model had the
+  other filesystems that read the count. Reading them found four more
+  functions that relied on d_lock keeping it still, and the litmus
+  tests have each with and without its freeze: `__cifs_unlink()` looks
+  at the count behind a flag that blocks opens, fuse_dentry_tree_work()
+  sets a flag for the last dput() of a dentry that is in use, and
+  nfs_unlink() and nfs_rename() look at the count and then block
+  revalidation, where a get in between takes no weak ordering. The
+  series freezes the count in all of them.
   [`kernel/dcache/`](kernel/dcache/)
 
 ## Reading a TLA+ directory

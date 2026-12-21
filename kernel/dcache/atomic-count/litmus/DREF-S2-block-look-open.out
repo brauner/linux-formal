@@ -1,0 +1,14 @@
+Test DREF-S2-block-look-open Allowed
+States 4
+0:r3=0; 1:r0=1;
+0:r3=0; 1:r0=2;
+0:r3=1; 1:r0=1;
+0:r3=1; 1:r0=2;
+Ok
+Witnesses
+Positive: 1 Negative: 3
+Condition exists (1:r0=1 /\ 0:r3=0)
+Observation DREF-S2-block-look-open Sometimes 1 3
+Time DREF-S2-block-look-open 0.03
+Hash=52ff70a156d50e7d1b8dd88d024d5b12
+

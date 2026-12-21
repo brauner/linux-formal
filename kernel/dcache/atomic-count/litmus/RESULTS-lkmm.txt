@@ -16,6 +16,11 @@ DREF-A3-lru-isolate-unfreeze               Never      Never (0 of 4)            
 DREF-A3m-lru-isolate-unfreeze-relaxed      Sometimes  Sometimes (1 of 5)         -
 DREF-A3n-lru-isolate-no-rmb                Sometimes  Sometimes (1 of 5)         -
 DREF-A3r-lru-isolate-unfreeze-release      Never      Never (0 of 4)             -
+DREF-A4l-tree-work-look-lockref            Never      Never (0 of 3)             -
+DREF-A4mf-tree-work-look-full              Sometimes  Sometimes (1 of 4)         -
+DREF-A4m-tree-work-look                    Sometimes  Sometimes (1 of 4)         -
+DREF-A4-tree-work-freeze                   Never      Never (0 of 5)             -
+DREF-A4y-tree-work-store-freeze            Never      Never (0 of 4)             -
 DREF-B1a-put-load-buffering-acquire        Sometimes  Sometimes (1 of 4)         -
 DREF-B1f-put-load-buffering-full           Never      Never (0 of 3)             -
 DREF-B1-put-load-buffering                 Never      Never (0 of 3)             -
@@ -79,6 +84,12 @@ DREF-S1y-drop-freeze-walk                  Never      Never (0 of 9)            
 DREF-S1ym-drop-freeze-walk-relaxed         Never      Never (0 of 9)             -
 DREF-S1z-freeze-drop-walk                  Never      Never (0 of 8)             -
 DREF-S1zm-freeze-drop-walk-relaxed         Sometimes  Sometimes (2 of 10)        -
+DREF-S2b-block-look-open-mb                Sometimes  Sometimes (1 of 4)         -
+DREF-S2bf-block-look-open-mb-full          Never      Never (0 of 3)             -
+DREF-S2-block-look-open                    Sometimes  Sometimes (1 of 4)         -
+DREF-S2l-block-look-open-lockref           Never      Never (0 of 4)             -
+DREF-S2p-block-look-open-mnt-mb            Sometimes  Sometimes (1 of 4)         -
+DREF-S2z-block-freeze-open                 Never      Never (0 of 5)             -
 DREF-U1a-unfreeze-walk-acquire             Never      Never (0 of 7)             -
 DREF-U1f-unfreeze-walk-full                Never      Never (0 of 7)             -
 DREF-U1m-unfreeze-relaxed-walk             Sometimes  Sometimes (2 of 9)         -
@@ -97,3 +108,7 @@ DREF-U4n-unfreeze-cas-walk-no-rmb          Sometimes  Sometimes (2 of 10)       
 DREF-U4-unfreeze-cas-walk                  Never      Never (0 of 8)             -
 DREF-U5-delete-busy-walk                   Sometimes  Sometimes (2 of 8)         -
 DREF-U5o-delete-busy-walk-frozen           Never      Never (0 of 8)             -
+DREF-U6l-unlink-look-block-walk-lockref    Never      Never (0 of 2)             -
+DREF-U6m-unlink-look-block-walk            Sometimes  Sometimes (1 of 3)         -
+DREF-U6n-unlink-block-walk-no-rmb          Sometimes  Sometimes (2 of 6)         -
+DREF-U6-unlink-block-walk                  Never      Never (0 of 4)             -

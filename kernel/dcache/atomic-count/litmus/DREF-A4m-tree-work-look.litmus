@@ -1,0 +1,60 @@
+C DREF-A4m-tree-work-look
+
+(*
+ * Expected: Sometimes
+ *
+ * DREF-A4 without the freeze, which is fuse_dentry_tree_work() as it
+ * is without the series, with the count of the series: the store to
+ * ->d_flags and then the look of __move_to_shrink_list().
+ *
+ * Bad outcome: P1 finds the dentry in use (1:r0=1) and P0, which
+ * dropped the last reference (0:r0=0), doesn't see the flag (0:r1=0).
+ *
+ * A store and a load on each side, and nothing orders them, as in
+ * DREF-A1m.  With the lockref the last reference couldn't be dropped
+ * while ->d_lock was held (DREF-A4l).
+ *
+ * Code (fs/fuse/dir.c at 64d0b2eb8742):
+ *     179   fd->dentry->d_flags |= DCACHE_OP_DELETE;
+ *     180   __move_to_shrink_list(fd->dentry, &dispose);
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(1);
+	flags=0;
+	0:r1=-9;
+	0:r2=-9;
+	1:r1=-9;
+	1:r2=-9;
+}
+
+P0(atomic_t *cnt, int *flags, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+	int r2;
+
+	r0 = atomic_dec_return_release(cnt);
+	if (r0 == 0) {
+		smp_rmb();
+		r1 = READ_ONCE(*flags);
+	} else {
+		spin_lock(dl);
+		r2 = READ_ONCE(*flags);
+		spin_unlock(dl);
+	}
+}
+
+P1(atomic_t *cnt, int *flags, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+	int r2;
+
+	spin_lock(dl);
+	WRITE_ONCE(*flags, 1);
+	r0 = atomic_read(cnt);
+	spin_unlock(dl);
+}
+
+exists (1:r0=1 /\ 0:r0=0 /\ 0:r1=0)

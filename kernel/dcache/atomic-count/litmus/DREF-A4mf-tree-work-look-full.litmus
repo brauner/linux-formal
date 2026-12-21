@@ -1,0 +1,49 @@
+C DREF-A4mf-tree-work-look-full
+
+(*
+ * Expected: Sometimes
+ *
+ * DREF-A4m with atomic_long_dec_return(), fully ordered: P0's side is
+ * closed, P1's isn't.  Nothing orders P1's store to ->d_flags before
+ * its load of the count.
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(1);
+	flags=0;
+	0:r1=-9;
+	0:r2=-9;
+	1:r1=-9;
+	1:r2=-9;
+}
+
+P0(atomic_t *cnt, int *flags, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+	int r2;
+
+	r0 = atomic_dec_return(cnt);
+	if (r0 == 0) {
+		smp_rmb();
+		r1 = READ_ONCE(*flags);
+	} else {
+		spin_lock(dl);
+		r2 = READ_ONCE(*flags);
+		spin_unlock(dl);
+	}
+}
+
+P1(atomic_t *cnt, int *flags, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+	int r2;
+
+	spin_lock(dl);
+	WRITE_ONCE(*flags, 1);
+	r0 = atomic_read(cnt);
+	spin_unlock(dl);
+}
+
+exists (1:r0=1 /\ 0:r0=0 /\ 0:r1=0)

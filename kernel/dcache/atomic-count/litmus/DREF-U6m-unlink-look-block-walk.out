@@ -1,0 +1,13 @@
+Test DREF-U6m-unlink-look-block-walk Allowed
+States 3
+0:r5=0; 1:r0=1;
+0:r5=0; 1:r0=2;
+0:r5=1; 1:r0=1;
+Ok
+Witnesses
+Positive: 1 Negative: 2
+Condition exists (1:r0=1 /\ 0:r5=0)
+Observation DREF-U6m-unlink-look-block-walk Sometimes 1 2
+Time DREF-U6m-unlink-look-block-walk 0.02
+Hash=8acb8059293759d178fbd8836d6b8b53
+

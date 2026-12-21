@@ -1,0 +1,13 @@
+Test DREF-S2l-block-look-open-lockref Allowed
+States 3
+0:r3=0; 1:r0=2;
+0:r3=1; 1:r0=1;
+0:r3=1; 1:r0=2;
+No
+Witnesses
+Positive: 0 Negative: 4
+Condition exists (1:r0=1 /\ 0:r3=0)
+Observation DREF-S2l-block-look-open-lockref Never 0 4
+Time DREF-S2l-block-look-open-lockref 0.05
+Hash=92c37699387cef312fca415f9eaff229
+

@@ -62,11 +62,13 @@ case isn't reached there), `no_*` take the check away.
 | d_splice_alias(): the reference to the alias under i_lock | lockref_get() waits for d_lock of the alias | dget_alias_ilocked() goes through while somebody holds that lock | d_parent of the alias, with rename_lock held for writing | rename_lock: whatever moves the alias holds it. A frozen count makes the get wait for d_lock, and i_lock keeps the alias from being killed (`AliasGet`) | `fixed_splice_lru`, `witness_kill_refused_dance`; `no_splice_ref*` |
 | d_splice_alias(): dget() of the old parent | lockref_get() waits for d_lock of the parent | goes through | nothing | nothing is needed: the alias is held and on that parent's list, so the parent is alive (`ParentAlive`) | `fixed_splice_*` |
 | a walk that leaves RCU mode with the target of afs_rename(), which takes the target off the hash and has to know whether somebody else holds it | lockref_get_not_dead() only goes through while d_lock is free. So afs_rename() can call d_drop() and then look at d_count() without d_lock: a reference taken in front of d_drop() is counted by the look, and behind it the walk sees the new d_seq | dget_not_dead() goes through at any time. A look behind d_drop() and the walk's check could both miss the other | d_seq of the target | afs_rename() freezes: with d_lock held it reads the count with d_count_freeze(), unhashes and unfreezes. An increment in front of the freeze is counted, and one that lands on the frozen count or comes behind the unfreeze sees the new d_seq (`DREF-S1z`; the plain look is `DREF-S1`) | none: the plain look is store buffering, and under sequential consistency it is exact. It is in the litmus tests of [`../atomic-count/litmus/`](../atomic-count/litmus/) |
+| a lookup that leaves RCU mode with the target of nfs_rename(), which blocks revalidation of the target if nobody else holds it | lockref_get_not_dead() only goes through while d_lock is free. So nfs_rename() can look at d_count() and then block revalidation under one d_lock: a reference is taken in front of the look and counted, or behind the unlock, where the lookup finds the block | dget_not_dead() goes through at any time, also between the look and the block | d_flags of the target, in ->d_revalidate() | nfs_rename() freezes: d_count_freeze() is its look, and it unfreezes behind block_revalidate(). An increment in front of the freeze is counted, and one that lands on the frozen count or comes behind the unfreeze reads the block (`DREF-U6`; the plain look is `DREF-U6m`) | none: no model has the block. The plain look fails in an interleaving, the one of afs_unlink() without its freeze in [`../atomic-count/`](../atomic-count/) |
 
-The last row isn't `__d_move()`. It is what afs_rename() does with its
-target before anything is moved. It is the one row where the series
-had to add the check: no interleaving shows what a plain look misses
-there, only a store buffer does.
+The last two rows aren't `__d_move()`. They are what afs_rename() and
+nfs_rename() do with their target before anything is moved, and they
+are the two rows where the series had to add the check. For
+afs_rename() no interleaving shows what a plain look misses, only a
+store buffer does. For nfs_rename() an interleaving does.
 
 The gets that have no check behind them and need none aren't in the way
 of a rename. They are in

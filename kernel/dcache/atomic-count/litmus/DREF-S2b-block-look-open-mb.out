@@ -1,0 +1,14 @@
+Test DREF-S2b-block-look-open-mb Allowed
+States 4
+0:r3=0; 1:r0=1;
+0:r3=0; 1:r0=2;
+0:r3=1; 1:r0=1;
+0:r3=1; 1:r0=2;
+Ok
+Witnesses
+Positive: 1 Negative: 3
+Condition exists (1:r0=1 /\ 0:r3=0)
+Observation DREF-S2b-block-look-open-mb Sometimes 1 3
+Time DREF-S2b-block-look-open-mb 0.03
+Hash=6b89213b4c40f8b73abc1ce2f575237d
+

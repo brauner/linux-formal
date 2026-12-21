@@ -1,0 +1,14 @@
+Test DREF-A4m-tree-work-look Allowed
+States 4
+0:r0=0; 0:r1=0; 1:r0=0;
+0:r0=0; 0:r1=0; 1:r0=1;
+0:r0=0; 0:r1=1; 1:r0=0;
+0:r0=0; 0:r1=1; 1:r0=1;
+Ok
+Witnesses
+Positive: 1 Negative: 3
+Condition exists (1:r0=1 /\ 0:r0=0 /\ 0:r1=0)
+Observation DREF-A4m-tree-work-look Sometimes 1 3
+Time DREF-A4m-tree-work-look 0.02
+Hash=1cb03983dc1c716b306370edde9f23db
+

@@ -18,7 +18,7 @@
 (* held.  While the count is frozen dget_not_dead() waits for ->d_lock     *)
 (* and whoever drops a reference takes ->d_lock before it looks at the     *)
 (* dentry.  lock_for_kill(), dentry_lru_isolate(), d_delete() and          *)
-(* afs_unlink() freeze here.  afs_rename() and overlayfs freeze as well.   *)
+(* afs_unlink() freeze here.  Who else freezes is in ../README.md.         *)
 (*                                                                         *)
 (* GET is how dget_not_dead() takes its reference: "xadd" is the increment *)
 (* of a20c78d55c6e, "cas" the cmpxchg loop that an earlier version of that *)

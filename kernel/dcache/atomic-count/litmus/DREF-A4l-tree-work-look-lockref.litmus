@@ -1,0 +1,40 @@
+C DREF-A4l-tree-work-look-lockref
+
+(*
+ * Expected: Never
+ *
+ * DREF-A4m with the reference dropped as the lockref dropped it, as
+ * far as the memory model can say it: lockref_put_return() only goes
+ * through while ->d_lock is free, so it is written here as a decrement
+ * inside a critical section of ->d_lock.  DREF-S1l does the same for a
+ * get.
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(1);
+	flags=0;
+}
+
+P0(atomic_t *cnt, int *flags, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+
+	spin_lock(dl);
+	r0 = atomic_dec_return_relaxed(cnt);
+	spin_unlock(dl);
+	smp_rmb();
+	r1 = READ_ONCE(*flags);
+}
+
+P1(atomic_t *cnt, int *flags, spinlock_t *dl)
+{
+	int r0;
+
+	spin_lock(dl);
+	WRITE_ONCE(*flags, 1);
+	r0 = atomic_read(cnt);
+	spin_unlock(dl);
+}
+
+exists (1:r0=1 /\ 0:r0=0 /\ 0:r1=0)
