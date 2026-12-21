@@ -1,0 +1,64 @@
+C DREF-F5-lru-isolate-chain
+
+(*
+ * Expected: Never
+ *
+ * DREF-A3 with somebody who takes a reference and drops it again
+ * between the unfreeze and the last dput(), as a path walk does.
+ *
+ * P1 is dentry_lru_isolate(): it finds a reference (1:r0=1), takes the
+ * dentry off the LRU and unfreezes.  P2 takes a reference behind the
+ * unfreeze with a relaxed increment (2:r0=2) and drops it (2:r1=1).  P0
+ * drops the last one (0:r0=0).  Its decrement read the count that P2's
+ * decrement wrote, P2's the one that its own increment wrote, and that
+ * one the count that the unfreeze wrote.
+ *
+ * Bad outcome: P0 still reads DCACHE_LRU_LIST (0:r1=3).  What the
+ * unfreeze orders is inherited by every read-modify-write of the count
+ * that follows, as in DREF-R5.
+ *
+ * Code (fs/dcache.c at 3fa42b7d5018):
+ *    1567   unsigned long count = d_count_freeze(dentry);
+ *    1570   d_lru_isolate(lru, dentry);
+ *    1571   d_count_unfreeze(dentry);
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(1);
+	flags=3;
+}
+
+P0(atomic_t *cnt, int *flags)
+{
+	int r0;
+	int r1;
+
+	r0 = atomic_dec_return_release(cnt);
+	smp_rmb();
+	r1 = READ_ONCE(*flags);
+}
+
+P1(atomic_t *cnt, int *flags, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+
+	spin_lock(dl);
+	r0 = atomic_fetch_or(-128, cnt);
+	if (r0 == 1) {
+		WRITE_ONCE(*flags, 2);
+	}
+	r1 = atomic_fetch_andnot(-128, cnt);
+	spin_unlock(dl);
+}
+
+P2(atomic_t *cnt)
+{
+	int r0;
+	int r1;
+
+	r0 = atomic_add_return_relaxed(1, cnt);
+	r1 = atomic_dec_return_release(cnt);
+}
+
+exists (1:r0=1 /\ 2:r0=2 /\ 2:r1=1 /\ 0:r0=0 /\ 0:r1=3)

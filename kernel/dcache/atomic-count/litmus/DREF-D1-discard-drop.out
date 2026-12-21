@@ -1,0 +1,13 @@
+Test DREF-D1-discard-drop Allowed
+States 3
+0:r0=0; 0:r2=0; 1:r0=1;
+0:r0=1; 0:r2=0; 1:r0=0;
+0:r0=1; 0:r2=1; 1:r0=0;
+No
+Witnesses
+Positive: 0 Negative: 5
+Condition exists (1:r0=1 /\ 0:r0=0 /\ 0:r2=1)
+Observation DREF-D1-discard-drop Never 0 5
+Time DREF-D1-discard-drop 0.03
+Hash=410c3ad9b212c9ca5145ce6261347b13
+

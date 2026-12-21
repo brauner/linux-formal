@@ -1,0 +1,17 @@
+Test DREF-U3-unfrozen-meantime+acq+rel Allowed
+States 7
+0:r0=0; 0:r1=-126; 0:r2=-126; 0:r4=1; 1:r0=1;
+0:r0=0; 0:r1=-126; 0:r2=2; 0:r4=1; 1:r0=1;
+0:r0=0; 0:r1=2; 0:r2=-9; 0:r4=0; 1:r0=2;
+0:r0=0; 0:r1=2; 0:r2=-9; 0:r4=1; 1:r0=1;
+0:r0=1; 0:r1=-126; 0:r2=-126; 0:r4=1; 1:r0=1;
+0:r0=1; 0:r1=-126; 0:r2=2; 0:r4=1; 1:r0=1;
+0:r0=1; 0:r1=2; 0:r2=-9; 0:r4=1; 1:r0=1;
+No
+Witnesses
+Positive: 0 Negative: 7
+Condition exists (1:r0=1 /\ 0:r0=0 /\ 0:r4=0 /\ 0:r1=-126 /\ 0:r2=2)
+Observation DREF-U3-unfrozen-meantime+acq+rel Never 0 7
+Time DREF-U3-unfrozen-meantime+acq+rel 0.32
+Hash=5f7e3d2c83d7747c8d3ab2fb45240559
+

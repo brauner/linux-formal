@@ -1,0 +1,49 @@
+C DREF-R5-drop-dput-chain-get
+
+(*
+ * Expected: Never
+ *
+ * DREF-R3 with somebody who takes a reference and drops it again in
+ * between, with a relaxed increment and a release decrement, as a path
+ * walk does: P1 drops its reference (1:r0=1), P2 takes one (2:r0=2) and
+ * drops it (2:r1=1), and P0 drops the last one (0:r0=0).
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(2);
+	hashed=1;
+	seq=0;
+}
+
+P0(atomic_t *cnt, int *hashed)
+{
+	int r0;
+	int r1;
+
+	r0 = atomic_dec_return_release(cnt);
+	smp_rmb();
+	r1 = READ_ONCE(*hashed);
+}
+
+P1(atomic_t *cnt, int *hashed, int *seq, spinlock_t *dl)
+{
+	int r0;
+
+	spin_lock(dl);
+	WRITE_ONCE(*hashed, 0);
+	smp_wmb();
+	WRITE_ONCE(*seq, 2);
+	spin_unlock(dl);
+	r0 = atomic_dec_return_release(cnt);
+}
+
+P2(atomic_t *cnt)
+{
+	int r0;
+	int r1;
+
+	r0 = atomic_add_return_relaxed(1, cnt);
+	r1 = atomic_dec_return_release(cnt);
+}
+
+exists (1:r0=1 /\ 2:r0=2 /\ 2:r1=1 /\ 0:r0=0 /\ 0:r1=1)

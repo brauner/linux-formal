@@ -1,0 +1,39 @@
+C DREF-F9-unfreeze-store-buffering+acq+mb
+
+(*
+ * Expected: Never
+ *
+ * DREF-F9 with the freeze as atomic_long_fetch_or_acquire().
+ *
+ * The unfreeze is still fully ordered, so it is ordered before P1's read
+ * behind it.
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(1);
+	y=0;
+}
+
+P0(atomic_t *cnt, int *y)
+{
+	int r0;
+
+	WRITE_ONCE(*y, 1);
+	smp_mb();
+	r0 = atomic_read(cnt);
+}
+
+P1(atomic_t *cnt, int *y, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+	int r2;
+
+	spin_lock(dl);
+	r0 = atomic_fetch_or_acquire(-128, cnt);
+	r1 = atomic_fetch_andnot(-128, cnt);
+	r2 = READ_ONCE(*y);
+	spin_unlock(dl);
+}
+
+exists (0:r0=-127 /\ 1:r2=0)

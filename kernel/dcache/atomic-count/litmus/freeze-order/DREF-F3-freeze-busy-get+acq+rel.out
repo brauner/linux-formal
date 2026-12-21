@@ -1,0 +1,13 @@
+Test DREF-F3-freeze-busy-get+acq+rel Allowed
+States 3
+0:r1=-126; 0:r2=2; [cnt]=2;
+0:r1=-9; 0:r2=-9; [cnt]=2;
+0:r1=2; 0:r2=-9; [cnt]=2;
+No
+Witnesses
+Positive: 0 Negative: 4
+Condition exists ([cnt]=1 \/ [cnt]=0 \/ [cnt]=3 \/ [cnt]=-126 \/ [cnt]=-127 \/ [cnt]=-128 \/ 0:r1=1 \/ 0:r2=1 \/ 0:r2=-126 \/ 0:r2=-127)
+Observation DREF-F3-freeze-busy-get+acq+rel Never 0 4
+Time DREF-F3-freeze-busy-get+acq+rel 0.18
+Hash=adb5bf3309ab116c9b707ee9f61b9057
+

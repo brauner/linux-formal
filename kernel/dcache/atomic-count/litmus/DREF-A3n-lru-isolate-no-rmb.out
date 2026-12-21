@@ -1,0 +1,15 @@
+Test DREF-A3n-lru-isolate-no-rmb Allowed
+States 5
+0:r0=-128; 0:r1=2; 1:r0=1;
+0:r0=-128; 0:r1=3; 1:r0=1;
+0:r0=0; 0:r1=2; 1:r0=1;
+0:r0=0; 0:r1=3; 1:r0=0;
+0:r0=0; 0:r1=3; 1:r0=1;
+Ok
+Witnesses
+Positive: 1 Negative: 4
+Condition exists (1:r0=1 /\ 0:r0=0 /\ 0:r1=3)
+Observation DREF-A3n-lru-isolate-no-rmb Sometimes 1 4
+Time DREF-A3n-lru-isolate-no-rmb 0.02
+Hash=064109d95628c2d16ef5150ba096af39
+

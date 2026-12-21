@@ -1,0 +1,16 @@
+Test DREF-A1n-shrink-list-freeze-no-rmb+mb+rel Allowed
+States 6
+0:r0=-128; 0:r1=0; 1:r0=1;
+0:r0=-128; 0:r1=3; 1:r0=1;
+0:r0=0; 0:r1=0; 1:r0=0;
+0:r0=0; 0:r1=0; 1:r0=1;
+0:r0=0; 0:r1=3; 1:r0=0;
+0:r0=0; 0:r1=3; 1:r0=1;
+Ok
+Witnesses
+Positive: 1 Negative: 5
+Condition exists (1:r0=1 /\ 0:r0=0 /\ 0:r1=3)
+Observation DREF-A1n-shrink-list-freeze-no-rmb+mb+rel Sometimes 1 5
+Time DREF-A1n-shrink-list-freeze-no-rmb+mb+rel 0.03
+Hash=301842503badbdcfaf38169a13e6d1a1
+

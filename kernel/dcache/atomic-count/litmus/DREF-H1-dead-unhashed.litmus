@@ -1,0 +1,88 @@
+C DREF-H1-dead-unhashed
+
+(*
+ * Expected: Never
+ *
+ * A get that fails against the kill that makes it fail: when
+ * dget_not_dead() says no, the dentry is off the hash.
+ *
+ * P1 is dentry_kill(): with ->d_lock held it freezes the count, marks
+ * the dentry dead and takes it off the hash with __d_drop(), then it
+ * drops the lock.
+ *
+ * P0 found the dentry in the hash under rcu_read_lock(), as
+ * __d_alloc_parallel() does: atomic_long_add_negative_relaxed(1), and
+ * for a negative result dget_not_dead_slowpath(), which takes ->d_lock
+ * before it says that the count is dead.  Then P0 looks the name up
+ * again (0:r3 is what it finds: 1 is the same dentry, still hashed).
+ *
+ * Bad: the get failed and the lookup finds the dentry again (0:r3=1).
+ * __d_alloc_parallel() would go around like that until the killer gets
+ * to run again.  ->d_lock orders the unhashing before what P0 does
+ * after it, also for a relaxed increment: P0 only takes the lock
+ * because of what its increment read.
+ *
+ * Code (fs/dcache.c at 3fa42b7d5018):
+ *    1001   d_mark_dead(dentry);
+ *    1015   __d_drop(dentry);
+ *     514   if (atomic_long_read(&dentry->__d_count) >= 0)
+ *     517   spin_lock(&dentry->d_lock);
+ *     518   count = atomic_long_read(&dentry->__d_count);
+ *     535   spin_unlock(&dentry->d_lock);
+ *    3196   dentry = __d_lookup_rcu(parent, name, &d_seq);
+ *    3198   if (!dget_not_dead(dentry)) {
+ *    3200   goto retry;
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(0);
+	hashed=1;
+	0:r1=-9;
+	0:r2=-9;
+	0:r3=-9;
+	1:r1=-9;
+}
+
+P0(atomic_t *cnt, int *hashed, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+	int r2;
+	int r3;
+
+	rcu_read_lock();
+	r0 = atomic_add_return_relaxed(1, cnt);
+	if (r0 != 1) {
+		r1 = atomic_read(cnt);
+		if (r1 != 1) {
+			spin_lock(dl);
+			r2 = atomic_read(cnt);
+			if (r2 != 1) {
+				atomic_set(cnt, -48);
+			}
+			spin_unlock(dl);
+			if (r2 != 1) {
+				r3 = READ_ONCE(*hashed);
+			}
+		}
+	}
+	rcu_read_unlock();
+}
+
+P1(atomic_t *cnt, int *hashed, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+
+	spin_lock(dl);
+	r0 = atomic_fetch_or(-128, cnt);
+	if (r0 == 0) {
+		atomic_set(cnt, -48);
+		WRITE_ONCE(*hashed, 0);
+	} else {
+		r1 = atomic_fetch_andnot(-128, cnt);
+	}
+	spin_unlock(dl);
+}
+
+exists (0:r3=1)

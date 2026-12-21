@@ -1,0 +1,86 @@
+C DREF-P1-put-rcu-free
+
+(*
+ * Expected: Never
+ *
+ * The last dput() against a kill by somebody else and the free by RCU.
+ *
+ * P0 is fast_dput(): its decrement reaches zero and retain_dentry()
+ * looks at ->d_flags, all inside one read-side section.
+ * From b20c5c5b2183 on that is rcu_read_lock(), since 3fa42b7d5018 a
+ * region with preemption disabled.
+ *
+ * P1 is anybody who finds the dentry idle afterwards and kills it:
+ * freeze at zero, D_COUNT_DEAD, and dentry_free() calls call_rcu().  P2
+ * is the grace period and __d_free(): the 99 it writes stands for the
+ * memory being somebody else's.
+ *
+ * Bad outcome: P0 reads ->d_flags after the free (0:r1=99).
+ *
+ * P1 only kills after it saw P0's decrement, which is inside P0's
+ * read-side section, so the grace period that P1 starts can't end
+ * before P0 leaves it.  The ordering of the decrement doesn't matter
+ * for that: P1's fetch_or read what it wrote.
+ *
+ * What the memory model can't say: it has no preempt_disable(), and
+ * that a region with preemption disabled holds off call_rcu() the way
+ * rcu_read_lock() does (since the RCU flavours were merged in v4.20) is
+ * a property of the RCU implementation, not of the memory model.
+ * rcu_read_lock() stands for it here.  It has no call_rcu() either:
+ * the release store, the acquire load and synchronize_rcu() in a
+ * process of its own are how
+ * tools/memory-model/Documentation/litmus-tests.txt says to write one,
+ * with the filter for the executions in which P2 starts too early.
+ *
+ * Code (fs/dcache.c at 3fa42b7d5018):
+ *    1181   preempt_disable();
+ *    1186   count = atomic_long_dec_return_release(&dentry->__d_count);
+ *    1210   if (retain_dentry(dentry, false)) {
+ *    1211   preempt_enable();
+ *     561   call_rcu(&dentry->d_rcu, __d_free);
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(1);
+	flags=3;
+	c=0;
+}
+
+P0(atomic_t *cnt, int *flags)
+{
+	int r0;
+	int r1;
+
+	rcu_read_lock();
+	r0 = atomic_dec_return_release(cnt);
+	smp_rmb();
+	r1 = READ_ONCE(*flags);
+	rcu_read_unlock();
+}
+
+P1(atomic_t *cnt, int *c, spinlock_t *dl)
+{
+	int r0;
+
+	spin_lock(dl);
+	r0 = atomic_fetch_or(-128, cnt);
+	if (r0 == 0) {
+		atomic_set(cnt, -48);
+	}
+	spin_unlock(dl);
+	if (r0 == 0) {
+		smp_store_release(c, 1);
+	}
+}
+
+P2(int *flags, int *c)
+{
+	int r0;
+
+	r0 = smp_load_acquire(c);
+	synchronize_rcu();
+	WRITE_ONCE(*flags, 99);
+}
+
+filter (2:r0=1)
+exists (0:r1=99)

@@ -1,0 +1,15 @@
+Test DREF-A1f-shrink-list-freeze-full+acq+rel Allowed
+States 5
+0:r0=-128; 0:r1=0; 1:r0=1;
+0:r0=-128; 0:r1=3; 1:r0=1;
+0:r0=0; 0:r1=0; 1:r0=0;
+0:r0=0; 0:r1=0; 1:r0=1;
+0:r0=0; 0:r1=3; 1:r0=0;
+No
+Witnesses
+Positive: 0 Negative: 5
+Condition exists (1:r0=1 /\ 0:r0=0 /\ 0:r1=3)
+Observation DREF-A1f-shrink-list-freeze-full+acq+rel Never 0 5
+Time DREF-A1f-shrink-list-freeze-full+acq+rel 0.03
+Hash=d5d870385b6bc406db5f06f135a9edd0
+

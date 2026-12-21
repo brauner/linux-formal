@@ -1,0 +1,11 @@
+Test DREF-P1-put-rcu-free+acq+none Allowed
+States 1
+0:r1=3;
+No
+Witnesses
+Positive: 0 Negative: 1
+Condition exists (0:r1=99)
+Observation DREF-P1-put-rcu-free+acq+none Never 0 1
+Time DREF-P1-put-rcu-free+acq+none 0.01
+Hash=16e63d50055b4c3cd0b1c689db905a9d
+

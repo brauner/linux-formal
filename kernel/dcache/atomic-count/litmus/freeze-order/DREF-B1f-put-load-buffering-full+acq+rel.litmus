@@ -1,0 +1,38 @@
+C DREF-B1f-put-load-buffering-full+acq+rel
+
+(*
+ * Expected: Never
+ *
+ * DREF-B1f with the freeze as atomic_long_fetch_or_acquire() and the
+ * unfreeze as atomic_long_fetch_andnot_release().
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(2);
+	inode=1;
+}
+
+P0(atomic_t *cnt, int *inode)
+{
+	int r0;
+	int r1;
+
+	r0 = READ_ONCE(*inode);
+	r1 = atomic_dec_return(cnt);
+}
+
+P1(atomic_t *cnt, int *inode, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+
+	spin_lock(dl);
+	r0 = atomic_fetch_or_acquire(-128, cnt);
+	if (r0 == 1) {
+		WRITE_ONCE(*inode, 0);
+	}
+	r1 = atomic_fetch_andnot_release(-128, cnt);
+	spin_unlock(dl);
+}
+
+exists (1:r0=1 /\ 0:r0=0)

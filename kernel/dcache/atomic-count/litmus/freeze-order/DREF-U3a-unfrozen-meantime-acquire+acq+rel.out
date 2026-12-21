@@ -1,0 +1,18 @@
+Test DREF-U3a-unfrozen-meantime-acquire+acq+rel Allowed
+States 8
+0:r0=0; 0:r1=-126; 0:r2=-126; 0:r4=1; 1:r0=1;
+0:r0=0; 0:r1=-126; 0:r2=2; 0:r4=0; 1:r0=1;
+0:r0=0; 0:r1=-126; 0:r2=2; 0:r4=1; 1:r0=1;
+0:r0=0; 0:r1=2; 0:r2=-9; 0:r4=0; 1:r0=2;
+0:r0=0; 0:r1=2; 0:r2=-9; 0:r4=1; 1:r0=1;
+0:r0=1; 0:r1=-126; 0:r2=-126; 0:r4=1; 1:r0=1;
+0:r0=1; 0:r1=-126; 0:r2=2; 0:r4=1; 1:r0=1;
+0:r0=1; 0:r1=2; 0:r2=-9; 0:r4=1; 1:r0=1;
+Ok
+Witnesses
+Positive: 1 Negative: 7
+Condition exists (1:r0=1 /\ 0:r0=0 /\ 0:r4=0 /\ 0:r1=-126 /\ 0:r2=2)
+Observation DREF-U3a-unfrozen-meantime-acquire+acq+rel Sometimes 1 7
+Time DREF-U3a-unfrozen-meantime-acquire+acq+rel 0.30
+Hash=1b13ff3494dced547c2cb458c40865b1
+

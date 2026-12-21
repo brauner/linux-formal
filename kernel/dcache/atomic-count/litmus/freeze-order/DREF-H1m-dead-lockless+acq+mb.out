@@ -1,0 +1,13 @@
+Test DREF-H1m-dead-lockless+acq+mb Allowed
+States 3
+0:r3=-9;
+0:r3=0;
+0:r3=1;
+Ok
+Witnesses
+Positive: 2 Negative: 4
+Condition exists (0:r3=1)
+Observation DREF-H1m-dead-lockless+acq+mb Sometimes 2 4
+Time DREF-H1m-dead-lockless+acq+mb 0.10
+Hash=8417a9b072f5e32ef9ebd2e9b6f03b47
+

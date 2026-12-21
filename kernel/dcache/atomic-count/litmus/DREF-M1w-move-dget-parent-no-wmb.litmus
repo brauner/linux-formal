@@ -1,0 +1,43 @@
+C DREF-M1w-move-dget-parent-no-wmb
+
+(*
+ * Expected: Sometimes
+ *
+ * DREF-M1 without the smp_wmb() of write_seqcount_begin(): nothing
+ * orders the first store to ->d_seq before the decrement of the old
+ * parent's count.
+ *)
+
+{
+	atomic_t pcnt = ATOMIC_INIT(2);
+	seq=0;
+	par=1;
+}
+
+P0(atomic_t *pcnt, int *seq, int *par)
+{
+	int r0;
+	int r1;
+	int r2;
+	int r3;
+
+	r0 = READ_ONCE(*seq);
+	smp_rmb();
+	r1 = READ_ONCE(*par);
+	r2 = atomic_add_return_relaxed(1, pcnt);
+	smp_rmb();
+	r3 = READ_ONCE(*seq);
+}
+
+P1(atomic_t *pcnt, int *seq, int *par, spinlock_t *pl)
+{
+	spin_lock(pl);
+	WRITE_ONCE(*seq, 1);
+	WRITE_ONCE(*par, 2);
+	atomic_dec(pcnt);
+	smp_wmb();
+	WRITE_ONCE(*seq, 2);
+	spin_unlock(pl);
+}
+
+exists (0:r0=0 /\ 0:r2=2 /\ 0:r3=0)

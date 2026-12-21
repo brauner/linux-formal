@@ -1,0 +1,44 @@
+C DREF-F1-freeze-handover+rlx+none
+
+(*
+ * Expected: Sometimes
+ *
+ * DREF-F1 with the freeze as atomic_long_fetch_or_relaxed().
+ * DREF-F1 has no unfreeze.
+ *
+ * Nothing orders P1's read of y behind its read of the count: the store of
+ * D_COUNT_DEAD depends on what the freeze read, a load doesn't. So P1 can
+ * find the count at zero because of P0's decrement and still read y as it
+ * was before P0's store. This is where a relaxed freeze differs from an
+ * acquire.
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(1);
+	y=0;
+	1:r1=-9;
+}
+
+P0(atomic_t *cnt, int *y)
+{
+	int r0;
+
+	WRITE_ONCE(*y, 1);
+	r0 = atomic_dec_return_release(cnt);
+}
+
+P1(atomic_t *cnt, int *y, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+
+	spin_lock(dl);
+	r0 = atomic_fetch_or_relaxed(-128, cnt);
+	if (r0 == 0) {
+		atomic_set(cnt, -48);
+		r1 = READ_ONCE(*y);
+	}
+	spin_unlock(dl);
+}
+
+exists (1:r0=0 /\ 1:r1=0)

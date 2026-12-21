@@ -1,0 +1,41 @@
+C DREF-A1r-shrink-list-freeze-relaxed
+
+(*
+ * Expected: Never
+ *
+ * DREF-A1 without the unfreeze and with every ordering taken away: a
+ * relaxed decrement, no smp_rmb(), a relaxed fetch_or.  While the count
+ * is frozen the outcome is still forbidden, by the atomicity of the two
+ * read-modify-writes alone: if P1's fetch_or returned one, P0's
+ * decrement came after it and returned the frozen bit.
+ *
+ * The orderings matter for a put that comes after the unfreeze.
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(1);
+	flags=3;
+	1:r1=-9;
+}
+
+P0(atomic_t *cnt, int *flags)
+{
+	int r0;
+	int r1;
+
+	r0 = atomic_dec_return_relaxed(cnt);
+	r1 = READ_ONCE(*flags);
+}
+
+P1(atomic_t *cnt, int *flags, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+
+	spin_lock(dl);
+	WRITE_ONCE(*flags, 0);
+	r0 = atomic_fetch_or_relaxed(-128, cnt);
+	spin_unlock(dl);
+}
+
+exists (1:r0=1 /\ 0:r0=0 /\ 0:r1=3)

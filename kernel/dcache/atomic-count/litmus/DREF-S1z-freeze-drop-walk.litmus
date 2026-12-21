@@ -1,0 +1,77 @@
+C DREF-S1z-freeze-drop-walk
+
+(*
+ * Expected: Never
+ *
+ * afs_rename() as the series has it: DREF-S1 with the look as a
+ * freeze, in the order of afs_unlink().  P1 takes ->d_lock, freezes
+ * the count, takes the dentry off the hash, unfreezes and drops the
+ * lock.  It goes by what the freeze returned.
+ *
+ * P0's increment either comes before the freeze and is counted
+ * (1:r0=3), or it lands on the frozen count, or it reads the count
+ * that the unfreeze wrote.  In the last two cases P0 sees the new
+ * ->d_seq: through ->d_lock if it waited for it, else through the
+ * ordering of the unfreeze and the smp_rmb() of read_seqcount_retry().
+ *
+ * What this needs: that the freeze is a read-modify-write of the count,
+ * so that an increment can't be missed by it and miss it; and that the
+ * unfreeze orders the store to ->d_seq, which is between the freeze and
+ * the unfreeze, before the store that unfreezes the count (DREF-S1zm is
+ * with a relaxed unfreeze).  The ordering of the freeze plays no part.
+ *
+ * Code (fs/afs/dir.c at 3fa42b7d5018):
+ *    2158   count = d_count_freeze(new_dentry);
+ *    2160   __d_drop(new_dentry);
+ *    2163   d_count_unfreeze(new_dentry);
+ *    2166   if (count > 2) {
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(2);
+	hashed=1;
+	seq=0;
+	0:r3=-9;
+	0:r4=-9;
+}
+
+P0(atomic_t *cnt, int *seq, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+	int r2;
+	int r3;
+	int r4;
+
+	rcu_read_lock();
+	r0 = READ_ONCE(*seq);
+	smp_rmb();
+	r1 = atomic_add_return_relaxed(1, cnt);
+	if (r1 != 3) {
+		r3 = atomic_read(cnt);
+		if (r3 != 3) {
+			spin_lock(dl);
+			r4 = atomic_read(cnt);
+			spin_unlock(dl);
+		}
+	}
+	smp_rmb();
+	r2 = READ_ONCE(*seq);
+	rcu_read_unlock();
+}
+
+P1(atomic_t *cnt, int *hashed, int *seq, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+
+	spin_lock(dl);
+	r0 = atomic_fetch_or(-128, cnt);
+	WRITE_ONCE(*hashed, 0);
+	smp_wmb();
+	WRITE_ONCE(*seq, 2);
+	r1 = atomic_fetch_andnot(-128, cnt);
+	spin_unlock(dl);
+}
+
+exists (1:r0=2 /\ 0:r0=0 /\ 0:r2=0)

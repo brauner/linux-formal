@@ -1,0 +1,15 @@
+Test DREF-S1zm-freeze-drop-walk-relaxed+acq+rlx Allowed
+States 5
+0:r0=0; 0:r2=0; 1:r0=2;
+0:r0=0; 0:r2=0; 1:r0=3;
+0:r0=0; 0:r2=2; 1:r0=2;
+0:r0=0; 0:r2=2; 1:r0=3;
+0:r0=2; 0:r2=2; 1:r0=2;
+Ok
+Witnesses
+Positive: 2 Negative: 8
+Condition exists (1:r0=2 /\ 0:r0=0 /\ 0:r2=0)
+Observation DREF-S1zm-freeze-drop-walk-relaxed+acq+rlx Sometimes 2 8
+Time DREF-S1zm-freeze-drop-walk-relaxed+acq+rlx 0.34
+Hash=60c4a22ca48209f4fc1781f2a1dcb911
+

@@ -1,0 +1,16 @@
+Test DREF-U2-unfreeze-relaxed-waiter Allowed
+States 6
+0:r0=0; 0:r3=-9; 0:r4=0; 1:r0=1;
+0:r0=0; 0:r3=-9; 0:r4=0; 1:r0=2;
+0:r0=0; 0:r3=-9; 0:r4=1; 1:r0=1;
+0:r0=0; 0:r3=2; 0:r4=1; 1:r0=1;
+0:r0=1; 0:r3=-9; 0:r4=1; 1:r0=1;
+0:r0=1; 0:r3=2; 0:r4=1; 1:r0=1;
+No
+Witnesses
+Positive: 0 Negative: 9
+Condition exists (1:r0=1 /\ 0:r0=0 /\ 0:r4=0 /\ 0:r3=2)
+Observation DREF-U2-unfreeze-relaxed-waiter Never 0 9
+Time DREF-U2-unfreeze-relaxed-waiter 0.32
+Hash=9abcb9346bb8bbaf0fb961bda87af5cc
+

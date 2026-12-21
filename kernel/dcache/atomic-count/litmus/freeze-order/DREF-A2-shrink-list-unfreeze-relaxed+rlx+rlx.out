@@ -1,0 +1,16 @@
+Test DREF-A2-shrink-list-unfreeze-relaxed+rlx+rlx Allowed
+States 6
+0:r0=-128; 0:r1=0; 1:r0=1;
+0:r0=-128; 0:r1=3; 1:r0=1;
+0:r0=0; 0:r1=0; 1:r0=0;
+0:r0=0; 0:r1=0; 1:r0=1;
+0:r0=0; 0:r1=3; 1:r0=0;
+0:r0=0; 0:r1=3; 1:r0=1;
+Ok
+Witnesses
+Positive: 1 Negative: 5
+Condition exists (1:r0=1 /\ 0:r0=0 /\ 0:r1=3)
+Observation DREF-A2-shrink-list-unfreeze-relaxed+rlx+rlx Sometimes 1 5
+Time DREF-A2-shrink-list-unfreeze-relaxed+rlx+rlx 0.02
+Hash=310be5773cacffa82352521f9acfabf3
+

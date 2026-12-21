@@ -1,0 +1,14 @@
+Test DREF-K2-kill-cas-get+rlx+rel Allowed
+States 4
+0:r1=-128; 0:r2=-9; 1:r0=0; [cnt]=4294967248;
+0:r1=-48; 0:r2=-9; 1:r0=0; [cnt]=4294967248;
+0:r1=-9; 0:r2=-48; 1:r0=0; [cnt]=4294967248;
+0:r1=0; 0:r2=-9; 1:r0=1; [cnt]=1;
+No
+Witnesses
+Positive: 0 Negative: 5
+Condition exists (1:r0=0 /\ (0:r1=0 \/ 0:r2=-128 \/ 0:r2=0 \/ [cnt]=1 \/ [cnt]=0 \/ [cnt]=-128 \/ [cnt]=-47))
+Observation DREF-K2-kill-cas-get+rlx+rel Never 0 5
+Time DREF-K2-kill-cas-get+rlx+rel 0.07
+Hash=148140937bfdf528ec33a04a1821fd57
+

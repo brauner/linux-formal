@@ -1,0 +1,18 @@
+Test DREF-U4n-unfreeze-cas-walk-no-rmb+mb+rel Allowed
+States 8
+0:r0=0; 0:r2=-127; 0:r3=-9; 0:r4=0; 1:r0=1;
+0:r0=0; 0:r2=-127; 0:r3=-9; 0:r4=1; 1:r0=1;
+0:r0=0; 0:r2=-9; 0:r3=1; 0:r4=1; 1:r0=1;
+0:r0=0; 0:r2=1; 0:r3=-9; 0:r4=0; 1:r0=1;
+0:r0=0; 0:r2=1; 0:r3=-9; 0:r4=0; 1:r0=2;
+0:r0=0; 0:r2=1; 0:r3=-9; 0:r4=1; 1:r0=1;
+0:r0=1; 0:r2=-9; 0:r3=1; 0:r4=1; 1:r0=1;
+0:r0=1; 0:r2=1; 0:r3=-9; 0:r4=1; 1:r0=1;
+Ok
+Witnesses
+Positive: 2 Negative: 8
+Condition exists (1:r0=1 /\ 0:r0=0 /\ 0:r4=0 /\ (0:r2=1 \/ 0:r3=1))
+Observation DREF-U4n-unfreeze-cas-walk-no-rmb+mb+rel Sometimes 2 8
+Time DREF-U4n-unfreeze-cas-walk-no-rmb+mb+rel 0.29
+Hash=58108d2fedee858e7eed4893886acd38
+

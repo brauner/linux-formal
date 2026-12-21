@@ -1,0 +1,11 @@
+Test DREF-P2-put-handover+rlx+none Allowed
+States 1
+0:r1=3;
+No
+Witnesses
+Positive: 0 Negative: 1
+Condition exists (0:r1=99)
+Observation DREF-P2-put-handover+rlx+none Never 0 1
+Time DREF-P2-put-handover+rlx+none 0.01
+Hash=474bda4ab66c4a1b4e017126a45c923e
+

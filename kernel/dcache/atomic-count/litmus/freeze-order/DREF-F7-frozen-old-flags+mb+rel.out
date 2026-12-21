@@ -1,0 +1,13 @@
+Test DREF-F7-frozen-old-flags+mb+rel Allowed
+States 3
+0:r0=-128; 0:r1=0;
+0:r0=0; 0:r1=0;
+0:r0=0; 0:r1=3;
+No
+Witnesses
+Positive: 0 Negative: 4
+Condition exists (0:r0=-128 /\ 0:r1=3)
+Observation DREF-F7-frozen-old-flags+mb+rel Never 0 4
+Time DREF-F7-frozen-old-flags+mb+rel 0.02
+Hash=95bab1934553dc68f9bb7df0b32dddc0
+

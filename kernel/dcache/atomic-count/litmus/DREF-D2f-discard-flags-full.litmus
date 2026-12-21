@@ -1,0 +1,39 @@
+C DREF-D2f-discard-flags-full
+
+(*
+ * Expected: Never
+ *
+ * DREF-D2 with atomic_long_dec_return(): a fully ordered decrement
+ * orders the store in front of it.
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(2);
+	flags=7;
+	hashed=1;
+	seq=0;
+}
+
+P0(atomic_t *cnt, int *flags, int *hashed)
+{
+	int r0;
+	int r1;
+	int r2;
+
+	r0 = atomic_dec_return_release(cnt);
+	smp_rmb();
+	r1 = READ_ONCE(*flags);
+	r2 = READ_ONCE(*hashed);
+}
+
+P1(atomic_t *cnt, int *flags, int *hashed, int *seq, spinlock_t *dl)
+{
+	int r0;
+
+	spin_lock(dl);
+	WRITE_ONCE(*flags, 3);
+	r0 = atomic_dec_return(cnt);
+	spin_unlock(dl);
+}
+
+exists (1:r0=1 /\ 0:r0=0 /\ 0:r1=7)

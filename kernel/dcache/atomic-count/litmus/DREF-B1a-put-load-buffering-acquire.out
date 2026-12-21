@@ -1,0 +1,13 @@
+Test DREF-B1a-put-load-buffering-acquire Allowed
+States 3
+0:r0=0; 1:r0=1;
+0:r0=1; 1:r0=1;
+0:r0=1; 1:r0=2;
+Ok
+Witnesses
+Positive: 1 Negative: 3
+Condition exists (1:r0=1 /\ 0:r0=0)
+Observation DREF-B1a-put-load-buffering-acquire Sometimes 1 3
+Time DREF-B1a-put-load-buffering-acquire 0.02
+Hash=b3b5e6623ed11dc5d53b3d8b8b27f654
+

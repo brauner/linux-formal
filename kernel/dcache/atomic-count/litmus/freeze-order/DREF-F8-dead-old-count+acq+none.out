@@ -1,0 +1,16 @@
+Test DREF-F8-dead-old-count+acq+none Allowed
+States 6
+0:r0=0; 0:r1=-128;
+0:r0=0; 0:r1=-48;
+0:r0=0; 0:r1=0;
+0:r0=1; 0:r1=-128;
+0:r0=1; 0:r1=-48;
+0:r0=1; 0:r1=0;
+Ok
+Witnesses
+Positive: 1 Negative: 5
+Condition exists (0:r0=0 /\ 0:r1=0)
+Observation DREF-F8-dead-old-count+acq+none Sometimes 1 5
+Time DREF-F8-dead-old-count+acq+none 0.01
+Hash=8f65c0902cff1d8719434fa9b3972de3
+

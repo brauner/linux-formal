@@ -1,0 +1,81 @@
+C DREF-D1-discard-drop
+
+(*
+ * Expected: Never
+ *
+ * d_make_discardable() of a dentry that somebody else holds, after
+ * d_drop(), against the last dput() of that somebody.
+ *
+ * P1 is simple_recursive_removal() or devpts_pty_kill(): d_invalidate()
+ * or d_drop() takes the dentry off the hash with ->d_lock held, in
+ * __d_drop(): the store to ->d_hash.pprev, then
+ * write_seqcount_invalidate(), which is smp_wmb() and a store to ->d_seq.
+ * Then d_make_discardable(): ->d_lock again, DCACHE_PERSISTENT is
+ * cleared (flags: 4), and atomic_long_dec_return_release() drops the
+ * reference that d_make_persistent() took.  What it returns isn't zero:
+ * somebody else holds a reference, their last dput() will take care of
+ * the dentry, and P1 drops the lock and returns.  It doesn't freeze the
+ * count to find that out.
+ *
+ * P0 is that last dput(): atomic_long_dec_return_release() reaches zero
+ * and retain_dentry(dentry, false) reads ->d_flags and d_unhashed()
+ * after its smp_rmb().
+ *
+ * Bad outcome: P1 left a reference (1:r0=1), P0 dropped the last one
+ * (0:r0=0) and still found the dentry hashed (0:r2=1).  On the LRU and
+ * referenced it would keep a dentry that nobody can look up.
+ *
+ * P0's decrement read the count that P1's decrement wrote.  The store
+ * that took the dentry off the hash is in front of that decrement, which
+ * is a release, with an smp_wmb() in between, and with an unlock and a
+ * lock of ->d_lock in between (DREF-D1w is without the smp_wmb()).
+ *
+ * flags: 1 is DCACHE_LRU_LIST, 2 is DCACHE_REFERENCED, 4 is
+ * DCACHE_PERSISTENT.
+ *
+ * Code (fs/dcache.c at 3fa42b7d5018):
+ *     723   dentry->d_hash.pprev = NULL;
+ *     724   write_seqcount_invalidate(&dentry->d_seq);
+ *    1275   dentry->d_flags &= ~DCACHE_PERSISTENT;
+ *    1281   if (atomic_long_dec_return_release(&dentry->__d_count)) {
+ *    1186   count = atomic_long_dec_return_release(&dentry->__d_count);
+ *    1065   smp_rmb();
+ *    1066   d_flags = READ_ONCE(dentry->d_flags);
+ *    1069   if (unlikely(d_unhashed(dentry)))
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(2);
+	flags=7;
+	hashed=1;
+	seq=0;
+}
+
+P0(atomic_t *cnt, int *flags, int *hashed)
+{
+	int r0;
+	int r1;
+	int r2;
+
+	r0 = atomic_dec_return_release(cnt);
+	smp_rmb();
+	r1 = READ_ONCE(*flags);
+	r2 = READ_ONCE(*hashed);
+}
+
+P1(atomic_t *cnt, int *flags, int *hashed, int *seq, spinlock_t *dl)
+{
+	int r0;
+
+	spin_lock(dl);
+	WRITE_ONCE(*hashed, 0);
+	smp_wmb();
+	WRITE_ONCE(*seq, 2);
+	spin_unlock(dl);
+	spin_lock(dl);
+	WRITE_ONCE(*flags, 3);
+	r0 = atomic_dec_return_release(cnt);
+	spin_unlock(dl);
+}
+
+exists (1:r0=1 /\ 0:r0=0 /\ 0:r2=1)

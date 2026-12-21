@@ -1,0 +1,13 @@
+Test DREF-R1-drop-dput Allowed
+States 3
+0:r0=0; 0:r1=0; 1:r0=1;
+0:r0=1; 0:r1=0; 1:r0=0;
+0:r0=1; 0:r1=1; 1:r0=0;
+No
+Witnesses
+Positive: 0 Negative: 3
+Condition exists (1:r0=1 /\ 0:r0=0 /\ 0:r1=1)
+Observation DREF-R1-drop-dput Never 0 3
+Time DREF-R1-drop-dput 0.01
+Hash=dc9665a72a69ff71f80424657f2acab2
+

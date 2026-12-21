@@ -1,0 +1,48 @@
+C DREF-A1b-shrink-list-look-mb
+
+(*
+ * Expected: Sometimes
+ *
+ * DREF-A1m with smp_mb() between d_shrink_del() and the look at the
+ * count.  That is enough against a fully ordered decrement (DREF-A1bf).
+ * It isn't against the release decrement of the series, nor against a
+ * relaxed one: the release orders what P0 did before the decrement, and
+ * the smp_rmb() orders its read of the count before its read of
+ * ->d_flags, not its write of the count.  So P1 can read the count
+ * before P0's decrement is there while P0 has read ->d_flags before P1's
+ * store was.
+ *
+ * Against such a put only a read-modify-write of the count works on the
+ * side that changes ->d_flags: it can't come between the two halves of
+ * the put's.  That is what the freeze is.
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(1);
+	flags=3;
+	1:r1=-9;
+}
+
+P0(atomic_t *cnt, int *flags)
+{
+	int r0;
+	int r1;
+
+	r0 = atomic_dec_return_release(cnt);
+	smp_rmb();
+	r1 = READ_ONCE(*flags);
+}
+
+P1(atomic_t *cnt, int *flags, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+
+	spin_lock(dl);
+	WRITE_ONCE(*flags, 0);
+	smp_mb();
+	r0 = atomic_read(cnt);
+	spin_unlock(dl);
+}
+
+exists (1:r0=1 /\ 0:r0=0 /\ 0:r1=3)

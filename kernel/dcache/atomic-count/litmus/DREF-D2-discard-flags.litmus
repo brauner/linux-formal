@@ -1,0 +1,48 @@
+C DREF-D2-discard-flags
+
+(*
+ * Expected: Never
+ *
+ * DREF-D1 for the store that d_make_discardable() does itself: it clears
+ * DCACHE_PERSISTENT in ->d_flags and then drops its reference with
+ * atomic_long_dec_return_release(), in one critical section.
+ *
+ * Bad outcome: P1 left a reference (1:r0=1), P0 dropped the last one
+ * (0:r0=0) and read ->d_flags as they were before P1's store (0:r1=7).
+ *
+ * The release orders the store before the decrement, and P0 read the
+ * count that the decrement wrote.  So d_make_discardable() may change
+ * there what the lockless retain_dentry() reads.  With a relaxed
+ * decrement nothing orders the store before it (DREF-D2x).
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(2);
+	flags=7;
+	hashed=1;
+	seq=0;
+}
+
+P0(atomic_t *cnt, int *flags, int *hashed)
+{
+	int r0;
+	int r1;
+	int r2;
+
+	r0 = atomic_dec_return_release(cnt);
+	smp_rmb();
+	r1 = READ_ONCE(*flags);
+	r2 = READ_ONCE(*hashed);
+}
+
+P1(atomic_t *cnt, int *flags, int *hashed, int *seq, spinlock_t *dl)
+{
+	int r0;
+
+	spin_lock(dl);
+	WRITE_ONCE(*flags, 3);
+	r0 = atomic_dec_return_release(cnt);
+	spin_unlock(dl);
+}
+
+exists (1:r0=1 /\ 0:r0=0 /\ 0:r1=7)

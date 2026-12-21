@@ -1,0 +1,82 @@
+C DREF-F4-kill-dance-get
+
+(*
+ * Expected: Never
+ *
+ * lock_for_kill() when it can't get ->i_lock, against a get.
+ *
+ * P1 has ->d_lock and freezes the count at zero.  The trylock of
+ * ->i_lock fails, so it has to drop ->d_lock, and it unfreezes the
+ * count first.  With both locks held it freezes again: at zero it marks
+ * the dentry dead, else it unfreezes and gives up.
+ *
+ * P0 is the get of DREF-K1.  An increment that landed on the count
+ * while it was frozen the first time is a reference once the count is
+ * unfrozen, and the second freeze has to find it.
+ *
+ * Bad outcomes: the dentry is killed (1:r2=0) and P0 has a reference or
+ * the count doesn't end as D_COUNT_DEAD; or it isn't killed and the
+ * count doesn't end at one; or P0 finds the count frozen with ->d_lock
+ * held.
+ *
+ * Code (fs/dcache.c at 3fa42b7d5018):
+ *     922   if (!inode || likely(spin_trylock(&inode->i_lock)))
+ *     929   d_count_unfreeze(dentry);
+ *     943   if (likely(d_count_freeze_if_zero(dentry)))
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(0);
+	0:r1=-9;
+	0:r2=-9;
+	1:r1=-9;
+	1:r2=-9;
+	1:r3=-9;
+}
+
+P0(atomic_t *cnt, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+	int r2;
+
+	rcu_read_lock();
+	r0 = atomic_add_return_relaxed(1, cnt);
+	if (r0 != 1) {
+		r1 = atomic_read(cnt);
+		if (r1 != 1) {
+			spin_lock(dl);
+			r2 = atomic_read(cnt);
+			if (r2 != 1) {
+				atomic_set(cnt, -48);
+			}
+			spin_unlock(dl);
+		}
+	}
+	rcu_read_unlock();
+}
+
+P1(atomic_t *cnt, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+	int r2;
+	int r3;
+
+	spin_lock(dl);
+	r0 = atomic_fetch_or(-128, cnt);
+	r1 = atomic_fetch_andnot(-128, cnt);
+	spin_unlock(dl);
+	if (r0 == 0) {
+		spin_lock(dl);
+		r2 = atomic_fetch_or(-128, cnt);
+		if (r2 == 0) {
+			atomic_set(cnt, -48);
+		} else {
+			r3 = atomic_fetch_andnot(-128, cnt);
+		}
+		spin_unlock(dl);
+	}
+}
+
+exists ((1:r2=0 /\ (0:r0=1 \/ 0:r1=1 \/ 0:r2=1 \/ 0:r2=0 \/ cnt=-47 \/ cnt=-127 \/ cnt=-128 \/ cnt=0 \/ cnt=1)) \/ (1:r2=1 /\ (cnt=-48 \/ cnt=-47 \/ cnt=0 \/ cnt=-127 \/ cnt=-128)) \/ (1:r0=1 /\ (cnt=-48 \/ cnt=-47 \/ cnt=0 \/ cnt=-127 \/ cnt=-128)) \/ 0:r2=-127 \/ 0:r2=-128)

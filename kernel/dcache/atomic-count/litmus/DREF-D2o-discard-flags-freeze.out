@@ -1,0 +1,16 @@
+Test DREF-D2o-discard-flags-freeze Allowed
+States 6
+0:r0=-128; 0:r1=3; 1:r0=1;
+0:r0=0; 0:r1=3; 1:r0=0;
+0:r0=0; 0:r1=3; 1:r0=1;
+0:r0=0; 0:r1=7; 1:r0=0;
+0:r0=1; 0:r1=3; 1:r0=0;
+0:r0=1; 0:r1=7; 1:r0=0;
+No
+Witnesses
+Positive: 0 Negative: 6
+Condition exists (1:r0=1 /\ 0:r0=0 /\ 0:r1=7)
+Observation DREF-D2o-discard-flags-freeze Never 0 6
+Time DREF-D2o-discard-flags-freeze 0.15
+Hash=2441bb6b44137ec1aa7b14ddf94cb409
+

@@ -1,0 +1,15 @@
+Test DREF-S1y-drop-freeze-walk+rlx+rel Allowed
+States 5
+0:r0=0; 0:r2=0; 1:r0=3;
+0:r0=0; 0:r2=2; 1:r0=2;
+0:r0=0; 0:r2=2; 1:r0=3;
+0:r0=2; 0:r2=2; 1:r0=2;
+0:r0=2; 0:r2=2; 1:r0=3;
+No
+Witnesses
+Positive: 0 Negative: 9
+Condition exists (1:r0=2 /\ 0:r0=0 /\ 0:r2=0)
+Observation DREF-S1y-drop-freeze-walk+rlx+rel Never 0 9
+Time DREF-S1y-drop-freeze-walk+rlx+rel 0.33
+Hash=bf1a92e78aff0b391cf16f821db39c59
+

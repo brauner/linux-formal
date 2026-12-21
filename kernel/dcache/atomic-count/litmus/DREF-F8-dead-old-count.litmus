@@ -1,0 +1,54 @@
+C DREF-F8-dead-old-count
+
+(*
+ * Expected: Never
+ *
+ * What the full ordering of the freeze forbids and an acquire doesn't
+ * (3): the frozen count for somebody who sees a store behind the
+ * freeze.  Nothing in the kernel has this shape.
+ *
+ * P1 is the kill: it freezes the count at zero, marks the dentry dead
+ * and takes it off the hash.  P0 reads d_unhashed() and then, behind an
+ * smp_rmb(), the count with a plain load.  Outcome: P0 sees the dentry
+ * unhashed (0:r0=0) and then the count as it was before the freeze
+ * (0:r1=0): idle and alive.
+ *
+ * A fully ordered freeze orders its store before the stores behind it.
+ * With an acquire the store that unhashes the dentry can get to P0
+ * before the store of the freeze does.
+ *
+ * Nobody reads the count with a plain load behind something else of the
+ * dentry to find out whether it is alive: a get is a read-modify-write
+ * and can't read a count from before the freeze once the freeze has
+ * been done, and whoever needs d_dead() holds ->d_lock.
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(0);
+	hashed=1;
+}
+
+P0(atomic_t *cnt, int *hashed)
+{
+	int r0;
+	int r1;
+
+	r0 = READ_ONCE(*hashed);
+	smp_rmb();
+	r1 = atomic_read(cnt);
+}
+
+P1(atomic_t *cnt, int *hashed, spinlock_t *dl)
+{
+	int r0;
+
+	spin_lock(dl);
+	r0 = atomic_fetch_or(-128, cnt);
+	if (r0 == 0) {
+		atomic_set(cnt, -48);
+		WRITE_ONCE(*hashed, 0);
+	}
+	spin_unlock(dl);
+}
+
+exists (0:r0=0 /\ 0:r1=0)

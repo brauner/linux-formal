@@ -1,0 +1,12 @@
+Test DREF-F1-freeze-handover+acq+none Allowed
+States 2
+1:r0=0; 1:r1=1;
+1:r0=1; 1:r1=-9;
+No
+Witnesses
+Positive: 0 Negative: 2
+Condition exists (1:r0=0 /\ 1:r1=0)
+Observation DREF-F1-freeze-handover+acq+none Never 0 2
+Time DREF-F1-freeze-handover+acq+none 0.01
+Hash=33012da531a1f6442571632bce4aa17b
+

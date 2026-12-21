@@ -1,0 +1,53 @@
+C DREF-P1m-put-outside-rcu+rlx+none
+
+(*
+ * Expected: Sometimes
+ *
+ * DREF-P1m with the freeze as atomic_long_fetch_or_relaxed().
+ * DREF-P1m has no unfreeze.
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(1);
+	flags=3;
+	c=0;
+}
+
+P0(atomic_t *cnt, int *flags)
+{
+	int r0;
+	int r1;
+
+	r0 = atomic_dec_return_release(cnt);
+	rcu_read_lock();
+	smp_rmb();
+	r1 = READ_ONCE(*flags);
+	rcu_read_unlock();
+}
+
+P1(atomic_t *cnt, int *c, spinlock_t *dl)
+{
+	int r0;
+
+	spin_lock(dl);
+	r0 = atomic_fetch_or_relaxed(-128, cnt);
+	if (r0 == 0) {
+		atomic_set(cnt, -48);
+	}
+	spin_unlock(dl);
+	if (r0 == 0) {
+		smp_store_release(c, 1);
+	}
+}
+
+P2(int *flags, int *c)
+{
+	int r0;
+
+	r0 = smp_load_acquire(c);
+	synchronize_rcu();
+	WRITE_ONCE(*flags, 99);
+}
+
+filter (2:r0=1)
+exists (0:r1=99)

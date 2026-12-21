@@ -1,0 +1,42 @@
+C DREF-A1c-shrink-list-cmpxchg
+
+(*
+ * Expected: Sometimes
+ *
+ * DREF-A1 with the kill as one cmpxchg from zero to D_COUNT_DEAD in place
+ * of the freeze.  The cmpxchg fails for a busy dentry, and a cmpxchg
+ * that fails gives no ordering (Documentation/atomic_t.txt; a full
+ * barrier on x86, nothing on arm64).  So this is DREF-A1m again.
+ *
+ * Under sequential consistency and with a put that reads ->d_flags after
+ * its decrement this kill is correct (no_kill_freeze_cas in ../tla/).
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(1);
+	flags=3;
+	1:r1=-9;
+}
+
+P0(atomic_t *cnt, int *flags)
+{
+	int r0;
+	int r1;
+
+	r0 = atomic_dec_return_release(cnt);
+	smp_rmb();
+	r1 = READ_ONCE(*flags);
+}
+
+P1(atomic_t *cnt, int *flags, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+
+	spin_lock(dl);
+	WRITE_ONCE(*flags, 0);
+	r0 = atomic_cmpxchg(cnt, 0, -48);
+	spin_unlock(dl);
+}
+
+exists (1:r0=1 /\ 0:r0=0 /\ 0:r1=3)

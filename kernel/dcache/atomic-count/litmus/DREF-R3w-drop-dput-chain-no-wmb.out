@@ -1,0 +1,19 @@
+Test DREF-R3w-drop-dput-chain-no-wmb Allowed
+States 9
+0:r0=0; 0:r1=0; 1:r0=1; 2:r0=2;
+0:r0=0; 0:r1=0; 1:r0=2; 2:r0=1;
+0:r0=1; 0:r1=0; 1:r0=0; 2:r0=2;
+0:r0=1; 0:r1=0; 1:r0=2; 2:r0=0;
+0:r0=1; 0:r1=1; 1:r0=0; 2:r0=2;
+0:r0=2; 0:r1=0; 1:r0=0; 2:r0=1;
+0:r0=2; 0:r1=0; 1:r0=1; 2:r0=0;
+0:r0=2; 0:r1=1; 1:r0=0; 2:r0=1;
+0:r0=2; 0:r1=1; 1:r0=1; 2:r0=0;
+No
+Witnesses
+Positive: 0 Negative: 9
+Condition exists (1:r0=2 /\ 2:r0=1 /\ 0:r0=0 /\ 0:r1=1)
+Observation DREF-R3w-drop-dput-chain-no-wmb Never 0 9
+Time DREF-R3w-drop-dput-chain-no-wmb 0.04
+Hash=689ffe2f14078d63ff77ab95bf083bc5
+

@@ -1,0 +1,62 @@
+C DREF-H1m-dead-lockless
+
+(*
+ * Expected: Sometimes
+ *
+ * DREF-H1 with a slowpath that says "dead" without ->d_lock, as the
+ * series had it at first: P0 reads the dead count while P1 still holds
+ * ->d_lock and hasn't unhashed the dentry, and finds it again.  Nothing
+ * is wrong with the count then, P0 just doesn't wait for anybody.
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(0);
+	hashed=1;
+	0:r1=-9;
+	0:r2=-9;
+	0:r3=-9;
+	1:r1=-9;
+}
+
+P0(atomic_t *cnt, int *hashed, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+	int r2;
+	int r3;
+
+	rcu_read_lock();
+	r0 = atomic_add_return_relaxed(1, cnt);
+	if (r0 != 1) {
+		r1 = atomic_read(cnt);
+		if (r1 == -127) {
+			spin_lock(dl);
+			r2 = atomic_read(cnt);
+			spin_unlock(dl);
+		} else {
+			if (r1 != 1) {
+				atomic_set(cnt, -48);
+				r3 = READ_ONCE(*hashed);
+			}
+		}
+	}
+	rcu_read_unlock();
+}
+
+P1(atomic_t *cnt, int *hashed, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+
+	spin_lock(dl);
+	r0 = atomic_fetch_or(-128, cnt);
+	if (r0 == 0) {
+		atomic_set(cnt, -48);
+		WRITE_ONCE(*hashed, 0);
+	} else {
+		r1 = atomic_fetch_andnot(-128, cnt);
+	}
+	spin_unlock(dl);
+}
+
+exists (0:r3=1)

@@ -1,0 +1,56 @@
+C DREF-U4n-unfreeze-cas-walk-no-rmb+mb+rel
+
+(*
+ * Expected: Sometimes
+ *
+ * DREF-U4n with the unfreeze as atomic_long_fetch_andnot_release().
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(1);
+	seq=0;
+	0:r2=-9;
+	0:r3=-9;
+}
+
+P0(atomic_t *cnt, int *seq, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+	int r2;
+	int r3;
+	int r4;
+
+	rcu_read_lock();
+	r0 = READ_ONCE(*seq);
+	smp_rmb();
+	r1 = atomic_read(cnt);
+	if (r1 == 1) {
+		r2 = atomic_cmpxchg_relaxed(cnt, 1, 2);
+	} else {
+		spin_lock(dl);
+		r3 = atomic_read(cnt);
+		if (r3 == 1) {
+			atomic_inc(cnt);
+		}
+		spin_unlock(dl);
+	}
+	r4 = READ_ONCE(*seq);
+	rcu_read_unlock();
+}
+
+P1(atomic_t *cnt, int *seq, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+
+	spin_lock(dl);
+	r0 = atomic_fetch_or(-128, cnt);
+	if (r0 == 1) {
+		WRITE_ONCE(*seq, 1);
+	}
+	r1 = atomic_fetch_andnot_release(-128, cnt);
+	spin_unlock(dl);
+}
+
+exists (1:r0=1 /\ 0:r0=0 /\ 0:r4=0 /\ (0:r2=1 \/ 0:r3=1))

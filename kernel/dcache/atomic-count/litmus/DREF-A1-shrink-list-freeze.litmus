@@ -1,0 +1,82 @@
+C DREF-A1-shrink-list-freeze
+
+(*
+ * Expected: Never
+ *
+ * The last dput() without ->d_lock against shrink_dentry_list(), as the
+ * series has it.
+ *
+ * P0 is fast_dput(): atomic_long_dec_return_release() takes the count
+ * from one to zero, then retain_dentry(dentry, false) reads ->d_flags
+ * after its smp_rmb().  If it finds the dentry on a list and referenced
+ * it has nothing to do and returns.
+ *
+ * P1 is shrink_dentry_list() with ->d_lock held: d_shrink_del() clears
+ * DCACHE_LRU_LIST and DCACHE_SHRINK_LIST, then dentry_kill() calls
+ * lock_for_kill(), whose d_count_freeze_if_zero() is
+ * atomic_long_fetch_or() of D_COUNT_FROZEN.  A count above zero means
+ * busy: the count is unfrozen and the dentry is left alone, on no list,
+ * for the dput() that drops the last reference to put back on the LRU.
+ *
+ * Bad outcome: P1 saw a reference (1:r0=1), and P0 saw its decrement
+ * reach zero (0:r0=0) and the dentry still on a list and referenced
+ * (0:r1=3), so it returned.  Then the dentry is idle, on no list, and
+ * nobody looks at it again.
+ *
+ * The freeze, the unfreeze and the decrement are read-modify-writes of
+ * one word, so they come one after the other whatever their ordering
+ * is.  A decrement that comes first is seen by the freeze.  One that
+ * comes while the count is frozen returns the frozen bit (0:r0=-128) and
+ * P0 goes for ->d_lock (DREF-A1r).  One that comes after the unfreeze
+ * read the count that the unfreeze wrote, and has to see the flags that
+ * were cleared before: the store to ->d_flags is in front of two fully
+ * ordered operations, and P0 has its smp_rmb() between the read of the
+ * count and the read of ->d_flags.
+ *
+ * Encoding (all tests): the count is an atomic_t laid out like the TLA+
+ * model's with 8 bits: D_COUNT_FROZEN is -128, a frozen count is -128
+ * plus the references, the dead counts are -64 to -33 with D_COUNT_DEAD
+ * -48.  flags: 1 is DCACHE_LRU_LIST, 2 is DCACHE_REFERENCED.  Registers
+ * that are only assigned on a branch start at -9.
+ *
+ * Code (fs/dcache.c at 3fa42b7d5018):
+ *    1186   count = atomic_long_dec_return_release(&dentry->__d_count);
+ *    1210   if (retain_dentry(dentry, false)) {
+ *    1065   smp_rmb();
+ *    1066   d_flags = READ_ONCE(dentry->d_flags);
+ *    1531   d_shrink_del(dentry);
+ *     474   count = atomic_long_fetch_or(D_COUNT_FROZEN, &dentry->__d_count);
+ *     478   d_count_unfreeze(dentry);
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(1);
+	flags=3;
+	1:r1=-9;
+}
+
+P0(atomic_t *cnt, int *flags)
+{
+	int r0;
+	int r1;
+
+	r0 = atomic_dec_return_release(cnt);
+	smp_rmb();
+	r1 = READ_ONCE(*flags);
+}
+
+P1(atomic_t *cnt, int *flags, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+
+	spin_lock(dl);
+	WRITE_ONCE(*flags, 0);
+	r0 = atomic_fetch_or(-128, cnt);
+	if (r0 == 1) {
+		r1 = atomic_fetch_andnot(-128, cnt);
+	}
+	spin_unlock(dl);
+}
+
+exists (1:r0=1 /\ 0:r0=0 /\ 0:r1=3)

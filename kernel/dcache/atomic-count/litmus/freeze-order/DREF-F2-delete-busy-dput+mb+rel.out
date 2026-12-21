@@ -1,0 +1,16 @@
+Test DREF-F2-delete-busy-dput+mb+rel Allowed
+States 6
+0:r0=-127; 0:r1=0; 1:r0=2;
+0:r0=-127; 0:r1=1; 1:r0=2;
+0:r0=0; 0:r1=0; 1:r0=2;
+0:r0=1; 0:r1=0; 1:r0=2;
+0:r0=1; 0:r1=1; 1:r0=1;
+0:r0=1; 0:r1=1; 1:r0=2;
+No
+Witnesses
+Positive: 0 Negative: 6
+Condition exists (1:r0=2 /\ 0:r0=0 /\ 0:r1=1)
+Observation DREF-F2-delete-busy-dput+mb+rel Never 0 6
+Time DREF-F2-delete-busy-dput+mb+rel 0.16
+Hash=ebaf3ae54f913155850f08f3d47c60f0
+

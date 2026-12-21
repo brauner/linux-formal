@@ -1,0 +1,13 @@
+Test DREF-L1-locked-dec-look Allowed
+States 3
+0:r0=0; 1:r0=0;
+0:r0=0; 1:r0=1;
+0:r0=1; 1:r0=0;
+No
+Witnesses
+Positive: 0 Negative: 3
+Condition exists (0:r0=1 /\ 1:r0=1)
+Observation DREF-L1-locked-dec-look Never 0 3
+Time DREF-L1-locked-dec-look 0.01
+Hash=8883db7639c05dcd84806381544744f2
+

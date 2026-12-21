@@ -1,0 +1,43 @@
+C DREF-A1m-shrink-list-look
+
+(*
+ * Expected: Sometimes
+ *
+ * DREF-A1 with lock_for_kill() looking at the count instead of freezing
+ * it, which is what the code did while the count was part of the lockref
+ * and ->d_lock kept it still.
+ *
+ * P1 stores ->d_flags and then loads the count, P0 stores the count and
+ * then loads ->d_flags: store buffering, and nothing on either side
+ * orders a store before a later load.  Both can miss the other's store.
+ * The dentry ends up idle and on no list.
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(1);
+	flags=3;
+	1:r1=-9;
+}
+
+P0(atomic_t *cnt, int *flags)
+{
+	int r0;
+	int r1;
+
+	r0 = atomic_dec_return_release(cnt);
+	smp_rmb();
+	r1 = READ_ONCE(*flags);
+}
+
+P1(atomic_t *cnt, int *flags, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+
+	spin_lock(dl);
+	WRITE_ONCE(*flags, 0);
+	r0 = atomic_read(cnt);
+	spin_unlock(dl);
+}
+
+exists (1:r0=1 /\ 0:r0=0 /\ 0:r1=3)

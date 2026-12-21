@@ -1,0 +1,41 @@
+C DREF-M3x-move-target-dput-relaxed
+
+(*
+ * Expected: Never
+ *
+ * DREF-M3 with atomic_long_dec_return_relaxed() in both: the store to
+ * ->d_hash.pprev has the smp_wmb() of write_seqcount_end() behind it,
+ * as the one of __d_drop() has the one of write_seqcount_invalidate().
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(2);
+	hashed=1;
+	seq=0;
+}
+
+P0(atomic_t *cnt, int *hashed)
+{
+	int r0;
+	int r1;
+
+	r0 = atomic_dec_return_relaxed(cnt);
+	smp_rmb();
+	r1 = READ_ONCE(*hashed);
+}
+
+P1(atomic_t *cnt, int *hashed, int *seq, spinlock_t *dl)
+{
+	int r0;
+
+	spin_lock(dl);
+	WRITE_ONCE(*seq, 1);
+	smp_wmb();
+	WRITE_ONCE(*hashed, 0);
+	smp_wmb();
+	WRITE_ONCE(*seq, 2);
+	spin_unlock(dl);
+	r0 = atomic_dec_return_relaxed(cnt);
+}
+
+exists (1:r0=1 /\ 0:r0=0 /\ 0:r1=1)

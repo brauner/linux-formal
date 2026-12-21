@@ -1,0 +1,13 @@
+Test DREF-F1x-freeze-handover-relaxed Allowed
+States 3
+1:r0=0; 1:r1=0;
+1:r0=0; 1:r1=1;
+1:r0=1; 1:r1=-9;
+Ok
+Witnesses
+Positive: 1 Negative: 2
+Condition exists (1:r0=0 /\ 1:r1=0)
+Observation DREF-F1x-freeze-handover-relaxed Sometimes 1 2
+Time DREF-F1x-freeze-handover-relaxed 0.01
+Hash=e0b54a34b3a9ac7527852b7491a44e32
+

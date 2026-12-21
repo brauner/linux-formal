@@ -1,0 +1,45 @@
+C DREF-S1b-drop-look-walk-mb
+
+(*
+ * Expected: Sometimes
+ *
+ * DREF-S1 with smp_mb() between d_drop() and the look at the count:
+ * P1's side is closed, P0's isn't.  Nothing orders the relaxed
+ * increment before P0's read of ->d_seq.
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(2);
+	hashed=1;
+	seq=0;
+}
+
+P0(atomic_t *cnt, int *seq)
+{
+	int r0;
+	int r1;
+	int r2;
+
+	rcu_read_lock();
+	r0 = READ_ONCE(*seq);
+	smp_rmb();
+	r1 = atomic_add_return_relaxed(1, cnt);
+	smp_rmb();
+	r2 = READ_ONCE(*seq);
+	rcu_read_unlock();
+}
+
+P1(atomic_t *cnt, int *hashed, int *seq, spinlock_t *dl)
+{
+	int r0;
+
+	spin_lock(dl);
+	WRITE_ONCE(*hashed, 0);
+	smp_wmb();
+	WRITE_ONCE(*seq, 2);
+	spin_unlock(dl);
+	smp_mb();
+	r0 = atomic_read(cnt);
+}
+
+exists (1:r0=2 /\ 0:r0=0 /\ 0:r2=0)

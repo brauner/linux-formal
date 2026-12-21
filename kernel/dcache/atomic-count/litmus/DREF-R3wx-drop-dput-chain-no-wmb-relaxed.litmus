@@ -1,0 +1,45 @@
+C DREF-R3wx-drop-dput-chain-no-wmb-relaxed
+
+(*
+ * Expected: Sometimes
+ *
+ * DREF-R3w with relaxed decrements, as the series had them before:
+ * nothing orders the store, and the chain doesn't either.  This is what
+ * a relaxed put would allow.
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(3);
+	hashed=1;
+	seq=0;
+}
+
+P0(atomic_t *cnt, int *hashed)
+{
+	int r0;
+	int r1;
+
+	r0 = atomic_dec_return_relaxed(cnt);
+	smp_rmb();
+	r1 = READ_ONCE(*hashed);
+}
+
+P1(atomic_t *cnt, int *hashed, int *seq, spinlock_t *dl)
+{
+	int r0;
+
+	spin_lock(dl);
+	WRITE_ONCE(*hashed, 0);
+	WRITE_ONCE(*seq, 2);
+	spin_unlock(dl);
+	r0 = atomic_dec_return_relaxed(cnt);
+}
+
+P2(atomic_t *cnt)
+{
+	int r0;
+
+	r0 = atomic_dec_return_relaxed(cnt);
+}
+
+exists (1:r0=2 /\ 2:r0=1 /\ 0:r0=0 /\ 0:r1=1)

@@ -1,0 +1,37 @@
+C DREF-A3n-lru-isolate-no-rmb+acq+mb
+
+(*
+ * Expected: Sometimes
+ *
+ * DREF-A3n with the freeze as atomic_long_fetch_or_acquire().
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(1);
+	flags=3;
+}
+
+P0(atomic_t *cnt, int *flags)
+{
+	int r0;
+	int r1;
+
+	r0 = atomic_dec_return_release(cnt);
+	r1 = READ_ONCE(*flags);
+}
+
+P1(atomic_t *cnt, int *flags, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+
+	spin_lock(dl);
+	r0 = atomic_fetch_or_acquire(-128, cnt);
+	if (r0 == 1) {
+		WRITE_ONCE(*flags, 2);
+	}
+	r1 = atomic_fetch_andnot(-128, cnt);
+	spin_unlock(dl);
+}
+
+exists (1:r0=1 /\ 0:r0=0 /\ 0:r1=3)

@@ -1,0 +1,14 @@
+Test DREF-F7-frozen-old-flags+acq+mb Allowed
+States 4
+0:r0=-128; 0:r1=0;
+0:r0=-128; 0:r1=3;
+0:r0=0; 0:r1=0;
+0:r0=0; 0:r1=3;
+Ok
+Witnesses
+Positive: 1 Negative: 4
+Condition exists (0:r0=-128 /\ 0:r1=3)
+Observation DREF-F7-frozen-old-flags+acq+mb Sometimes 1 4
+Time DREF-F7-frozen-old-flags+acq+mb 0.02
+Hash=26f1ee4ace77906133522af94cf33672
+

@@ -1,0 +1,47 @@
+C DREF-L2-locked-dec-freeze
+
+(*
+ * Expected: Never
+ *
+ * DREF-L1 with the freeze of lock_for_kill() as the look: atomic_long_dec()
+ * with ->d_lock held, and then finish_dput() goes to lock_for_kill(),
+ * which freezes the count.  d_make_discardable() was that before it went
+ * by what its decrement returns (DREF-D1), and it is what follows
+ * DREF-L1 when the look finds the count at zero.
+ *
+ * Bad again: P0's decrement returns one and d_count_freeze_if_zero() finds
+ * the dentry busy (1:r0=1).  The fetch_or is a read-modify-write of the
+ * word that both decrement.
+ *
+ * Code (fs/dcache.c at 3fa42b7d5018):
+ *     474   count = atomic_long_fetch_or(D_COUNT_FROZEN, &dentry->__d_count);
+ *    1186   count = atomic_long_dec_return_release(&dentry->__d_count);
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(2);
+	1:r1=-9;
+}
+
+P0(atomic_t *cnt)
+{
+	int r0;
+
+	r0 = atomic_dec_return_release(cnt);
+}
+
+P1(atomic_t *cnt, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+
+	spin_lock(dl);
+	atomic_dec(cnt);
+	r0 = atomic_fetch_or(-128, cnt);
+	if (r0 != 0) {
+		r1 = atomic_fetch_andnot(-128, cnt);
+	}
+	spin_unlock(dl);
+}
+
+exists (0:r0=1 /\ 1:r0=1)

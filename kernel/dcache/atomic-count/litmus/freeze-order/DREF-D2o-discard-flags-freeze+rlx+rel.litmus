@@ -1,0 +1,45 @@
+C DREF-D2o-discard-flags-freeze+rlx+rel
+
+(*
+ * Expected: Never
+ *
+ * DREF-D2o with the freeze as atomic_long_fetch_or_relaxed() and the
+ * unfreeze as atomic_long_fetch_andnot_release().
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(2);
+	flags=7;
+	hashed=1;
+	seq=0;
+	1:r1=-9;
+}
+
+P0(atomic_t *cnt, int *flags, int *hashed)
+{
+	int r0;
+	int r1;
+	int r2;
+
+	r0 = atomic_dec_return_release(cnt);
+	smp_rmb();
+	r1 = READ_ONCE(*flags);
+	r2 = READ_ONCE(*hashed);
+}
+
+P1(atomic_t *cnt, int *flags, int *hashed, int *seq, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+
+	spin_lock(dl);
+	WRITE_ONCE(*flags, 3);
+	atomic_dec(cnt);
+	r0 = atomic_fetch_or_relaxed(-128, cnt);
+	if (r0 != 0) {
+		r1 = atomic_fetch_andnot_release(-128, cnt);
+	}
+	spin_unlock(dl);
+}
+
+exists (1:r0=1 /\ 0:r0=0 /\ 0:r1=7)

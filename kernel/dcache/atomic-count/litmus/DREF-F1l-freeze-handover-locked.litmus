@@ -1,0 +1,43 @@
+C DREF-F1l-freeze-handover-locked
+
+(*
+ * Expected: Never
+ *
+ * DREF-F1 with P0's change under ->d_lock: the lock orders it for
+ * whoever takes the lock later, and P1's freeze only has to see the
+ * decrement, which is behind P0's unlock.  No ordering of the freeze is
+ * needed.  Everything that fs/dcache.c reads behind a freeze is like
+ * this.
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(1);
+	y=0;
+	1:r1=-9;
+}
+
+P0(atomic_t *cnt, int *y, spinlock_t *dl)
+{
+	int r0;
+
+	spin_lock(dl);
+	WRITE_ONCE(*y, 1);
+	spin_unlock(dl);
+	r0 = atomic_dec_return_release(cnt);
+}
+
+P1(atomic_t *cnt, int *y, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+
+	spin_lock(dl);
+	r0 = atomic_fetch_or(-128, cnt);
+	if (r0 == 0) {
+		atomic_set(cnt, -48);
+		r1 = READ_ONCE(*y);
+	}
+	spin_unlock(dl);
+}
+
+exists (1:r0=0 /\ 1:r1=0)

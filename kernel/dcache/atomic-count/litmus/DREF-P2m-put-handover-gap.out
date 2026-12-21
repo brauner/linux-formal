@@ -1,0 +1,12 @@
+Test DREF-P2m-put-handover-gap Allowed
+States 2
+0:r1=3;
+0:r1=99;
+Ok
+Witnesses
+Positive: 1 Negative: 1
+Condition exists (0:r1=99)
+Observation DREF-P2m-put-handover-gap Sometimes 1 1
+Time DREF-P2m-put-handover-gap 0.01
+Hash=b0a9d070989be4e14aee87afd88606da
+

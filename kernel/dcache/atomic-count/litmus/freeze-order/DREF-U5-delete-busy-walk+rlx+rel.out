@@ -1,0 +1,15 @@
+Test DREF-U5-delete-busy-walk+rlx+rel Allowed
+States 5
+0:r0=0; 0:r4=0; 1:r0=2;
+0:r0=0; 0:r4=0; 1:r0=3;
+0:r0=0; 0:r4=2; 1:r0=2;
+0:r0=0; 0:r4=2; 1:r0=3;
+0:r0=2; 0:r4=2; 1:r0=2;
+Ok
+Witnesses
+Positive: 2 Negative: 8
+Condition exists (1:r0=2 /\ 0:r0=0 /\ 0:r4=0)
+Observation DREF-U5-delete-busy-walk+rlx+rel Sometimes 2 8
+Time DREF-U5-delete-busy-walk+rlx+rel 0.34
+Hash=5c4dba909b94302bd0f25d916e46f68d
+

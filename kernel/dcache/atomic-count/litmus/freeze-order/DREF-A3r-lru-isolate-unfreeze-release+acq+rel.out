@@ -1,0 +1,14 @@
+Test DREF-A3r-lru-isolate-unfreeze-release+acq+rel Allowed
+States 4
+0:r0=-128; 0:r1=2; 1:r0=1;
+0:r0=-128; 0:r1=3; 1:r0=1;
+0:r0=0; 0:r1=2; 1:r0=1;
+0:r0=0; 0:r1=3; 1:r0=0;
+No
+Witnesses
+Positive: 0 Negative: 4
+Condition exists (1:r0=1 /\ 0:r0=0 /\ 0:r1=3)
+Observation DREF-A3r-lru-isolate-unfreeze-release+acq+rel Never 0 4
+Time DREF-A3r-lru-isolate-unfreeze-release+acq+rel 0.02
+Hash=4f6d1b353c223287697762701b9902d9
+

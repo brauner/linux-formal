@@ -1,0 +1,12 @@
+Test DREF-B1f-put-load-buffering-full Allowed
+States 2
+0:r0=1; 1:r0=1;
+0:r0=1; 1:r0=2;
+No
+Witnesses
+Positive: 0 Negative: 3
+Condition exists (1:r0=1 /\ 0:r0=0)
+Observation DREF-B1f-put-load-buffering-full Never 0 3
+Time DREF-B1f-put-load-buffering-full 0.02
+Hash=4d7fb747c3343da390a839f40936387b
+

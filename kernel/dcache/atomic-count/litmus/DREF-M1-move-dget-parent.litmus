@@ -1,0 +1,85 @@
+C DREF-M1-move-dget-parent
+
+(*
+ * Expected: Never
+ *
+ * A rename takes the last child out of a directory while dget_parent()
+ * of that child takes a reference to the directory.  The rename doesn't
+ * touch the count of the dentry that moves.  It changes ->d_parent
+ * inside a write section of ->d_seq and drops the reference that the
+ * old parent held for having children.  dget_parent() reads ->d_seq and
+ * ->d_parent, takes its reference to what it found and reads ->d_seq
+ * again.
+ *
+ * P1 is __d_move() with ->d_lock of the old parent held:
+ * write_seqcount_begin(), which is a store to ->d_seq and smp_wmb(),
+ * the store to ->d_parent (par: 1 is the old parent, 2 the new one),
+ * d_del_child() with its atomic_long_dec() of the old parent's count,
+ * and write_seqcount_end(), which is smp_wmb() and a store to ->d_seq.
+ * The old parent starts with two references: the one for its child and
+ * the one of whoever does the rename.
+ *
+ * P0 is the first half of dget_parent(): raw_seqcount_begin(), which
+ * reads ->d_seq and has an smp_rmb(), ->d_parent, dget_not_dead() of
+ * the parent, which is atomic_long_add_negative_relaxed(), and
+ * read_seqcount_retry(), which is smp_rmb() and a read of ->d_seq.
+ *
+ * Bad outcome: the increment came after the decrement of the rename
+ * (0:r2=2) and both reads of ->d_seq are from before the rename (0:r0=0
+ * and 0:r3=0): dget_parent() returns the old parent for a dentry that
+ * has left it.
+ *
+ * With the lockref the get waited for ->d_lock of the old parent, which
+ * __d_move() holds.  With the atomic count it doesn't, and the two
+ * barriers of the seqcount are what orders it: the smp_wmb() of
+ * write_seqcount_begin() puts the store to ->d_seq in front of the
+ * decrement, and the smp_rmb() of read_seqcount_retry() puts the
+ * increment in front of the second read.  Both are mainline's.
+ * DREF-M1n is without the smp_rmb(), DREF-M1w without the smp_wmb().
+ *
+ * Code (fs/dcache.c at 3fa42b7d5018):
+ *    1350   seq = raw_seqcount_begin(&dentry->d_seq);
+ *    1351   ret = READ_ONCE(dentry->d_parent);
+ *    1352   gotref = dget_not_dead(ret);
+ *    1355   if (!read_seqcount_retry(&dentry->d_seq, seq))
+ *    3568   write_seqcount_begin(&dentry->d_seq);
+ *    3578   dentry->d_parent = target->d_parent;
+ *    3592   d_del_child(old_parent, dentry);
+ *     822   atomic_long_dec(&parent->__d_count);
+ *    3601   write_seqcount_end(&dentry->d_seq);
+ *)
+
+{
+	atomic_t pcnt = ATOMIC_INIT(2);
+	seq=0;
+	par=1;
+}
+
+P0(atomic_t *pcnt, int *seq, int *par)
+{
+	int r0;
+	int r1;
+	int r2;
+	int r3;
+
+	r0 = READ_ONCE(*seq);
+	smp_rmb();
+	r1 = READ_ONCE(*par);
+	r2 = atomic_add_return_relaxed(1, pcnt);
+	smp_rmb();
+	r3 = READ_ONCE(*seq);
+}
+
+P1(atomic_t *pcnt, int *seq, int *par, spinlock_t *pl)
+{
+	spin_lock(pl);
+	WRITE_ONCE(*seq, 1);
+	smp_wmb();
+	WRITE_ONCE(*par, 2);
+	atomic_dec(pcnt);
+	smp_wmb();
+	WRITE_ONCE(*seq, 2);
+	spin_unlock(pl);
+}
+
+exists (0:r0=0 /\ 0:r2=2 /\ 0:r3=0)

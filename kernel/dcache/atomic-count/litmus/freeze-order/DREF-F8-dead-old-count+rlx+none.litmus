@@ -1,0 +1,38 @@
+C DREF-F8-dead-old-count+rlx+none
+
+(*
+ * Expected: Sometimes
+ *
+ * DREF-F8 with the freeze as atomic_long_fetch_or_relaxed().
+ * DREF-F8 has no unfreeze.
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(0);
+	hashed=1;
+}
+
+P0(atomic_t *cnt, int *hashed)
+{
+	int r0;
+	int r1;
+
+	r0 = READ_ONCE(*hashed);
+	smp_rmb();
+	r1 = atomic_read(cnt);
+}
+
+P1(atomic_t *cnt, int *hashed, spinlock_t *dl)
+{
+	int r0;
+
+	spin_lock(dl);
+	r0 = atomic_fetch_or_relaxed(-128, cnt);
+	if (r0 == 0) {
+		atomic_set(cnt, -48);
+		WRITE_ONCE(*hashed, 0);
+	}
+	spin_unlock(dl);
+}
+
+exists (0:r0=0 /\ 0:r1=0)

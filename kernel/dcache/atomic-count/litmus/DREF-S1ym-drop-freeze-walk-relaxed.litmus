@@ -1,0 +1,57 @@
+C DREF-S1ym-drop-freeze-walk-relaxed
+
+(*
+ * Expected: Never
+ *
+ * DREF-S1y with a relaxed unfreeze: the fully ordered freeze still
+ * orders the store to ->d_seq, which is in front of it, as in DREF-A2.
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(2);
+	hashed=1;
+	seq=0;
+	0:r3=-9;
+	0:r4=-9;
+}
+
+P0(atomic_t *cnt, int *seq, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+	int r2;
+	int r3;
+	int r4;
+
+	rcu_read_lock();
+	r0 = READ_ONCE(*seq);
+	smp_rmb();
+	r1 = atomic_add_return_relaxed(1, cnt);
+	if (r1 != 3) {
+		r3 = atomic_read(cnt);
+		if (r3 != 3) {
+			spin_lock(dl);
+			r4 = atomic_read(cnt);
+			spin_unlock(dl);
+		}
+	}
+	smp_rmb();
+	r2 = READ_ONCE(*seq);
+	rcu_read_unlock();
+}
+
+P1(atomic_t *cnt, int *hashed, int *seq, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+
+	spin_lock(dl);
+	WRITE_ONCE(*hashed, 0);
+	smp_wmb();
+	WRITE_ONCE(*seq, 2);
+	r0 = atomic_fetch_or(-128, cnt);
+	r1 = atomic_fetch_andnot_relaxed(-128, cnt);
+	spin_unlock(dl);
+}
+
+exists (1:r0=2 /\ 0:r0=0 /\ 0:r2=0)

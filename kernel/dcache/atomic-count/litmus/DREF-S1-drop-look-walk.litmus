@@ -1,0 +1,89 @@
+C DREF-S1-drop-look-walk
+
+(*
+ * Expected: Sometimes
+ *
+ * A holder takes the dentry off the hash and then looks at the count
+ * without ->d_lock to see whether somebody else uses the dentry,
+ * against a walk in RCU mode that takes a reference.  afs_rename() does
+ * this with the target in the code as it is: d_drop(), and then a
+ * silly rename if d_count() is above two.  This test is that code with
+ * the count of the series.  The series doesn't have it: afs_rename()
+ * freezes the count around the look there (DREF-S1z), and this is why.
+ *
+ * P1 is afs_rename() as it is without the series: d_drop() takes
+ * ->d_lock, __d_drop() stores ->d_hash.pprev and, behind the smp_wmb()
+ * of write_seqcount_invalidate(), ->d_seq, and the lock is dropped.
+ * Then it reads the count.
+ *
+ * P0 is a walk that found the dentry in the hash and sampled ->d_seq:
+ * dget_not_dead(), which is a relaxed increment, and
+ * read_seqcount_retry(), which is smp_rmb() and a read of ->d_seq.
+ *
+ * Bad outcome: P1 sees its own two references and nothing else
+ * (1:r0=2), and P0's check of ->d_seq passes (0:r0=0, 0:r2=0).  The
+ * walk goes on with a reference that afs_rename() didn't count, and
+ * there is no silly rename for a file that somebody is opening.
+ *
+ * This is store buffering: P1 stores ->d_seq and then loads the count,
+ * P0 stores the count and then loads ->d_seq.  Nothing orders a store
+ * before a later load on either side: the unlock is a release, the
+ * increment is relaxed, and the smp_rmb() orders P0's two reads.  So
+ * the memory model allows it.
+ *
+ * With the lockref it can't happen.  The increment is a cmpxchg of the
+ * word that holds ->d_lock and only goes through while the lock is
+ * free: either in front of the lock of d_drop(), and then P1's load of
+ * the count, of the same word and behind the acquire of the lock, sees
+ * it, or behind the unlock, and then P0 sees the new ->d_seq
+ * (DREF-S1l).
+ *
+ * A full barrier on one side isn't enough (DREF-S1f, DREF-S1b), and
+ * the increment of the series has none.  A freeze around the look is:
+ * DREF-S1z, DREF-S1y.
+ *
+ * Code (fs/afs/dir.c at c12cdbbd335a):
+ *    2155   d_drop(new_dentry);
+ *    2159   if (d_count(new_dentry) > 2) {
+ * Code (fs/dcache.c at 3fa42b7d5018):
+ *     723   dentry->d_hash.pprev = NULL;
+ *     724   write_seqcount_invalidate(&dentry->d_seq);
+ * fs/namei.c:
+ *     880   if (unlikely(!dget_not_dead(path->dentry))) {
+ *     884   return !read_seqcount_retry(&path->dentry->d_seq, seq);
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(2);
+	hashed=1;
+	seq=0;
+}
+
+P0(atomic_t *cnt, int *seq)
+{
+	int r0;
+	int r1;
+	int r2;
+
+	rcu_read_lock();
+	r0 = READ_ONCE(*seq);
+	smp_rmb();
+	r1 = atomic_add_return_relaxed(1, cnt);
+	smp_rmb();
+	r2 = READ_ONCE(*seq);
+	rcu_read_unlock();
+}
+
+P1(atomic_t *cnt, int *hashed, int *seq, spinlock_t *dl)
+{
+	int r0;
+
+	spin_lock(dl);
+	WRITE_ONCE(*hashed, 0);
+	smp_wmb();
+	WRITE_ONCE(*seq, 2);
+	spin_unlock(dl);
+	r0 = atomic_read(cnt);
+}
+
+exists (1:r0=2 /\ 0:r0=0 /\ 0:r2=0)

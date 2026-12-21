@@ -1,0 +1,16 @@
+Test DREF-S1f-drop-look-walk-full Allowed
+States 6
+0:r0=0; 0:r2=0; 1:r0=2;
+0:r0=0; 0:r2=0; 1:r0=3;
+0:r0=0; 0:r2=2; 1:r0=2;
+0:r0=0; 0:r2=2; 1:r0=3;
+0:r0=2; 0:r2=2; 1:r0=2;
+0:r0=2; 0:r2=2; 1:r0=3;
+Ok
+Witnesses
+Positive: 1 Negative: 5
+Condition exists (1:r0=2 /\ 0:r0=0 /\ 0:r2=0)
+Observation DREF-S1f-drop-look-walk-full Sometimes 1 5
+Time DREF-S1f-drop-look-walk-full 0.02
+Hash=390931c1b2ce14ed82dc2794701abfab
+

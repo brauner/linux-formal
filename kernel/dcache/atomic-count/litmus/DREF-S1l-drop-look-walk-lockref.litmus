@@ -1,0 +1,51 @@
+C DREF-S1l-drop-look-walk-lockref
+
+(*
+ * Expected: Never
+ *
+ * DREF-S1 with the reference taken as the lockref took it, as far as
+ * the memory model can say it: the cmpxchg of the lockref only goes
+ * through while ->d_lock is free and writes the word that holds the
+ * lock, so it is written here as an increment inside a critical section
+ * of ->d_lock.  The memory model has no word with a lock in one half
+ * and a count in the other.
+ *
+ * Either P0's section comes first and P1, which takes the lock later,
+ * sees the increment, or P1's comes first and P0 sees the new ->d_seq.
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(2);
+	hashed=1;
+	seq=0;
+}
+
+P0(atomic_t *cnt, int *seq, spinlock_t *dl)
+{
+	int r0;
+	int r2;
+
+	rcu_read_lock();
+	r0 = READ_ONCE(*seq);
+	smp_rmb();
+	spin_lock(dl);
+	atomic_inc(cnt);
+	spin_unlock(dl);
+	smp_rmb();
+	r2 = READ_ONCE(*seq);
+	rcu_read_unlock();
+}
+
+P1(atomic_t *cnt, int *hashed, int *seq, spinlock_t *dl)
+{
+	int r0;
+
+	spin_lock(dl);
+	WRITE_ONCE(*hashed, 0);
+	smp_wmb();
+	WRITE_ONCE(*seq, 2);
+	spin_unlock(dl);
+	r0 = atomic_read(cnt);
+}
+
+exists (1:r0=2 /\ 0:r0=0 /\ 0:r2=0)

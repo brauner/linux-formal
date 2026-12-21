@@ -1,0 +1,56 @@
+C DREF-M3-move-target-dput
+
+(*
+ * Expected: Never
+ *
+ * DREF-R1 for the target of a rename: __d_move() unhashes it, the task
+ * that did the rename drops its reference, and somebody else who still
+ * held the target drops the last one.
+ *
+ * P1 is __d_move() with ->d_lock of the target held:
+ * write_seqcount_begin(), the store to ->d_hash.pprev and
+ * write_seqcount_end(); then the dput() of the target with
+ * atomic_long_dec_return_release().  P0 is the last dput() of
+ * DREF-R1.
+ *
+ * Bad outcome: P0 dropped the last reference (0:r0=0) after P1's
+ * (1:r0=1) and still found the target hashed (0:r1=1): it would keep a
+ * dentry that nobody can look up.
+ *
+ * Code (fs/dcache.c at 3fa42b7d5018):
+ *    3569   write_seqcount_begin_nested(&target->d_seq, DENTRY_D_LOCK_NESTED);
+ *    3581   target->d_hash.pprev = NULL;
+ *    3600   write_seqcount_end(&target->d_seq);
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(2);
+	hashed=1;
+	seq=0;
+}
+
+P0(atomic_t *cnt, int *hashed)
+{
+	int r0;
+	int r1;
+
+	r0 = atomic_dec_return_release(cnt);
+	smp_rmb();
+	r1 = READ_ONCE(*hashed);
+}
+
+P1(atomic_t *cnt, int *hashed, int *seq, spinlock_t *dl)
+{
+	int r0;
+
+	spin_lock(dl);
+	WRITE_ONCE(*seq, 1);
+	smp_wmb();
+	WRITE_ONCE(*hashed, 0);
+	smp_wmb();
+	WRITE_ONCE(*seq, 2);
+	spin_unlock(dl);
+	r0 = atomic_dec_return_release(cnt);
+}
+
+exists (1:r0=1 /\ 0:r0=0 /\ 0:r1=1)

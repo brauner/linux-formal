@@ -1,0 +1,35 @@
+C DREF-F6-freeze-store-buffering+rlx+none
+
+(*
+ * Expected: Sometimes
+ *
+ * DREF-F6 with the freeze as atomic_long_fetch_or_relaxed().
+ * DREF-F6 has no unfreeze.
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(1);
+	y=0;
+}
+
+P0(atomic_t *cnt, int *y)
+{
+	int r0;
+
+	WRITE_ONCE(*y, 1);
+	smp_mb();
+	r0 = atomic_read(cnt);
+}
+
+P1(atomic_t *cnt, int *y, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+
+	spin_lock(dl);
+	r0 = atomic_fetch_or_relaxed(-128, cnt);
+	r1 = READ_ONCE(*y);
+	spin_unlock(dl);
+}
+
+exists (0:r0=1 /\ 1:r1=0)

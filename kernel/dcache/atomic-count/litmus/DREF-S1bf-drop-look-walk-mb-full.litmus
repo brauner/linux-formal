@@ -1,0 +1,45 @@
+C DREF-S1bf-drop-look-walk-mb-full
+
+(*
+ * Expected: Never
+ *
+ * DREF-S1 with a full barrier on both sides: smp_mb() in P1 and a
+ * fully ordered increment in P0.  One of the two sees the other's
+ * store.
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(2);
+	hashed=1;
+	seq=0;
+}
+
+P0(atomic_t *cnt, int *seq)
+{
+	int r0;
+	int r1;
+	int r2;
+
+	rcu_read_lock();
+	r0 = READ_ONCE(*seq);
+	smp_rmb();
+	r1 = atomic_add_return(1, cnt);
+	smp_rmb();
+	r2 = READ_ONCE(*seq);
+	rcu_read_unlock();
+}
+
+P1(atomic_t *cnt, int *hashed, int *seq, spinlock_t *dl)
+{
+	int r0;
+
+	spin_lock(dl);
+	WRITE_ONCE(*hashed, 0);
+	smp_wmb();
+	WRITE_ONCE(*seq, 2);
+	spin_unlock(dl);
+	smp_mb();
+	r0 = atomic_read(cnt);
+}
+
+exists (1:r0=2 /\ 0:r0=0 /\ 0:r2=0)

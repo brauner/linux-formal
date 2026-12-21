@@ -1,0 +1,12 @@
+Test DREF-H1-dead-unhashed Allowed
+States 2
+0:r3=-9;
+0:r3=0;
+No
+Witnesses
+Positive: 0 Negative: 4
+Condition exists (0:r3=1)
+Observation DREF-H1-dead-unhashed Never 0 4
+Time DREF-H1-dead-unhashed 0.64
+Hash=45daadbe9a2a47fde61962445b0baa08
+

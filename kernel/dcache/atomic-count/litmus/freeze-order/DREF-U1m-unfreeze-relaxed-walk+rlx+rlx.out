@@ -1,0 +1,14 @@
+Test DREF-U1m-unfreeze-relaxed-walk+rlx+rlx Allowed
+States 4
+0:r0=0; 0:r4=0; 1:r0=1;
+0:r0=0; 0:r4=0; 1:r0=2;
+0:r0=0; 0:r4=1; 1:r0=1;
+0:r0=1; 0:r4=1; 1:r0=1;
+Ok
+Witnesses
+Positive: 2 Negative: 7
+Condition exists (1:r0=1 /\ 0:r0=0 /\ 0:r4=0)
+Observation DREF-U1m-unfreeze-relaxed-walk+rlx+rlx Sometimes 2 7
+Time DREF-U1m-unfreeze-relaxed-walk+rlx+rlx 0.31
+Hash=c5a8b407ead003346ef9743f116a270e
+

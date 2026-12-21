@@ -1,0 +1,47 @@
+C DREF-D1w-discard-drop-no-wmb
+
+(*
+ * Expected: Never
+ *
+ * DREF-D1 without the smp_wmb() of write_seqcount_invalidate().  What is
+ * left between the store that takes the dentry off the hash and the
+ * decrement is the unlock of ->d_lock and the lock that
+ * d_make_discardable() takes, and the decrement is a release: it is
+ * inside a critical section of the lock that the store was under, and
+ * it orders the store before it.  DREF-D1wx is without the release.
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(2);
+	flags=7;
+	hashed=1;
+	seq=0;
+}
+
+P0(atomic_t *cnt, int *flags, int *hashed)
+{
+	int r0;
+	int r1;
+	int r2;
+
+	r0 = atomic_dec_return_release(cnt);
+	smp_rmb();
+	r1 = READ_ONCE(*flags);
+	r2 = READ_ONCE(*hashed);
+}
+
+P1(atomic_t *cnt, int *flags, int *hashed, int *seq, spinlock_t *dl)
+{
+	int r0;
+
+	spin_lock(dl);
+	WRITE_ONCE(*hashed, 0);
+	WRITE_ONCE(*seq, 2);
+	spin_unlock(dl);
+	spin_lock(dl);
+	WRITE_ONCE(*flags, 3);
+	r0 = atomic_dec_return_release(cnt);
+	spin_unlock(dl);
+}
+
+exists (1:r0=1 /\ 0:r0=0 /\ 0:r2=1)

@@ -1,0 +1,44 @@
+C DREF-S1f-drop-look-walk-full
+
+(*
+ * Expected: Sometimes
+ *
+ * DREF-S1 with atomic_long_add_negative(), fully ordered, as the series
+ * had it at first: P0's side is closed, P1's isn't.  Nothing orders
+ * P1's store to ->d_seq before its load of the count.
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(2);
+	hashed=1;
+	seq=0;
+}
+
+P0(atomic_t *cnt, int *seq)
+{
+	int r0;
+	int r1;
+	int r2;
+
+	rcu_read_lock();
+	r0 = READ_ONCE(*seq);
+	smp_rmb();
+	r1 = atomic_add_return(1, cnt);
+	smp_rmb();
+	r2 = READ_ONCE(*seq);
+	rcu_read_unlock();
+}
+
+P1(atomic_t *cnt, int *hashed, int *seq, spinlock_t *dl)
+{
+	int r0;
+
+	spin_lock(dl);
+	WRITE_ONCE(*hashed, 0);
+	smp_wmb();
+	WRITE_ONCE(*seq, 2);
+	spin_unlock(dl);
+	r0 = atomic_read(cnt);
+}
+
+exists (1:r0=2 /\ 0:r0=0 /\ 0:r2=0)

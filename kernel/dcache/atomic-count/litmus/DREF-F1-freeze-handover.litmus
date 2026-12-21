@@ -1,0 +1,72 @@
+C DREF-F1-freeze-handover
+
+(*
+ * Expected: Never
+ *
+ * What a task did to the dentry before it dropped its reference, for a
+ * freezer that finds the count without that reference.
+ *
+ * P0 holds the last reference.  It changes something that belongs to
+ * the dentry without ->d_lock (y: something that hangs off ->d_fsdata,
+ * say) and drops its reference with atomic_long_dec_return_release().
+ * The dentry is on the LRU and referenced, so retain_dentry() has
+ * nothing to do and P0 never takes ->d_lock.
+ *
+ * P1 is a shrinker: ->d_lock, lock_for_kill() with
+ * d_count_freeze_if_zero(), which finds the count at zero (1:r0=0),
+ * d_mark_dead(), and then it reads what P0 changed, in ->d_prune() or
+ * ->d_release() for example.
+ *
+ * Bad outcome: P1 kills the dentry because of P0's decrement and reads
+ * y as it was before P0's store (1:r1=0).
+ *
+ * The release of the decrement orders the store before it.  That P1's
+ * read comes behind its read of the count is the other half, and the
+ * freeze gives it: it is fully ordered.  With the lockref ->d_lock gave
+ * it: P1 took the lock behind P0's cmpxchg of the word that holds it.
+ * That cmpxchg is relaxed in mainline, so there the store wasn't
+ * ordered before it (DREF-F1x).
+ *
+ * fs/dcache.c reads nothing behind a freeze that somebody changes
+ * without ->d_lock: all of it is under ->d_lock on both sides
+ * (DREF-F1l).  This is about what a filesystem keeps in a dentry and
+ * looks at when the dentry dies.  d_delete() is the same with a count
+ * of one.
+ *
+ * Code (fs/dcache.c at 3fa42b7d5018):
+ *    1186   count = atomic_long_dec_return_release(&dentry->__d_count);
+ *     474   count = atomic_long_fetch_or(D_COUNT_FROZEN, &dentry->__d_count);
+ *    1001   d_mark_dead(dentry);
+ *    1008   dentry->d_op->d_prune(dentry);
+ *    1022   dentry->d_op->d_release(dentry);
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(1);
+	y=0;
+	1:r1=-9;
+}
+
+P0(atomic_t *cnt, int *y)
+{
+	int r0;
+
+	WRITE_ONCE(*y, 1);
+	r0 = atomic_dec_return_release(cnt);
+}
+
+P1(atomic_t *cnt, int *y, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+
+	spin_lock(dl);
+	r0 = atomic_fetch_or(-128, cnt);
+	if (r0 == 0) {
+		atomic_set(cnt, -48);
+		r1 = READ_ONCE(*y);
+	}
+	spin_unlock(dl);
+}
+
+exists (1:r0=0 /\ 1:r1=0)

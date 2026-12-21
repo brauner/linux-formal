@@ -1,0 +1,14 @@
+Test DREF-L2-locked-dec-freeze Allowed
+States 4
+0:r0=-128; 1:r0=1;
+0:r0=0; 1:r0=0;
+0:r0=0; 1:r0=1;
+0:r0=1; 1:r0=0;
+No
+Witnesses
+Positive: 0 Negative: 4
+Condition exists (0:r0=1 /\ 1:r0=1)
+Observation DREF-L2-locked-dec-freeze Never 0 4
+Time DREF-L2-locked-dec-freeze 0.06
+Hash=21782bbbf042bf99f4026696bf6ad144
+

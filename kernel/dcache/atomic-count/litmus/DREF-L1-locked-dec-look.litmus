@@ -1,0 +1,55 @@
+C DREF-L1-locked-dec-look
+
+(*
+ * Expected: Never
+ *
+ * A reference that is dropped with ->d_lock held and without a look at
+ * the result, against the last dput() without the lock.
+ *
+ * P1 is dentry_kill() when the last child of a directory goes:
+ * d_del_child() drops the reference the parent holds for having
+ * children with atomic_long_dec(), under the parent's ->d_lock, and
+ * then d_idle(parent) decides whether finish_dput() looks at the
+ * parent.  select_collect_umount() has the same shape: atomic_long_dec()
+ * of a persistent dentry and then d_count() in select_collect().
+ *
+ * P0 is fast_dput() of the same dentry: atomic_long_dec_return_release().
+ *
+ * Two references, both dropped.  Bad: neither of the two sees the count
+ * at zero (0:r0=1 and 1:r0=1), and the dentry stays idle with nobody
+ * looking at it.
+ *
+ * The decrement of P1 has no ordering, the release of P0 orders nothing
+ * here, and the look is a plain load.  They are on the one word that P0
+ * decrements, so what P1 reads is its own decrement or something later.
+ *
+ * Code (fs/dcache.c at 3fa42b7d5018):
+ *     822   atomic_long_dec(&parent->__d_count);
+ *    1037   if (parent && !d_idle(parent)) {
+ *    1928   atomic_long_dec(&dentry->__d_count);
+ *    1909   if (!d_count(dentry)) {
+ *    1186   count = atomic_long_dec_return_release(&dentry->__d_count);
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(2);
+}
+
+P0(atomic_t *cnt)
+{
+	int r0;
+
+	r0 = atomic_dec_return_release(cnt);
+}
+
+P1(atomic_t *cnt, spinlock_t *dl)
+{
+	int r0;
+
+	spin_lock(dl);
+	atomic_dec(cnt);
+	r0 = atomic_read(cnt);
+	spin_unlock(dl);
+}
+
+exists (0:r0=1 /\ 1:r0=1)

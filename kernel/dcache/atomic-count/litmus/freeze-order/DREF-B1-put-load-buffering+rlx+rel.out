@@ -1,0 +1,12 @@
+Test DREF-B1-put-load-buffering+rlx+rel Allowed
+States 2
+0:r0=1; 1:r0=1;
+0:r0=1; 1:r0=2;
+No
+Witnesses
+Positive: 0 Negative: 3
+Condition exists (1:r0=1 /\ 0:r0=0)
+Observation DREF-B1-put-load-buffering+rlx+rel Never 0 3
+Time DREF-B1-put-load-buffering+rlx+rel 0.03
+Hash=53f6c24f19eb89d12197d5cfc9edc327
+

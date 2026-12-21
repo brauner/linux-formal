@@ -1,0 +1,14 @@
+Test DREF-F6-freeze-store-buffering+rlx+none Allowed
+States 4
+0:r0=-127; 1:r1=0;
+0:r0=-127; 1:r1=1;
+0:r0=1; 1:r1=0;
+0:r0=1; 1:r1=1;
+Ok
+Witnesses
+Positive: 1 Negative: 3
+Condition exists (0:r0=1 /\ 1:r1=0)
+Observation DREF-F6-freeze-store-buffering+rlx+none Sometimes 1 3
+Time DREF-F6-freeze-store-buffering+rlx+none 0.01
+Hash=9f80af821ce9688c1896081ce041d069
+

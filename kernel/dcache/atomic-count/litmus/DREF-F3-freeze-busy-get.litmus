@@ -1,0 +1,69 @@
+C DREF-F3-freeze-busy-get
+
+(*
+ * Expected: Never
+ *
+ * lock_for_kill() finds the dentry busy and unfreezes, against a get.
+ *
+ * P1 has ->d_lock: d_count_freeze_if_zero() freezes the count, finds a
+ * reference, unfreezes and says no.  P0 is dget_not_dead() of a walk:
+ * the relaxed increment, and for a negative result the second look of
+ * dget_not_dead_slowpath() and then ->d_lock.
+ *
+ * Bad outcomes: the count doesn't end at two (the increment or the
+ * reference is lost, or the count is left frozen), or P0 takes ->d_lock
+ * and finds the count frozen or without its increment.
+ *
+ * No ordering is involved.  The freeze, the unfreeze and the increment
+ * are read-modify-writes of one word, and P0 only takes the lock
+ * because of what its increment read.  d_count_freeze_if_one() is the
+ * same for a dentry that somebody else holds, with one reference more.
+ *
+ * Code (fs/dcache.c at 3fa42b7d5018):
+ *     917   if (unlikely(!d_count_freeze_if_zero(dentry))) {
+ *     474   count = atomic_long_fetch_or(D_COUNT_FROZEN, &dentry->__d_count);
+ *     477   if (count > 0)
+ *     478   d_count_unfreeze(dentry);
+ *     514   if (atomic_long_read(&dentry->__d_count) >= 0)
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(1);
+	0:r1=-9;
+	0:r2=-9;
+	1:r1=-9;
+}
+
+P0(atomic_t *cnt, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+	int r2;
+
+	rcu_read_lock();
+	r0 = atomic_add_return_relaxed(1, cnt);
+	if (r0 != 2) {
+		r1 = atomic_read(cnt);
+		if (r1 != 2) {
+			spin_lock(dl);
+			r2 = atomic_read(cnt);
+			spin_unlock(dl);
+		}
+	}
+	rcu_read_unlock();
+}
+
+P1(atomic_t *cnt, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+
+	spin_lock(dl);
+	r0 = atomic_fetch_or(-128, cnt);
+	if (r0 != 0) {
+		r1 = atomic_fetch_andnot(-128, cnt);
+	}
+	spin_unlock(dl);
+}
+
+exists (cnt=1 \/ cnt=0 \/ cnt=3 \/ cnt=-126 \/ cnt=-127 \/ cnt=-128 \/ 0:r1=1 \/ 0:r2=1 \/ 0:r2=-126 \/ 0:r2=-127)

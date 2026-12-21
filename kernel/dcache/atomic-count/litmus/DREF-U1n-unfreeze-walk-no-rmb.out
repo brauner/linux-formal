@@ -1,0 +1,14 @@
+Test DREF-U1n-unfreeze-walk-no-rmb Allowed
+States 4
+0:r0=0; 0:r4=0; 1:r0=1;
+0:r0=0; 0:r4=0; 1:r0=2;
+0:r0=0; 0:r4=1; 1:r0=1;
+0:r0=1; 0:r4=1; 1:r0=1;
+Ok
+Witnesses
+Positive: 2 Negative: 7
+Condition exists (1:r0=1 /\ 0:r0=0 /\ 0:r4=0)
+Observation DREF-U1n-unfreeze-walk-no-rmb Sometimes 2 7
+Time DREF-U1n-unfreeze-walk-no-rmb 0.31
+Hash=90280fdf0fdf4e12cff73b606f47147d
+

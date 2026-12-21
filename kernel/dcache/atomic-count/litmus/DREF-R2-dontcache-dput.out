@@ -1,0 +1,13 @@
+Test DREF-R2-dontcache-dput Allowed
+States 3
+0:r0=0; 0:r1=11; 1:r0=1;
+0:r0=1; 0:r1=3; 1:r0=0;
+0:r0=1; 0:r1=11; 1:r0=0;
+No
+Witnesses
+Positive: 0 Negative: 3
+Condition exists (1:r0=1 /\ 0:r0=0 /\ 0:r1=3)
+Observation DREF-R2-dontcache-dput Never 0 3
+Time DREF-R2-dontcache-dput 0.01
+Hash=9e73f39f7eb04993239c761da63db0f1
+

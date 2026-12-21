@@ -1,0 +1,17 @@
+Test DREF-D2o-discard-flags-freeze+acq+mb Allowed
+States 7
+0:r0=-128; 0:r1=3; 1:r0=1;
+0:r0=-128; 0:r1=7; 1:r0=1;
+0:r0=0; 0:r1=3; 1:r0=0;
+0:r0=0; 0:r1=3; 1:r0=1;
+0:r0=0; 0:r1=7; 1:r0=0;
+0:r0=1; 0:r1=3; 1:r0=0;
+0:r0=1; 0:r1=7; 1:r0=0;
+No
+Witnesses
+Positive: 0 Negative: 7
+Condition exists (1:r0=1 /\ 0:r0=0 /\ 0:r1=7)
+Observation DREF-D2o-discard-flags-freeze+acq+mb Never 0 7
+Time DREF-D2o-discard-flags-freeze+acq+mb 0.21
+Hash=8b43eadc49e228c6e20d4ab04a0d802f
+

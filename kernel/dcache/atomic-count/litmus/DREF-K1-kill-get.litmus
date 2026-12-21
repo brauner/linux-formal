@@ -1,0 +1,89 @@
+C DREF-K1-kill-get
+
+(*
+ * Expected: Never
+ *
+ * The kill against dget_not_dead() and its slowpath, as the series has
+ * them from b20c5c5b2183 on.
+ *
+ * P1 is lock_for_kill() and dentry_kill() with ->d_lock held:
+ * d_count_freeze_if_zero() is atomic_long_fetch_or() of D_COUNT_FROZEN; if
+ * that returns zero d_mark_dead() stores D_COUNT_DEAD with a plain
+ * atomic_long_set(), else the count is unfrozen.
+ *
+ * P0 is a path walk in RCU mode: atomic_long_add_negative_relaxed(1)
+ * (atomic_add_return_relaxed() here, the same operation with the value
+ * the conditions need).  A result that isn't negative is a reference
+ * (0:r0=1).  Else dget_not_dead_slowpath(): a count that isn't negative
+ * anymore is a reference too (0:r1=1); else it takes ->d_lock and reads
+ * the count again; a dead one is put back to D_COUNT_DEAD and the get
+ * fails.
+ *
+ * Bad outcomes, all with the dentry killed (1:r0=0): P0 has a reference
+ * (0:r0=1, 0:r1=1, 0:r2=1), or it sees the count frozen with ->d_lock
+ * held (0:r2=-127, the VFS_WARN_ON_ONCE()), or the count doesn't end up
+ * as D_COUNT_DEAD: P0's increment survives the kill (cnt=-127, cnt=-47).
+ *
+ * No ordering is involved.  P0's increment and P1's fetch_or are
+ * read-modify-writes of one word, the plain store of D_COUNT_DEAD can't
+ * come between the two halves of P0's increment, P0's second look can't
+ * be older than its own increment, and what the waiter reads under
+ * ->d_lock is ordered after that store by the lock.
+ *
+ * Code (fs/dcache.c at 3fa42b7d5018):
+ *     474   count = atomic_long_fetch_or(D_COUNT_FROZEN, &dentry->__d_count);
+ *     490   atomic_long_set(&dentry->__d_count, D_COUNT_DEAD);
+ *     514   if (atomic_long_read(&dentry->__d_count) >= 0)
+ *     517   spin_lock(&dentry->d_lock);
+ *     518   count = atomic_long_read(&dentry->__d_count);
+ *     527   atomic_long_set(&dentry->__d_count, D_COUNT_DEAD);
+ *     536   return count >= 0;
+ * include/linux/dcache.h:
+ *     625   if (likely(!atomic_long_add_negative_relaxed(1, &dentry->__d_count)))
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(0);
+	0:r1=-9;
+	0:r2=-9;
+	1:r1=-9;
+}
+
+P0(atomic_t *cnt, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+	int r2;
+
+	rcu_read_lock();
+	r0 = atomic_add_return_relaxed(1, cnt);
+	if (r0 != 1) {
+		r1 = atomic_read(cnt);
+		if (r1 != 1) {
+			spin_lock(dl);
+			r2 = atomic_read(cnt);
+			if (r2 != 1) {
+				atomic_set(cnt, -48);
+			}
+			spin_unlock(dl);
+		}
+	}
+	rcu_read_unlock();
+}
+
+P1(atomic_t *cnt, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+
+	spin_lock(dl);
+	r0 = atomic_fetch_or(-128, cnt);
+	if (r0 == 0) {
+		atomic_set(cnt, -48);
+	} else {
+		r1 = atomic_fetch_andnot(-128, cnt);
+	}
+	spin_unlock(dl);
+}
+
+exists (1:r0=0 /\ (0:r0=1 \/ 0:r1=1 \/ 0:r1=0 \/ 0:r2=-127 \/ 0:r2=-128 \/ 0:r2=0 \/ 0:r2=1 \/ cnt=-127 \/ cnt=-128 \/ cnt=-47))

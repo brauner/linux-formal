@@ -1,0 +1,11 @@
+Test DREF-P1-put-rcu-free+rlx+none Allowed
+States 1
+0:r1=3;
+No
+Witnesses
+Positive: 0 Negative: 1
+Condition exists (0:r1=99)
+Observation DREF-P1-put-rcu-free+rlx+none Never 0 1
+Time DREF-P1-put-rcu-free+rlx+none 0.01
+Hash=ef11c05582da8d26c029fc135a580cd5
+

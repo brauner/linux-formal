@@ -1,0 +1,17 @@
+Test DREF-F4-kill-dance-get+mb+rel Allowed
+States 7
+0:r0=-127; 0:r1=-127; 0:r2=-48; 1:r0=0; 1:r2=0; [cnt]=4294967248;
+0:r0=-127; 0:r1=-127; 0:r2=1; 1:r0=0; 1:r2=1; [cnt]=1;
+0:r0=-127; 0:r1=-48; 0:r2=-48; 1:r0=0; 1:r2=0; [cnt]=4294967248;
+0:r0=-127; 0:r1=1; 0:r2=-9; 1:r0=0; 1:r2=1; [cnt]=1;
+0:r0=-47; 0:r1=-47; 0:r2=-47; 1:r0=0; 1:r2=0; [cnt]=4294967248;
+0:r0=1; 0:r1=-9; 0:r2=-9; 1:r0=0; 1:r2=1; [cnt]=1;
+0:r0=1; 0:r1=-9; 0:r2=-9; 1:r0=1; 1:r2=-9; [cnt]=1;
+No
+Witnesses
+Positive: 0 Negative: 10
+Condition exists (1:r2=0 /\ (0:r0=1 \/ 0:r1=1 \/ 0:r2=1 \/ 0:r2=0 \/ [cnt]=-47 \/ [cnt]=-127 \/ [cnt]=-128 \/ [cnt]=0 \/ [cnt]=1) \/ 1:r2=1 /\ ([cnt]=-48 \/ [cnt]=-47 \/ [cnt]=0 \/ [cnt]=-127 \/ [cnt]=-128) \/ 1:r0=1 /\ ([cnt]=-48 \/ [cnt]=-47 \/ [cnt]=0 \/ [cnt]=-127 \/ [cnt]=-128) \/ 0:r2=-127 \/ 0:r2=-128)
+Observation DREF-F4-kill-dance-get+mb+rel Never 0 10
+Time DREF-F4-kill-dance-get+mb+rel 178.45
+Hash=def7bdff6b59a12ee6e182db0cf969ad
+

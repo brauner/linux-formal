@@ -1,0 +1,13 @@
+Test DREF-F9-unfreeze-store-buffering Allowed
+States 3
+0:r0=-127; 1:r2=1;
+0:r0=1; 1:r2=0;
+0:r0=1; 1:r2=1;
+No
+Witnesses
+Positive: 0 Negative: 4
+Condition exists (0:r0=-127 /\ 1:r2=0)
+Observation DREF-F9-unfreeze-store-buffering Never 0 4
+Time DREF-F9-unfreeze-store-buffering 0.02
+Hash=178094d0c0afa7d2960302f6692202ff
+

@@ -1,0 +1,67 @@
+C DREF-R1-drop-dput
+
+(*
+ * Expected: Never
+ *
+ * A holder takes the dentry off the hash and drops its reference, and
+ * somebody else drops the last one: d_drop() and dput(), or
+ * d_invalidate() and dput(), against dput().
+ *
+ * P1 is d_drop() with ->d_lock held, __d_drop(): the store to
+ * ->d_hash.pprev, then write_seqcount_invalidate(), which is smp_wmb()
+ * and a store to ->d_seq.  After the unlock it drops its reference with
+ * fast_dput(): atomic_long_dec_return_release(), and one reference is
+ * left.
+ *
+ * P0 is the last dput(): atomic_long_dec_return_release() reaches zero
+ * and retain_dentry(dentry, false) reads d_unhashed() after its
+ * smp_rmb().
+ *
+ * Bad outcome: P1's decrement left one reference (1:r0=1), P0's dropped
+ * it (0:r0=0), and P0 still found the dentry hashed (0:r1=1).
+ *
+ * With the lockref this was ordered by the word itself: the unlock and
+ * the decrement of P1 were two writes of the word that P0's cmpxchg
+ * reads.  With the count in a word of its own the release ordering of
+ * P1's decrement does it: the store is in front of it.  So does the
+ * smp_wmb() of write_seqcount_invalidate() right behind the store, which
+ * is there for the readers of ->d_seq.  DREF-R1w is without the
+ * smp_wmb(), DREF-R1wx without it and with a relaxed decrement.
+ *
+ * Code (fs/dcache.c at 3fa42b7d5018):
+ *     723   dentry->d_hash.pprev = NULL;
+ *     724   write_seqcount_invalidate(&dentry->d_seq);
+ *    1186   count = atomic_long_dec_return_release(&dentry->__d_count);
+ *    1065   smp_rmb();
+ *    1069   if (unlikely(d_unhashed(dentry)))
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(2);
+	hashed=1;
+	seq=0;
+}
+
+P0(atomic_t *cnt, int *hashed)
+{
+	int r0;
+	int r1;
+
+	r0 = atomic_dec_return_release(cnt);
+	smp_rmb();
+	r1 = READ_ONCE(*hashed);
+}
+
+P1(atomic_t *cnt, int *hashed, int *seq, spinlock_t *dl)
+{
+	int r0;
+
+	spin_lock(dl);
+	WRITE_ONCE(*hashed, 0);
+	smp_wmb();
+	WRITE_ONCE(*seq, 2);
+	spin_unlock(dl);
+	r0 = atomic_dec_return_release(cnt);
+}
+
+exists (1:r0=1 /\ 0:r0=0 /\ 0:r1=1)

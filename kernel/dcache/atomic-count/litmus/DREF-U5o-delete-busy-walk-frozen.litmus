@@ -1,0 +1,59 @@
+C DREF-U5o-delete-busy-walk-frozen
+
+(*
+ * Expected: Never
+ *
+ * DREF-U5 with __d_drop() under the frozen count, as d_delete() had it
+ * before d_count_freeze_if_one(): freeze, __d_drop(), unfreeze.  The
+ * store to ->d_seq is in front of the fully ordered unfreeze then, and
+ * a walk that read the count that the unfreeze wrote sees it, as in
+ * DREF-U1.
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(2);
+	seq=0;
+	0:r2=-9;
+	0:r3=-9;
+}
+
+P0(atomic_t *cnt, int *seq, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+	int r2;
+	int r3;
+	int r4;
+
+	rcu_read_lock();
+	r0 = READ_ONCE(*seq);
+	smp_rmb();
+	r1 = atomic_add_return_relaxed(1, cnt);
+	if (r1 != 3) {
+		r2 = atomic_read(cnt);
+		if (r2 != 3) {
+			spin_lock(dl);
+			r3 = atomic_read(cnt);
+			spin_unlock(dl);
+		}
+	}
+	smp_rmb();
+	r4 = READ_ONCE(*seq);
+	rcu_read_unlock();
+}
+
+P1(atomic_t *cnt, int *seq, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+
+	spin_lock(dl);
+	r0 = atomic_fetch_or(-128, cnt);
+	if (r0 != 1) {
+		WRITE_ONCE(*seq, 2);
+	}
+	r1 = atomic_fetch_andnot(-128, cnt);
+	spin_unlock(dl);
+}
+
+exists (1:r0=2 /\ 0:r0=0 /\ 0:r4=0)

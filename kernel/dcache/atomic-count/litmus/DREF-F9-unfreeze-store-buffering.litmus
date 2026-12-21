@@ -1,0 +1,45 @@
+C DREF-F9-unfreeze-store-buffering
+
+(*
+ * Expected: Never
+ *
+ * What the full ordering of the unfreeze forbids and a release doesn't:
+ * store buffering.  Nothing in the kernel has this shape.
+ *
+ * P0 stores something, has a full barrier and looks at the count
+ * without ->d_lock.  P1 freezes, unfreezes and then reads what P0
+ * stored.  Bad outcome: P0 finds the count still frozen (0:r0=-127) and
+ * P1, behind its unfreeze, doesn't see the store (1:r2=0).
+ *
+ * A release orders what is in front of the unfreeze, not what comes
+ * behind it.
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(1);
+	y=0;
+}
+
+P0(atomic_t *cnt, int *y)
+{
+	int r0;
+
+	WRITE_ONCE(*y, 1);
+	smp_mb();
+	r0 = atomic_read(cnt);
+}
+
+P1(atomic_t *cnt, int *y, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+	int r2;
+
+	spin_lock(dl);
+	r0 = atomic_fetch_or(-128, cnt);
+	r1 = atomic_fetch_andnot(-128, cnt);
+	r2 = READ_ONCE(*y);
+	spin_unlock(dl);
+}
+
+exists (0:r0=-127 /\ 1:r2=0)

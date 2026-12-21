@@ -1,0 +1,63 @@
+C DREF-M2-move-unlazy-next
+
+(*
+ * Expected: Never
+ *
+ * DREF-M1 for the path walk: try_to_unlazy_next() takes a reference to
+ * the directory it stands in, then one to the child it found there, and
+ * checks ->d_seq of the child.  The rename takes that child, the last
+ * one, out of the directory.
+ *
+ * P0 has the ->d_seq and the ->d_parent of the child from
+ * __d_lookup_rcu(), then dget_not_dead() of the directory (pcnt),
+ * dget_not_dead() of the child (ccnt) and read_seqcount_retry() of the
+ * child.  P1 is the rename of DREF-M1.
+ *
+ * Bad outcome: the reference to the directory came after the decrement
+ * of the rename (0:r2=2) and the walk saw nothing of the rename (0:r0=0
+ * and 0:r4=0).  The child's ->d_seq is checked behind both increments,
+ * so it covers the one of the parent as well.
+ *
+ * Code (fs/namei.c at 3fa42b7d5018):
+ *    1001   if (unlikely(!dget_not_dead(nd->path.dentry)))
+ *    1011   if (unlikely(!dget_not_dead(dentry)))
+ *    1013   if (read_seqcount_retry(&dentry->d_seq, nd->next_seq))
+ *)
+
+{
+	atomic_t pcnt = ATOMIC_INIT(2);
+	seq=0;
+	par=1;
+	atomic_t ccnt = ATOMIC_INIT(1);
+}
+
+P0(atomic_t *pcnt, atomic_t *ccnt, int *seq, int *par)
+{
+	int r0;
+	int r1;
+	int r2;
+	int r3;
+	int r4;
+
+	r0 = READ_ONCE(*seq);
+	smp_rmb();
+	r1 = READ_ONCE(*par);
+	r2 = atomic_add_return_relaxed(1, pcnt);
+	r3 = atomic_add_return_relaxed(1, ccnt);
+	smp_rmb();
+	r4 = READ_ONCE(*seq);
+}
+
+P1(atomic_t *pcnt, int *seq, int *par, spinlock_t *pl)
+{
+	spin_lock(pl);
+	WRITE_ONCE(*seq, 1);
+	smp_wmb();
+	WRITE_ONCE(*par, 2);
+	atomic_dec(pcnt);
+	smp_wmb();
+	WRITE_ONCE(*seq, 2);
+	spin_unlock(pl);
+}
+
+exists (0:r0=0 /\ 0:r2=2 /\ 0:r4=0)

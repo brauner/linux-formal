@@ -1,0 +1,41 @@
+C DREF-F1-freeze-handover+acq+none
+
+(*
+ * Expected: Never
+ *
+ * DREF-F1 with the freeze as atomic_long_fetch_or_acquire().
+ * DREF-F1 has no unfreeze.
+ *
+ * The acquire orders P1's read of y behind its read of the count, which is
+ * all that DREF-F1 needs of the freeze.
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(1);
+	y=0;
+	1:r1=-9;
+}
+
+P0(atomic_t *cnt, int *y)
+{
+	int r0;
+
+	WRITE_ONCE(*y, 1);
+	r0 = atomic_dec_return_release(cnt);
+}
+
+P1(atomic_t *cnt, int *y, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+
+	spin_lock(dl);
+	r0 = atomic_fetch_or_acquire(-128, cnt);
+	if (r0 == 0) {
+		atomic_set(cnt, -48);
+		r1 = READ_ONCE(*y);
+	}
+	spin_unlock(dl);
+}
+
+exists (1:r0=0 /\ 1:r1=0)

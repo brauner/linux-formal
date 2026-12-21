@@ -1,0 +1,14 @@
+Test DREF-K1f-kill-get-full+acq+rel Allowed
+States 4
+0:r0=-127; 0:r1=-127; 0:r2=-48; 1:r0=0; [cnt]=4294967248;
+0:r0=-127; 0:r1=-48; 0:r2=-48; 1:r0=0; [cnt]=4294967248;
+0:r0=-47; 0:r1=-47; 0:r2=-47; 1:r0=0; [cnt]=4294967248;
+0:r0=1; 0:r1=-9; 0:r2=-9; 1:r0=1; [cnt]=1;
+No
+Witnesses
+Positive: 0 Negative: 4
+Condition exists (1:r0=0 /\ (0:r0=1 \/ 0:r1=1 \/ 0:r1=0 \/ 0:r2=-127 \/ 0:r2=-128 \/ 0:r2=0 \/ 0:r2=1 \/ [cnt]=-127 \/ [cnt]=-128 \/ [cnt]=-47))
+Observation DREF-K1f-kill-get-full+acq+rel Never 0 4
+Time DREF-K1f-kill-get-full+acq+rel 1.23
+Hash=1e9ea962c7522fd4e4e2ba5af013021b
+

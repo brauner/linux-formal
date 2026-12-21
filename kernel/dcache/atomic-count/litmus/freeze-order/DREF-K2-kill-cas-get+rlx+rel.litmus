@@ -1,0 +1,53 @@
+C DREF-K2-kill-cas-get+rlx+rel
+
+(*
+ * Expected: Never
+ *
+ * DREF-K2 with the freeze as atomic_long_fetch_or_relaxed() and the
+ * unfreeze as atomic_long_fetch_andnot_release().
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(0);
+	0:r1=-9;
+	0:r2=-9;
+	1:r1=-9;
+}
+
+P0(atomic_t *cnt, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+	int r2;
+
+	rcu_read_lock();
+	r0 = atomic_read(cnt);
+	if (r0 == 0) {
+		r1 = atomic_cmpxchg_relaxed(cnt, 0, 1);
+	} else {
+		spin_lock(dl);
+		r2 = atomic_read(cnt);
+		if (r2 == 0) {
+			atomic_inc(cnt);
+		}
+		spin_unlock(dl);
+	}
+	rcu_read_unlock();
+}
+
+P1(atomic_t *cnt, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+
+	spin_lock(dl);
+	r0 = atomic_fetch_or_relaxed(-128, cnt);
+	if (r0 == 0) {
+		atomic_set(cnt, -48);
+	} else {
+		r1 = atomic_fetch_andnot_release(-128, cnt);
+	}
+	spin_unlock(dl);
+}
+
+exists (1:r0=0 /\ (0:r1=0 \/ 0:r2=-128 \/ 0:r2=0 \/ cnt=1 \/ cnt=0 \/ cnt=-128 \/ cnt=-47))

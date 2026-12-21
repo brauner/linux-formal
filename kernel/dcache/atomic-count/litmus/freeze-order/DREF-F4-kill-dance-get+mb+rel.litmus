@@ -1,0 +1,63 @@
+C DREF-F4-kill-dance-get+mb+rel
+
+(*
+ * Expected: Never
+ *
+ * DREF-F4 with the unfreeze as atomic_long_fetch_andnot_release().
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(0);
+	0:r1=-9;
+	0:r2=-9;
+	1:r1=-9;
+	1:r2=-9;
+	1:r3=-9;
+}
+
+P0(atomic_t *cnt, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+	int r2;
+
+	rcu_read_lock();
+	r0 = atomic_add_return_relaxed(1, cnt);
+	if (r0 != 1) {
+		r1 = atomic_read(cnt);
+		if (r1 != 1) {
+			spin_lock(dl);
+			r2 = atomic_read(cnt);
+			if (r2 != 1) {
+				atomic_set(cnt, -48);
+			}
+			spin_unlock(dl);
+		}
+	}
+	rcu_read_unlock();
+}
+
+P1(atomic_t *cnt, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+	int r2;
+	int r3;
+
+	spin_lock(dl);
+	r0 = atomic_fetch_or(-128, cnt);
+	r1 = atomic_fetch_andnot_release(-128, cnt);
+	spin_unlock(dl);
+	if (r0 == 0) {
+		spin_lock(dl);
+		r2 = atomic_fetch_or(-128, cnt);
+		if (r2 == 0) {
+			atomic_set(cnt, -48);
+		} else {
+			r3 = atomic_fetch_andnot_release(-128, cnt);
+		}
+		spin_unlock(dl);
+	}
+}
+
+exists ((1:r2=0 /\ (0:r0=1 \/ 0:r1=1 \/ 0:r2=1 \/ 0:r2=0 \/ cnt=-47 \/ cnt=-127 \/ cnt=-128 \/ cnt=0 \/ cnt=1)) \/ (1:r2=1 /\ (cnt=-48 \/ cnt=-47 \/ cnt=0 \/ cnt=-127 \/ cnt=-128)) \/ (1:r0=1 /\ (cnt=-48 \/ cnt=-47 \/ cnt=0 \/ cnt=-127 \/ cnt=-128)) \/ 0:r2=-127 \/ 0:r2=-128)

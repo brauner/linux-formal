@@ -1,0 +1,14 @@
+Test DREF-A1a-shrink-list-freeze-acquire+mb+rel Allowed
+States 4
+0:r0=-128; 0:r1=0; 1:r0=1;
+0:r0=0; 0:r1=0; 1:r0=0;
+0:r0=0; 0:r1=0; 1:r0=1;
+0:r0=0; 0:r1=3; 1:r0=0;
+No
+Witnesses
+Positive: 0 Negative: 4
+Condition exists (1:r0=1 /\ 0:r0=0 /\ 0:r1=3)
+Observation DREF-A1a-shrink-list-freeze-acquire+mb+rel Never 0 4
+Time DREF-A1a-shrink-list-freeze-acquire+mb+rel 0.03
+Hash=5507b87086a27deda6083e44b05922ca
+

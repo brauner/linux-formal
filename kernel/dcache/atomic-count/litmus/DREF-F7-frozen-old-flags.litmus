@@ -1,0 +1,51 @@
+C DREF-F7-frozen-old-flags
+
+(*
+ * Expected: Never
+ *
+ * What the full ordering of the freeze forbids and an acquire doesn't
+ * (2): the stores in front of the freeze for somebody who sees the
+ * frozen count.  Nothing in the kernel relies on it.
+ *
+ * The programs are those of DREF-A1.  The outcome here is that P0's
+ * decrement returns the frozen bit (0:r0=-128) and its read of
+ * ->d_flags still returns what P1 cleared in front of the freeze
+ * (0:r1=3).
+ *
+ * P0 reads ->d_flags whatever its decrement returned.  fast_dput()
+ * doesn't: with the frozen bit it takes ->d_lock, and so does a get.
+ * Whoever sees the count unfrozen again gets the stores in front of the
+ * freeze from the ordering of the unfreeze (DREF-A1, DREF-A2).
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(1);
+	flags=3;
+	1:r1=-9;
+}
+
+P0(atomic_t *cnt, int *flags)
+{
+	int r0;
+	int r1;
+
+	r0 = atomic_dec_return_release(cnt);
+	smp_rmb();
+	r1 = READ_ONCE(*flags);
+}
+
+P1(atomic_t *cnt, int *flags, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+
+	spin_lock(dl);
+	WRITE_ONCE(*flags, 0);
+	r0 = atomic_fetch_or(-128, cnt);
+	if (r0 == 1) {
+		r1 = atomic_fetch_andnot(-128, cnt);
+	}
+	spin_unlock(dl);
+}
+
+exists (0:r0=-128 /\ 0:r1=3)

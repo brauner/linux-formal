@@ -1,0 +1,57 @@
+C DREF-R2-dontcache-dput
+
+(*
+ * Expected: Never
+ *
+ * DREF-R1 for a store that has no smp_wmb() behind it: a holder sets a
+ * bit in ->d_flags with ->d_lock held and drops its reference later, and
+ * somebody else drops the last one.
+ *
+ * P1 is d_mark_dontcache() by somebody who holds a reference to the
+ * dentry: DCACHE_DONTCACHE (flags: 8) is set with ->d_lock held, and
+ * there is no write to ->d_seq.  Then its dput():
+ * atomic_long_dec_return_release(), and one reference is left.
+ *
+ * P0 is the last dput(): its decrement reaches zero and
+ * retain_dentry(dentry, false) reads ->d_flags after its smp_rmb().
+ *
+ * Bad outcome: P1's decrement left one reference (1:r0=1), P0's dropped
+ * it (0:r0=0) and read ->d_flags without the bit (0:r1=3): the dentry
+ * stays on the LRU although it was told not to.  The release ordering of
+ * the decrement orders the store before it, as the lockref did with the
+ * word.  With a relaxed decrement it can happen (DREF-R2x).
+ *
+ * Code (fs/dcache.c at 3fa42b7d5018):
+ *    1111   de->d_flags |= DCACHE_DONTCACHE;
+ *    1186   count = atomic_long_dec_return_release(&dentry->__d_count);
+ *    1065   smp_rmb();
+ *    1066   d_flags = READ_ONCE(dentry->d_flags);
+ *    1084   if (unlikely(d_flags & DCACHE_DONTCACHE))
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(2);
+	flags=3;
+}
+
+P0(atomic_t *cnt, int *flags)
+{
+	int r0;
+	int r1;
+
+	r0 = atomic_dec_return_release(cnt);
+	smp_rmb();
+	r1 = READ_ONCE(*flags);
+}
+
+P1(atomic_t *cnt, int *flags, spinlock_t *dl)
+{
+	int r0;
+
+	spin_lock(dl);
+	WRITE_ONCE(*flags, 11);
+	spin_unlock(dl);
+	r0 = atomic_dec_return_release(cnt);
+}
+
+exists (1:r0=1 /\ 0:r0=0 /\ 0:r1=3)

@@ -1,0 +1,88 @@
+C DREF-U1-unfreeze-walk
+
+(*
+ * Expected: Never
+ *
+ * A get against d_delete(), as the series has it.
+ *
+ * P1 is d_delete() by the only user: ->d_lock, d_count_freeze_if_one()
+ * finds one and leaves the count frozen, __dentry_unlink_inode() turns
+ * the dentry negative (the write to ->d_seq stands for all of it),
+ * d_count_unfreeze(), spin_unlock().
+ *
+ * P0 is a walk in RCU mode that found the dentry positive: it sampled
+ * ->d_seq, takes its reference with dget_not_dead() and checks ->d_seq
+ * again (read_seqcount_retry(): smp_rmb(), a load).  dget_parent() and
+ * __d_alloc_parallel() do the same.  Its relaxed increment either finds
+ * the count unfrozen (0:r1=2), or frozen, and then the slowpath finds it
+ * unfrozen in the meantime (0:r2=2) or waits for ->d_lock.  It gets its
+ * reference on all three ways.
+ *
+ * Bad outcome: P1 acted as the only user (1:r0=1) and P0's second look
+ * at ->d_seq doesn't see it (0:r0=0, 0:r4=0): the walk goes on with a
+ * reference to a dentry that it thinks is positive.
+ *
+ * An increment that came before the freeze is counted by it.  Every
+ * other one read the count, with the increment itself or with the
+ * second look, after the fully ordered unfreeze wrote it, and the
+ * smp_rmb() of read_seqcount_retry() is between that read and the read
+ * of ->d_seq.  The waiter has the lock.
+ *
+ * Code (fs/dcache.c at 3fa42b7d5018):
+ *    3087   if (d_count_freeze_if_one(dentry)) {
+ *    3092   d_count_unfreeze(dentry);
+ *     514   if (atomic_long_read(&dentry->__d_count) >= 0)
+ * include/linux/dcache.h:
+ *     534   if (d_count_freeze(dentry) == 1)
+ * fs/namei.c:
+ *     880   if (unlikely(!dget_not_dead(path->dentry))) {
+ *     884   return !read_seqcount_retry(&path->dentry->d_seq, seq);
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(1);
+	seq=0;
+	0:r2=-9;
+	0:r3=-9;
+}
+
+P0(atomic_t *cnt, int *seq, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+	int r2;
+	int r3;
+	int r4;
+
+	rcu_read_lock();
+	r0 = READ_ONCE(*seq);
+	smp_rmb();
+	r1 = atomic_add_return_relaxed(1, cnt);
+	if (r1 != 2) {
+		r2 = atomic_read(cnt);
+		if (r2 != 2) {
+			spin_lock(dl);
+			r3 = atomic_read(cnt);
+			spin_unlock(dl);
+		}
+	}
+	smp_rmb();
+	r4 = READ_ONCE(*seq);
+	rcu_read_unlock();
+}
+
+P1(atomic_t *cnt, int *seq, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+
+	spin_lock(dl);
+	r0 = atomic_fetch_or(-128, cnt);
+	if (r0 == 1) {
+		WRITE_ONCE(*seq, 1);
+	}
+	r1 = atomic_fetch_andnot(-128, cnt);
+	spin_unlock(dl);
+}
+
+exists (1:r0=1 /\ 0:r0=0 /\ 0:r4=0)

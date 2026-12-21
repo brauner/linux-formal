@@ -1,0 +1,14 @@
+Test DREF-A1b-shrink-list-look-mb Allowed
+States 4
+0:r0=0; 0:r1=0; 1:r0=0;
+0:r0=0; 0:r1=0; 1:r0=1;
+0:r0=0; 0:r1=3; 1:r0=0;
+0:r0=0; 0:r1=3; 1:r0=1;
+Ok
+Witnesses
+Positive: 1 Negative: 3
+Condition exists (1:r0=1 /\ 0:r0=0 /\ 0:r1=3)
+Observation DREF-A1b-shrink-list-look-mb Sometimes 1 3
+Time DREF-A1b-shrink-list-look-mb 0.01
+Hash=92c0eb8d829f472cf10494b98f1877cb
+

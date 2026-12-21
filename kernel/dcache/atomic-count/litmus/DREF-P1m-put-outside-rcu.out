@@ -1,0 +1,12 @@
+Test DREF-P1m-put-outside-rcu Allowed
+States 2
+0:r1=3;
+0:r1=99;
+Ok
+Witnesses
+Positive: 1 Negative: 1
+Condition exists (0:r1=99)
+Observation DREF-P1m-put-outside-rcu Sometimes 1 1
+Time DREF-P1m-put-outside-rcu 0.01
+Hash=b5bf0f1b5f9948e0f0e523660229fb4b
+

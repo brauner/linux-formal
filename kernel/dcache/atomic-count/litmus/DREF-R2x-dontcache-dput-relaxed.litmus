@@ -1,0 +1,37 @@
+C DREF-R2x-dontcache-dput-relaxed
+
+(*
+ * Expected: Sometimes
+ *
+ * DREF-R2 with atomic_long_dec_return_relaxed(), as the series had it
+ * before: the last dput() can miss DCACHE_DONTCACHE and keep the dentry,
+ * as it does when it comes before d_mark_dontcache().  This is what a
+ * relaxed put would allow.
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(2);
+	flags=3;
+}
+
+P0(atomic_t *cnt, int *flags)
+{
+	int r0;
+	int r1;
+
+	r0 = atomic_dec_return_relaxed(cnt);
+	smp_rmb();
+	r1 = READ_ONCE(*flags);
+}
+
+P1(atomic_t *cnt, int *flags, spinlock_t *dl)
+{
+	int r0;
+
+	spin_lock(dl);
+	WRITE_ONCE(*flags, 11);
+	spin_unlock(dl);
+	r0 = atomic_dec_return_relaxed(cnt);
+}
+
+exists (1:r0=1 /\ 0:r0=0 /\ 0:r1=3)

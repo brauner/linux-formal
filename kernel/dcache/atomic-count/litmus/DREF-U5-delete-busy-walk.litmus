@@ -1,0 +1,87 @@
+C DREF-U5-delete-busy-walk
+
+(*
+ * Expected: Sometimes
+ *
+ * A get against d_delete() of a dentry that somebody else holds.
+ *
+ * P1 is d_delete() by a holder: ->d_lock, d_count_freeze_if_one()
+ * freezes the count, finds two (1:r0=2) and unfreezes it, and only then
+ * the dentry is taken off the hash: __d_drop() (the write to ->d_seq
+ * stands for all of it), spin_unlock().
+ *
+ * P0 is the walk of DREF-U1 for a count of two.
+ *
+ * Outcome: P1 didn't count P0's increment (1:r0=2) and P0's second look
+ * at ->d_seq is the first one (0:r0=0, 0:r4=0): the walk goes on with
+ * its reference although the dentry is off the hash.
+ *
+ * Nothing forbids it.  P0 read the count that the unfreeze wrote, and
+ * the store to ->d_seq comes behind the unfreeze.  It is as good as the
+ * walk that took its reference before d_delete() came: the dentry stays
+ * positive, and d_delete() went by nothing but that the count wasn't
+ * one.  With __d_drop() under the frozen count the walk failed its
+ * check (DREF-U5o).  Nothing relied on that: d_delete() doesn't look at
+ * the count again.
+ *
+ * Code (fs/dcache.c at 3fa42b7d5018):
+ *    3087   if (d_count_freeze_if_one(dentry)) {
+ *    3097   __d_drop(dentry);
+ *     514   if (atomic_long_read(&dentry->__d_count) >= 0)
+ * include/linux/dcache.h:
+ *     534   if (d_count_freeze(dentry) == 1)
+ *     536   d_count_unfreeze(dentry);
+ * fs/namei.c:
+ *     880   if (unlikely(!dget_not_dead(path->dentry))) {
+ *     884   return !read_seqcount_retry(&path->dentry->d_seq, seq);
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(2);
+	seq=0;
+	0:r2=-9;
+	0:r3=-9;
+}
+
+P0(atomic_t *cnt, int *seq, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+	int r2;
+	int r3;
+	int r4;
+
+	rcu_read_lock();
+	r0 = READ_ONCE(*seq);
+	smp_rmb();
+	r1 = atomic_add_return_relaxed(1, cnt);
+	if (r1 != 3) {
+		r2 = atomic_read(cnt);
+		if (r2 != 3) {
+			spin_lock(dl);
+			r3 = atomic_read(cnt);
+			spin_unlock(dl);
+		}
+	}
+	smp_rmb();
+	r4 = READ_ONCE(*seq);
+	rcu_read_unlock();
+}
+
+P1(atomic_t *cnt, int *seq, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+
+	spin_lock(dl);
+	r0 = atomic_fetch_or(-128, cnt);
+	if (r0 != 1) {
+		r1 = atomic_fetch_andnot(-128, cnt);
+		WRITE_ONCE(*seq, 2);
+	} else {
+		r1 = atomic_fetch_andnot(-128, cnt);
+	}
+	spin_unlock(dl);
+}
+
+exists (1:r0=2 /\ 0:r0=0 /\ 0:r4=0)

@@ -1,0 +1,49 @@
+C DREF-F6-freeze-store-buffering
+
+(*
+ * Expected: Never
+ *
+ * What the full ordering of the freeze forbids and an acquire doesn't
+ * (1): store buffering.  Nothing in the kernel has this shape.
+ *
+ * P0 stores something, has a full barrier and looks at the count
+ * without ->d_lock.  P1 freezes the count and reads what P0 stored.
+ * Bad outcome: P0 finds the count not frozen (0:r0=1) and P1 doesn't
+ * see the store (1:r1=0).  The unfreeze is left out so that a count of
+ * one can only be from before the freeze.
+ *
+ * A fully ordered freeze orders its store before P1's read.  An acquire
+ * orders only the read of the freeze before it.
+ *
+ * Nobody stores something that a freezer reads and then looks at the
+ * count without ->d_lock to see whether it is frozen: gets and puts
+ * are read-modify-writes of the count and store nothing else, and
+ * d_count() doesn't tell a frozen count from one that isn't.
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(1);
+	y=0;
+}
+
+P0(atomic_t *cnt, int *y)
+{
+	int r0;
+
+	WRITE_ONCE(*y, 1);
+	smp_mb();
+	r0 = atomic_read(cnt);
+}
+
+P1(atomic_t *cnt, int *y, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+
+	spin_lock(dl);
+	r0 = atomic_fetch_or(-128, cnt);
+	r1 = READ_ONCE(*y);
+	spin_unlock(dl);
+}
+
+exists (0:r0=1 /\ 1:r1=0)

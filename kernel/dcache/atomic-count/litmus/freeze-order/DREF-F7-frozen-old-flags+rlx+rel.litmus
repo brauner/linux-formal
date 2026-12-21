@@ -1,0 +1,40 @@
+C DREF-F7-frozen-old-flags+rlx+rel
+
+(*
+ * Expected: Sometimes
+ *
+ * DREF-F7 with the freeze as atomic_long_fetch_or_relaxed() and the
+ * unfreeze as atomic_long_fetch_andnot_release().
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(1);
+	flags=3;
+	1:r1=-9;
+}
+
+P0(atomic_t *cnt, int *flags)
+{
+	int r0;
+	int r1;
+
+	r0 = atomic_dec_return_release(cnt);
+	smp_rmb();
+	r1 = READ_ONCE(*flags);
+}
+
+P1(atomic_t *cnt, int *flags, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+
+	spin_lock(dl);
+	WRITE_ONCE(*flags, 0);
+	r0 = atomic_fetch_or_relaxed(-128, cnt);
+	if (r0 == 1) {
+		r1 = atomic_fetch_andnot_release(-128, cnt);
+	}
+	spin_unlock(dl);
+}
+
+exists (0:r0=-128 /\ 0:r1=3)

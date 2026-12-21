@@ -1,0 +1,13 @@
+Test DREF-D2f-discard-flags-full Allowed
+States 3
+0:r0=0; 0:r1=3; 1:r0=1;
+0:r0=1; 0:r1=3; 1:r0=0;
+0:r0=1; 0:r1=7; 1:r0=0;
+No
+Witnesses
+Positive: 0 Negative: 3
+Condition exists (1:r0=1 /\ 0:r0=0 /\ 0:r1=7)
+Observation DREF-D2f-discard-flags-full Never 0 3
+Time DREF-D2f-discard-flags-full 0.01
+Hash=1f82d6ab89f4e53bf2abaaf40b8df2d1
+
