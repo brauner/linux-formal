@@ -2,7 +2,7 @@
 
 `DentryLockref.tla` is one dentry with its count in a lockref, the code
 of fs/dcache.c, include/linux/dcache.h, lib/lockref.c, fs/namei.c,
-fs/libfs.c, fs/afs/dir.c and fs/ceph/mds_client.c at c12cdbbd335a that
+fs/libfs.c, fs/afs/dir.c and fs/ceph/mds_client.c at 64d0b2eb8742 that
 takes and drops references to it, and up to four tasks that run it.
 
 A step is one access to something that another task can see, or a
@@ -91,7 +91,7 @@ sections. `bad` collects what went wrong and the properties read it.
 | `FIX_PUT_GUARD` | fast_dput() is under rcu_read_lock() from the decrement on | `NoUAF` |
 | `FIX_NORCU_CALLERS` | nobody calls d_delete() or afs_unlink() for a DCACHE_NORCU dentry | they are called: nothing breaks here (`no_norcu_callers`) |
 | `FIX_ILOCK_CALLERS` | afs_unlink() never meets the plain dget() under i_lock | it does: nothing breaks here, lockref_get() waits for d_lock (`no_ilock_callers`) |
-| `NEG_POLICY` | dentry_negative_policy: d_delete() unhashes what it turns negative | it stays hashed |
+| `NEG_POLICY` | d_delete_drop() says yes, for dentry_negative_policy or a casefolded directory: d_delete() unhashes what it turns negative | it stays hashed |
 | `BITS`, `BaseRefs` | the width of the count; references that nobody drops | |
 | `SB` | the stores to DCACHE_LRU_LIST and DCACHE_REFERENCED of whoever holds d_lock reach memory when the lock is dropped, or earlier (`Flush`); the lockless retain_dentry() reads memory | every store is seen at once |
 | `PRIO` | a task that sleeps until `Wake` and from then on runs whenever it can: the others only take a step while it can't | `"none"` |
@@ -148,7 +148,7 @@ what is expected of it, and `check.sh` compares.
 ## The code map
 
 `codemap.tsv` names the C code behind every step of `DentryLockref.tla`
-and behind the operators the steps share, at c12cdbbd335a: the file, the
+and behind the operators the steps share, at 64d0b2eb8742: the file, the
 function, the part of it that the step does and its lines. Every row has
 a hash of the whole function, from the comment right above it to its
 closing brace. The lines are for people, the hash decides. A step that
@@ -164,11 +164,9 @@ steps that model it, and exits with 1 then. Check those steps against
 their code and change the model or the map where it has to. Then
 `--update <new state>` moves the rows there.
 
-Against 72306533a1fd, where the series of
-[`../../atomic-count/`](../../atomic-count/) starts, it flags nothing.
-Against Linus' tree at 93204efc930b it flags six functions:
-`__d_alloc_parallel()`, `__d_init()`, d_del_child(), dentry_kill(),
-dentry_unlist() and dget_dlock().
+Against da94c567395c, where the patches for the count start in the
+series of [`../../atomic-count/`](../../atomic-count/), it flags
+nothing.
 
 ## Running
 

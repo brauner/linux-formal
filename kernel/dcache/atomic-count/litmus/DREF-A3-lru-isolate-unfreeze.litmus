@@ -23,12 +23,12 @@ C DREF-A3-lru-isolate-unfreeze
  * the read of the count, which saw it unfrozen, before the read of
  * ->d_flags.
  *
- * Code (fs/dcache.c at a14e4e4a9475):
- *    1567   if (d_count_freeze(dentry)) {
- *    1568   d_lru_isolate(lru, dentry);
- *    1569   d_count_unfreeze(dentry);
+ * Code (fs/dcache.c at ff6c985a246d):
+ *    1568   if (d_count_freeze(dentry)) {
+ *    1569   d_lru_isolate(lru, dentry);
+ *    1570   d_count_unfreeze(dentry);
  * include/linux/dcache.h:
- *     518   count = atomic_long_fetch_andnot(D_COUNT_FROZEN, &dentry->__d_count);
+ *     519   count = atomic_long_fetch_andnot(D_COUNT_FROZEN, &dentry->__d_count);
  *)
 
 {

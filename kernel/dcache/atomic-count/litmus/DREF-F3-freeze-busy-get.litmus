@@ -19,7 +19,7 @@ C DREF-F3-freeze-busy-get
  * because of what its increment read.  d_count_freeze_if_one() is the
  * same for a dentry that somebody else holds, with one reference more.
  *
- * Code (fs/dcache.c at a14e4e4a9475):
+ * Code (fs/dcache.c at ff6c985a246d):
  *     917   if (unlikely(!d_count_freeze_if_zero(dentry))) {
  *     474   count = atomic_long_fetch_or(D_COUNT_FROZEN, &dentry->__d_count);
  *     477   if (count > 0)

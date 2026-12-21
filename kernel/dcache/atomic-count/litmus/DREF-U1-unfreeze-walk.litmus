@@ -28,15 +28,15 @@ C DREF-U1-unfreeze-walk
  * smp_rmb() of read_seqcount_retry() is between that read and the read
  * of ->d_seq.  The waiter has the lock.
  *
- * Code (fs/dcache.c at a14e4e4a9475):
- *    3085   if (d_count_freeze_if_one(dentry)) {
- *    3090   d_count_unfreeze(dentry);
+ * Code (fs/dcache.c at ff6c985a246d):
+ *    3101   if (d_count_freeze_if_one(dentry)) {
+ *    3106   d_count_unfreeze(dentry);
  *     514   if (atomic_long_read(&dentry->__d_count) >= 0)
  * include/linux/dcache.h:
- *     537   if (d_count_freeze(dentry) == 1)
+ *     538   if (d_count_freeze(dentry) == 1)
  * fs/namei.c:
- *     880   if (unlikely(!dget_not_dead(path->dentry))) {
- *     884   return !read_seqcount_retry(&path->dentry->d_seq, seq);
+ *     886   if (unlikely(!dget_not_dead(path->dentry))) {
+ *     890   return !read_seqcount_retry(&path->dentry->d_seq, seq);
  *)
 
 {

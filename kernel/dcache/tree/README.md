@@ -1,10 +1,10 @@
 # The reference count in a tree of dentries
 
-Status: proposed. With `COUNT = "atomic"` the model follows the 16
-patches of "dcache: switch to an atomic reference count",
-72306533a1fd..a14e4e4a9475, on top of the vfs tree. With
-`COUNT = "lockref"` it follows the vfs tree at c12cdbbd335a
-(vfs-7.5.lookup), where the count is in a lockref.
+Status: proposed. With `COUNT = "atomic"` the model follows the series
+"dcache: scale the reference count", 64d0b2eb8742..ff6c985a246d, whose
+last 19 patches are the count. With `COUNT = "lockref"` it follows
+Linus' tree at 64d0b2eb8742 (v7.4-769), which the series is based on
+and where the count is in a lockref.
 
 [`../lockref-count/`](../lockref-count/) and
 [`../atomic-count/`](../atomic-count/) have one dentry. This model has a

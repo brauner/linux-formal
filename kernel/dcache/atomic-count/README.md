@@ -1,8 +1,9 @@
 # The reference count of a dentry as an atomic count
 
-Status: proposed. The model follows the 16 patches of "dcache: switch to
-an atomic reference count", 72306533a1fd..a14e4e4a9475, on top of the
-vfs tree.
+Status: proposed. The model follows the series "dcache: scale the
+reference count", 64d0b2eb8742..ff6c985a246d, on top of Linus' tree. It
+has 30 patches: the first 11 remove d_time, and the other 19,
+da94c567395c..ff6c985a246d, are the count.
 
 The series takes the count of a dentry out of the lockref. It becomes an
 atomic_long_t next to d_lock, `->__d_count`:
@@ -45,13 +46,13 @@ a reference and sees a frozen count takes d_lock before it looks at the
 dentry again. A holder can still clone its reference with dget().
 
 dget_not_dead() is an unconditional increment, from the patch that
-switches to the atomic count on (e246657ef8b2). An earlier version of
+switches to the atomic count on (a20c78d55c6e). An earlier version of
 that patch had a cmpxchg loop that only adds to a count that isn't
 negative. The series doesn't have it anymore, and the model keeps it as
 a second shape of the get. In both the slowpath takes d_lock for a dead
 count as well: a dentry is unhashed under the d_lock it is marked dead
 under, so when dget_not_dead() fails the dentry is off the hash. The
-last patch (a14e4e4a9475) runs fast_dput() with preemption disabled
+last patch (ff6c985a246d) runs fast_dput() with preemption disabled
 instead of under rcu_read_lock().
 
 A reference is taken with a relaxed atomic, as it was with the lockref:
@@ -67,7 +68,7 @@ access to the count and what they read next: the one in
 read_seqcount_retry() and the one in retain_dentry().
 
 ceph's d_find_primary() took a plain dget() under i_lock of an alias
-that it held no reference to. From 319f75b4b0fb on it uses
+that it held no reference to. From 6d9030b1b4a3 on it uses
 dget_alias_ilocked(), so that nothing in the tree does that anymore.
 
 [`../lockref-count/`](../lockref-count/) is the code as it is, over the
@@ -113,9 +114,9 @@ TLC found in [`tla/RESULTS.txt`](tla/RESULTS.txt).
   but only by the task that dropped its last reference: nothing takes a
   reference to one from zero, and nobody freezes its count while others
   hold it. That nothing takes one from zero needs d5ede7446231 ("fs:
-  don't let a pseudo dentry become a mountpoint"), which is in
-  vfs-7.5.mount and not in the tree the series is on: the path walk
-  takes its reference to a mountpoint without holding one.
+  don't let a pseudo dentry become a mountpoint"), which the tree the
+  series is on has: the path walk takes its reference to a mountpoint
+  without holding one.
 
 There is one more reader of other memory behind a count, and it isn't
 about a freeze. A holder can change what the lockless retain_dentry()

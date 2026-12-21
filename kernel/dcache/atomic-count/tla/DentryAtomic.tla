@@ -3,7 +3,7 @@
 (* The reference count of a dentry as an atomic_long_t next to ->d_lock,   *)
 (* with a bit that freezes it: fs/dcache.c, include/linux/dcache.h,        *)
 (* fs/namei.c, fs/libfs.c, fs/afs/dir.c and fs/ceph/mds_client.c at        *)
-(* a14e4e4a9475, the series "dcache: switch to an atomic reference count". *)
+(* ff6c985a246d, the series "dcache: scale the reference count".           *)
 (*                                                                         *)
 (* The count (->__d_count), scaled from 64 bits to BITS bits:              *)
 (*                                                                         *)
@@ -21,8 +21,8 @@
 (* afs_unlink() freeze here.  afs_rename() and overlayfs freeze as well.   *)
 (*                                                                         *)
 (* GET is how dget_not_dead() takes its reference: "xadd" is the increment *)
-(* of e246657ef8b2, "cas" the cmpxchg loop that an earlier version of that *)
-(* patch had.  a14e4e4a9475 replaces rcu_read_lock() in fast_dput() by a   *)
+(* of a20c78d55c6e, "cas" the cmpxchg loop that an earlier version of that *)
+(* patch had.  ff6c985a246d replaces rcu_read_lock() in fast_dput() by a   *)
 (* region with preemption disabled.  The model has one kind of read-side   *)
 (* section, so that commit is the same model; what it adds is the          *)
 (* hand-over in fast_dput_slowpath(), FIX_PUT_BRIDGE.                      *)
@@ -59,7 +59,7 @@ CONSTANTS
     START,              \* the initial states to start from (names of Inits)
     BITS,               \* width of the count
     BaseRefs,           \* references that nobody drops
-    NEG_POLICY,         \* dentry_negative_policy: d_delete() unhashes what it turns negative
+    NEG_POLICY,         \* d_delete_drop(): d_delete() unhashes what it turns negative
     GET,                \* dget_not_dead(): "xadd" (the series) or "cas" (an earlier version of it)
     KILL,               \* lock_for_kill(): "freeze"; "look": reads the count, d_mark_dead() stores;
                         \* "cas": reads the count, the kill is cmpxchg(0, D_COUNT_DEAD)

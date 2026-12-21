@@ -3,8 +3,8 @@
 `DentryTree.tla` is six dentries, the code of fs/dcache.c and fs/namei.c
 that moves them, looks them up, takes and drops references to them and
 kills them, and up to four tasks that run it. `COUNT` picks the count:
-`"lockref"` is the code at c12cdbbd335a, `"atomic"` the series at
-a14e4e4a9475. [`../README.md`](../README.md) says what the model is for
+`"lockref"` is the code at 64d0b2eb8742, `"atomic"` the series at
+ff6c985a246d. [`../README.md`](../README.md) says what the model is for
 and what it found.
 
 A step is one access to something that another task can see, or a
@@ -126,8 +126,8 @@ DCACHE_REFERENCED or off the LRU.
 `codemap.tsv` names the C code behind every step of `DentryTree.tla` and
 behind the operators the steps share: the file, the function, the part
 of it that the step does and its lines. A step has two sets of rows:
-those of model `atomic` are the series at a14e4e4a9475, those of model
-`lockref` the code at c12cdbbd335a. Six steps are in the first set only,
+those of model `atomic` are the series at ff6c985a246d, those of model
+`lockref` the code at 64d0b2eb8742. Six steps are in the first set only,
 because only the atomic count has them: `GetSlow`, `GetLock`,
 `GetLocked`, `Kill1u`, `Lru3` and `SpliceFail`. Every row has a hash of
 the whole function, from the comment right above it to its closing
@@ -142,8 +142,8 @@ Run it on every new state of the code:
 It prints every function that changed, is gone or was renamed, with the
 steps that model it, and exits with 1 then. Check those steps against
 their code and change the model or the map where it has to. Then
-`--update <new state>` moves the rows there. Against 72306533a1fd, where
-the series starts, the rows of `lockref` flag nothing.
+`--update <new state>` moves the rows there. Against da94c567395c, where
+the patches for the count start, the rows of `lockref` flag nothing.
 
 ## Running
 

@@ -18,10 +18,10 @@ C DREF-M2-move-unlazy-next
  * and 0:r4=0).  The child's ->d_seq is checked behind both increments,
  * so it covers the one of the parent as well.
  *
- * Code (fs/namei.c at a14e4e4a9475):
- *    1001   if (unlikely(!dget_not_dead(nd->path.dentry)))
- *    1011   if (unlikely(!dget_not_dead(dentry)))
- *    1013   if (read_seqcount_retry(&dentry->d_seq, nd->next_seq))
+ * Code (fs/namei.c at ff6c985a246d):
+ *    1007   if (unlikely(!dget_not_dead(nd->path.dentry)))
+ *    1017   if (unlikely(!dget_not_dead(dentry)))
+ *    1019   if (read_seqcount_retry(&dentry->d_seq, nd->next_seq))
  *)
 
 {

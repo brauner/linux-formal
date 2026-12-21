@@ -39,12 +39,12 @@ C DREF-A1-shrink-list-freeze
  * -48.  flags: 1 is DCACHE_LRU_LIST, 2 is DCACHE_REFERENCED.  Registers
  * that are only assigned on a branch start at -9.
  *
- * Code (fs/dcache.c at a14e4e4a9475):
- *    1186   count = atomic_long_dec_return_release(&dentry->__d_count);
- *    1210   if (retain_dentry(dentry, false)) {
+ * Code (fs/dcache.c at ff6c985a246d):
+ *    1187   count = atomic_long_dec_return_release(&dentry->__d_count);
+ *    1211   if (retain_dentry(dentry, false)) {
  *    1065   smp_rmb();
  *    1066   d_flags = READ_ONCE(dentry->d_flags);
- *    1531   d_shrink_del(dentry);
+ *    1532   d_shrink_del(dentry);
  *     474   count = atomic_long_fetch_or(D_COUNT_FROZEN, &dentry->__d_count);
  *     478   d_count_unfreeze(dentry);
  *)

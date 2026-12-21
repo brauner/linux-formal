@@ -1,9 +1,8 @@
 # The reference count of a dentry in a lockref
 
-Status: queued for v7.5. The model follows the vfs tree at c12cdbbd335a
-(vfs-7.5.lookup). Six of the 62 functions the code map names differ
-from Linus' tree at 93204efc930b, and the lockref and what the dcache
-does with it are the same there.
+Status: mainline. The model follows Linus' tree at 64d0b2eb8742
+(v7.4-769), which the series of [`../atomic-count/`](../atomic-count/)
+is based on.
 
 A dentry counts its references in `d_lockref`: an int that shares a
 64-bit word with d_lock. The count changes with d_lock held, or without
@@ -84,11 +83,11 @@ to order, and `DREF-U4` for the get, in
 
 - A reference to a DCACHE_NORCU dentry from zero. Nothing in the model
   finds such a dentry without a reference but the alias list of its
-  inode. For the code that needs d5ede7446231 ("fs: don't let a pseudo
-  dentry become a mountpoint"), which is in vfs-7.5.mount and not in the
-  tree at c12cdbbd335a: the path walk takes its reference to a
-  mountpoint without holding one, with lockref_get_not_dead() here and
-  with dget_not_dead() in the series.
+  inode. The code needs d5ede7446231 ("fs: don't let a pseudo dentry
+  become a mountpoint") for that, which the tree at 64d0b2eb8742 has:
+  the path walk takes its reference to a mountpoint without holding
+  one, with lockref_get_not_dead() here and with dget_not_dead() in the
+  series.
 - Everything but one dentry. A parent and its children are the dentry
   seen from two sides: "the last child goes" drops a reference of the
   dentry under its d_lock, and dget_parent() comes for it without a

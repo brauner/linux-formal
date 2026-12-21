@@ -37,16 +37,16 @@ C DREF-M1-move-dget-parent
  * increment in front of the second read.  Both are mainline's.
  * DREF-M1n is without the smp_rmb(), DREF-M1w without the smp_wmb().
  *
- * Code (fs/dcache.c at a14e4e4a9475):
- *    1350   seq = raw_seqcount_begin(&dentry->d_seq);
- *    1351   ret = READ_ONCE(dentry->d_parent);
- *    1352   gotref = dget_not_dead(ret);
- *    1355   if (!read_seqcount_retry(&dentry->d_seq, seq))
- *    3566   write_seqcount_begin(&dentry->d_seq);
- *    3576   dentry->d_parent = target->d_parent;
- *    3590   d_del_child(old_parent, dentry);
+ * Code (fs/dcache.c at ff6c985a246d):
+ *    1351   seq = raw_seqcount_begin(&dentry->d_seq);
+ *    1352   ret = READ_ONCE(dentry->d_parent);
+ *    1353   gotref = dget_not_dead(ret);
+ *    1356   if (!read_seqcount_retry(&dentry->d_seq, seq))
+ *    3588   write_seqcount_begin(&dentry->d_seq);
+ *    3598   dentry->d_parent = target->d_parent;
+ *    3612   d_del_child(old_parent, dentry);
  *     822   atomic_long_dec(&parent->__d_count);
- *    3599   write_seqcount_end(&dentry->d_seq);
+ *    3621   write_seqcount_end(&dentry->d_seq);
  *)
 
 {

@@ -28,12 +28,12 @@ C DREF-R1-drop-dput
  * is there for the readers of ->d_seq.  DREF-R1w is without the
  * smp_wmb(), DREF-R1wx without it and with a relaxed decrement.
  *
- * Code (fs/dcache.c at a14e4e4a9475):
+ * Code (fs/dcache.c at ff6c985a246d):
  *     723   dentry->d_hash.pprev = NULL;
  *     724   write_seqcount_invalidate(&dentry->d_seq);
- *    1186   count = atomic_long_dec_return_release(&dentry->__d_count);
+ *    1187   count = atomic_long_dec_return_release(&dentry->__d_count);
  *    1065   smp_rmb();
- *    1069   if (unlikely(d_unhashed(dentry)))
+ *    1070   if (unlikely(data_race(d_unhashed(dentry))))
  *)
 
 {

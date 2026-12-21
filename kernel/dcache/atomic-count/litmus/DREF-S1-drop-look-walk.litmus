@@ -42,15 +42,15 @@ C DREF-S1-drop-look-walk
  * the increment of the series has none.  A freeze around the look is:
  * DREF-S1z, DREF-S1y.
  *
- * Code (fs/afs/dir.c at c12cdbbd335a):
- *    2155   d_drop(new_dentry);
- *    2159   if (d_count(new_dentry) > 2) {
- * Code (fs/dcache.c at a14e4e4a9475):
+ * Code (fs/afs/dir.c at 64d0b2eb8742):
+ *    2162   d_drop(new_dentry);
+ *    2166   if (d_count(new_dentry) > 2) {
+ * Code (fs/dcache.c at ff6c985a246d):
  *     723   dentry->d_hash.pprev = NULL;
  *     724   write_seqcount_invalidate(&dentry->d_seq);
  * fs/namei.c:
- *     880   if (unlikely(!dget_not_dead(path->dentry))) {
- *     884   return !read_seqcount_retry(&path->dentry->d_seq, seq);
+ *     886   if (unlikely(!dget_not_dead(path->dentry))) {
+ *     890   return !read_seqcount_retry(&path->dentry->d_seq, seq);
  *)
 
 {

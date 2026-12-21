@@ -19,10 +19,10 @@ of the series had a loop around atomic_long_try_cmpxchg_relaxed() in
 dget_not_dead(). The tests of group K and U keep it as a second shape of
 the get (K2, U4).
 
-Tree: the series at a14e4e4a9475. Twenty-four tests quote the code
+Tree: the series at ff6c985a246d. Twenty-four tests quote the code
 they encode with the line numbers of that commit, and `check-quotes.py`
 compares the quoted lines with the tree. `S1` quotes afs_rename() as it
-is without the series, at c12cdbbd335a. The other tests are variants
+is without the series, at 64d0b2eb8742. The other tests are variants
 and name the test they vary.
 
 ## Running

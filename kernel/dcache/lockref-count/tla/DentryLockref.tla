@@ -3,7 +3,7 @@
 (* The reference count of a dentry in a lockref: fs/dcache.c,              *)
 (* include/linux/dcache.h, include/linux/lockref.h, lib/lockref.c,         *)
 (* fs/namei.c, fs/libfs.c, fs/afs/dir.c and fs/ceph/mds_client.c at        *)
-(* c12cdbbd335a.                                                           *)
+(* 64d0b2eb8742.                                                           *)
 (*                                                                         *)
 (* The count (->d_lockref.count) is an int that shares a 64-bit word with  *)
 (* ->d_lock, scaled from 32 bits to BITS bits:                             *)
@@ -45,7 +45,7 @@ CONSTANTS
     START,              \* the initial states to start from (names of Inits)
     BITS,               \* width of the count
     BaseRefs,           \* references that nobody drops
-    NEG_POLICY,         \* dentry_negative_policy: d_delete() unhashes what it turns negative
+    NEG_POLICY,         \* d_delete_drop(): d_delete() unhashes what it turns negative
     NORCU_ALIAS,        \* dget_alias_ilocked() for DCACHE_NORCU: "locked": ->d_lock and only a
                         \* count above zero; "plain": lockref_get()
     FIX_LOCKREF,        \* the count doesn't change under whoever holds ->d_lock; off: the

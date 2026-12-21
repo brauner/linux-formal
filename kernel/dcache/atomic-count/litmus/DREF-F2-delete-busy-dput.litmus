@@ -21,12 +21,12 @@ C DREF-F2-delete-busy-dput
  * part: it comes in front of the unhashing, and a decrement that reads
  * the count that the unfreeze wrote isn't the last one (DREF-F2m).
  *
- * Code (fs/dcache.c at a14e4e4a9475):
- *    3085   if (d_count_freeze_if_one(dentry)) {
- *    3095   __d_drop(dentry);
+ * Code (fs/dcache.c at ff6c985a246d):
+ *    3101   if (d_count_freeze_if_one(dentry)) {
+ *    3111   __d_drop(dentry);
  * include/linux/dcache.h:
- *     537   if (d_count_freeze(dentry) == 1)
- *     539   d_count_unfreeze(dentry);
+ *     538   if (d_count_freeze(dentry) == 1)
+ *     540   d_count_unfreeze(dentry);
  *)
 
 {

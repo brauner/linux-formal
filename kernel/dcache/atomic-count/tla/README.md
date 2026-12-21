@@ -2,10 +2,10 @@
 
 `DentryAtomic.tla` is one dentry with its count in an atomic_long_t, the
 code of fs/dcache.c, include/linux/dcache.h, fs/namei.c, fs/libfs.c,
-fs/afs/dir.c and fs/ceph/mds_client.c at a14e4e4a9475 that takes and
+fs/afs/dir.c and fs/ceph/mds_client.c at ff6c985a246d that takes and
 drops references to it, and up to four tasks that run it. `GET` picks
 the shape of dget_not_dead(): `"xadd"` is the unconditional increment
-that the series has (e246657ef8b2) and the default, `"cas"` the cmpxchg
+that the series has (a20c78d55c6e) and the default, `"cas"` the cmpxchg
 loop that an earlier version of that patch had. The series doesn't have
 the loop anymore, and it is kept as a variant. Both are relaxed atomics.
 The decrements of fast_dput() and d_make_discardable() are release
@@ -141,8 +141,8 @@ and unfroze the count, before it takes the dentry off the hash
 `codemap.tsv` names the C code behind every step of `DentryAtomic.tla`
 and behind the operators the steps share: the file, the function, the
 part of it that the step does and its lines. The rows of model `atomic`
-are the series at a14e4e4a9475. The rows of model `switch` are what
-differs at e246657ef8b2, the patch that switches to the atomic count:
+are the series at ff6c985a246d. The rows of model `switch` are what
+differs at a20c78d55c6e, the patch that switches to the atomic count:
 fast_dput() under rcu_read_lock(), which the last patch replaces. The
 rows of model `cas` are no code of the series: dget_not_dead() as a
 cmpxchg loop with its slowpath, as an earlier version of that patch had

@@ -13,9 +13,9 @@ C DREF-L2-locked-dec-freeze
  * the dentry busy (1:r0=1).  The fetch_or is a read-modify-write of the
  * word that both decrement.
  *
- * Code (fs/dcache.c at a14e4e4a9475):
+ * Code (fs/dcache.c at ff6c985a246d):
  *     474   count = atomic_long_fetch_or(D_COUNT_FROZEN, &dentry->__d_count);
- *    1186   count = atomic_long_dec_return_release(&dentry->__d_count);
+ *    1187   count = atomic_long_dec_return_release(&dentry->__d_count);
  *)
 
 {

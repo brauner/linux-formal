@@ -4,9 +4,9 @@ Models of fs/dcache.c.
 
 | Model | What it models | Status |
 |---|---|---|
-| [`lockref-count/`](lockref-count/) | the reference count of a dentry as it is: an int in a lockref next to d_lock, with the RCU path walk, `__d_lookup()`, `__d_alloc_parallel()`, dput() and retain_dentry(), the kill, the LRU walk and the shrink lists, d_delete(), afs_unlink(), the alias list, a stashed dentry and DCACHE_NORCU; and the count that wraps | queued for v7.5, at c12cdbbd335a |
+| [`lockref-count/`](lockref-count/) | the reference count of a dentry as it is: an int in a lockref next to d_lock, with the RCU path walk, `__d_lookup()`, `__d_alloc_parallel()`, dput() and retain_dentry(), the kill, the LRU walk and the shrink lists, d_delete(), afs_unlink(), the alias list, a stashed dentry and DCACHE_NORCU; and the count that wraps | mainline, at 64d0b2eb8742 |
 | [`atomic-count/`](atomic-count/) | the same with the count as an atomic_long_t next to d_lock and a bit that freezes it, and the ordering its lockless users need | proposed |
-| [`tree/`](tree/) | both counts in a tree of dentries: d_move(), d_exchange() and d_splice_alias() next to the RCU path walk, dget_parent(), `__d_lookup()`, `__d_alloc_parallel()` with the in-lookup hash, d_invalidate(), dput() with dentry_kill() going up through the parents, and the LRU walk; the reference a parent holds for its children | proposed (the atomic count), queued for v7.5 at c12cdbbd335a (the lockref) |
+| [`tree/`](tree/) | both counts in a tree of dentries: d_move(), d_exchange() and d_splice_alias() next to the RCU path walk, dget_parent(), `__d_lookup()`, `__d_alloc_parallel()` with the in-lookup hash, d_invalidate(), dput() with dentry_kill() going up through the parents, and the LRU walk; the reference a parent holds for its children | proposed (the atomic count), mainline at 64d0b2eb8742 (the lockref) |
 
 ## Properties shared by the models
 
@@ -90,7 +90,7 @@ The layouts (in both specifications; a task is one of the kinds of
 | `walk_kill` | an RCU path walk, the last dput() and a d_walk() that collects and kills |
 | `stash_kill` | stashed_dentry_get() next to the last dput() of the stashed dentry |
 | `alias_dance`, `alias_stash` | the alias list holds i_lock while the last dput() wants to kill, next to a walk or the stash |
-| `ialias` | a plain dget() under i_lock of an alias that may be idle, as ceph's d_find_primary() does it at c12cdbbd335a, next to the last dput() and a d_walk() |
+| `ialias` | a plain dget() under i_lock of an alias that may be idle, as ceph's d_find_primary() does it at 64d0b2eb8742, next to the last dput() and a d_walk() |
 | `delete`, `delete_hold`, `delete_lookup` | d_delete() next to a walk, a holder that clones, a walk and `__d_lookup()` |
 | `afs`, `afs_put` | afs_unlink() next to a walk, and with a second holder |
 | `lru`, `lru_walk`, `lru_two` | the LRU walk next to the last dput(), a walk, two holders |
@@ -128,12 +128,13 @@ word in between (`GET_ORDER`, `PUT_ORDER`).
 
 ## What the models cover
 
-Every function of fs/dcache.c and include/linux/dcache.h at a14e4e4a9475
+Every function of fs/dcache.c and include/linux/dcache.h at ff6c985a246d
 that reads or changes the count of a dentry, that calls one of the
 helpers of the count, or that the series changes, with the steps that
 stand for it in each model. The steps are from the three `codemap.tsv`,
 where each has its lines and a hash of its function. "new" and
-"changed" are against 72306533a1fd, where the series starts.
+"changed" are against da94c567395c, where the patches for the count
+start.
 d_add_ci() and `__d_obtain_alias()` only take and drop references of
 their own with dget() and dput().
 
@@ -251,6 +252,7 @@ their own with dget() and dput().
 | Function | Series | lockref-count | atomic-count | tree | Not modelled, because |
 |---|---|---|---|---|---|
 | d_delete() | changed | `Del1`, `Del2`, `Del3` +2 | `Del1`, `Del2`, `Del3` +2 |  |  |
+| d_delete_drop() |  | `Del4` | `Del4` |  |  |
 | d_invalidate() |  |  |  | `Inval1`, `Inval2` |  |
 | `__d_drop()` |  | `KillDetach`, `Del4`, `Drop` | `KillDetach`, `Del4`, `Drop` | `Kill3` |  |
 | d_drop() |  | `Drop` | `Drop` |  |  |
@@ -279,21 +281,25 @@ their own with dget() and dput().
 | d_find_primary() in fs/ceph/mds_client.c | `IAlias1`, `IAlias2`, `Alias3` | `Alias1`, `Alias3` |  |  |
 | detach_attrs() in fs/configfs/dir.c |  |  |  | dget_dlock() of a child with both locks held |
 | find_acceptable_alias() in fs/exportfs/expfs.c |  |  |  | dget_alias_ilocked() under i_lock: the alias walk of the single-dentry models (`alias`), by another caller |
+| fuse_dentry_tree_work() in fs/fuse/dir.c |  |  |  | d_count_freeze() and d_count_unfreeze() around the store of DCACHE_OP_DELETE, which the last dput() reads without d_lock, and then `__move_to_shrink_list()`: the shape of dentry_lru_isolate() with another bit of d_flags. In the models that bit is a constant of the dentry |
 | scan_positives() in fs/libfs.c |  |  |  | dget_dlock() of a child with both locks held |
 | find_next_child() in fs/libfs.c |  |  |  | the same |
 | stashed_dentry_get() in fs/libfs.c | `Get`, `GetOut`, `Stash1` +1 | `Get`, `GetOut`, `Stash1` +1 |  |  |
 | stash_dentry() in fs/libfs.c |  |  |  | dget_not_dead() of the stashed dentry, as stashed_dentry_get() (`stash`) |
 | __legitimize_path() in fs/namei.c | `Get`, `Walk2`, `GetPeek` | `Get`, `Walk2`, `GetPeek` | `Walk6`, `Walk9` |  |
 | try_to_unlazy_next() in fs/namei.c | `Get`, `GetOut`, `Walk2` +1 | `Get`, `GetOut`, `Walk2` +1 | `Walk6`, `Walk8`, `Walk9` +1 |  |
+| nfs_unlink() in fs/nfs/dir.c |  |  |  | d_count_freeze() at the look, held across block_revalidate(), which a lookup that left RCU mode reads after it took its reference: the shape of afs_unlink() (`afs`), with the block in place of the unhashing |
+| nfs_rename() in fs/nfs/dir.c |  |  |  | the same for the target of the rename |
 | ocfs2_find_local_alias() in fs/ocfs2/dcache.c |  |  |  | dget_dlock() with d_lock held in a walk of the aliases under i_lock |
 | ovl_lookup_positive_unlocked() in fs/overlayfs/namei.c |  |  |  | d_count_freeze_if_one() for a negative dentry, which is taken off the hash if its caller holds the only reference: the shape of afs_unlink() (`afs`), by another caller |
+| __cifs_unlink() in fs/smb/client/inode.c |  |  |  | d_count_freeze_if_one() to read the count with d_lock held, behind the store of DCACHE_PRIVATE, which an open reads after it took its reference. Under sequential consistency a plain look is as good, as for afs_rename(), so no TLA+ model has it |
 
-Outside fs/dcache.c d_count() is read in 18 places of 14 files. They
-look at the count and don't change it, and no model has them. The look
-that afs_rename() had behind d_drop() was one of them. The series makes
-it a freeze, which is in the table above, and the look as it was is in
-the litmus tests (`DREF-S1` in
-[`atomic-count/litmus/`](atomic-count/litmus/)).
+Outside fs/dcache.c d_count() is read in 15 places of 13 files. They
+look at the count and don't change it, and no model has them. The looks
+that afs_rename(), `__cifs_unlink()`, nfs_unlink() and nfs_rename() had
+were four more. The series makes them freezes, which are in the table
+above, and the look of afs_rename() as it was is in the litmus tests
+(`DREF-S1` in [`atomic-count/litmus/`](atomic-count/litmus/)).
 
 What no model here shows:
 
