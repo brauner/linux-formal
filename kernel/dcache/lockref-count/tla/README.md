@@ -201,7 +201,8 @@ one that fails it is what TLC had found when it stopped, which differs
 from run to run, and the table leaves it out. With more than one worker
 TLC doesn't always stop at the same violation either: a trace in
 `traces/` is one way the configuration fails, and where the table tells
-a story it is the one of that trace.
+a story it is the one of that trace. `../../check-readme.py` compares
+the table with `RESULTS.txt`.
 
 | Configurations | Result | States | Meaning |
 |---|---|---|---|

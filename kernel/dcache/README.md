@@ -16,7 +16,8 @@ the LRU and the shrink lists with their d_flags bits, d_seq, the stashed
 pointer and its memory, and up to four tasks. They run the same layouts
 and give their properties the same names. Everything in the two
 specifications that isn't a step on the count is the same text, which
-`./check-shared.sh` checks. `tree/` is one module for both counts, so
+`./check-shared.sh` checks. `./check-readme.py` compares the tables of
+the READMEs with what ran. `tree/` is one module for both counts, so
 there the same holds by construction.
 
 | Property | Means | lockref-count | atomic-count |
