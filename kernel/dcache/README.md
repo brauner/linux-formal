@@ -128,7 +128,7 @@ word in between (`GET_ORDER`, `PUT_ORDER`).
 
 ## What the models cover
 
-Every function of fs/dcache.c and include/linux/dcache.h at 3fa42b7d5018
+Every function of fs/dcache.c and include/linux/dcache.h at a14e4e4a9475
 that reads or changes the count of a dentry, that calls one of the
 helpers of the count, or that the series changes, with the steps that
 stand for it in each model. The steps are from the three `codemap.tsv`,

@@ -1,7 +1,7 @@
 # The reference count of a dentry as an atomic count
 
 Status: proposed. The model follows the 16 patches of "dcache: switch to
-an atomic reference count", 72306533a1fd..3fa42b7d5018, on top of the
+an atomic reference count", 72306533a1fd..a14e4e4a9475, on top of the
 vfs tree.
 
 The series takes the count of a dentry out of the lockref. It becomes an
@@ -45,13 +45,13 @@ a reference and sees a frozen count takes d_lock before it looks at the
 dentry again. A holder can still clone its reference with dget().
 
 dget_not_dead() is an unconditional increment, from the patch that
-switches to the atomic count on (b20c5c5b2183). An earlier version of
+switches to the atomic count on (e246657ef8b2). An earlier version of
 that patch had a cmpxchg loop that only adds to a count that isn't
 negative. The series doesn't have it anymore, and the model keeps it as
 a second shape of the get. In both the slowpath takes d_lock for a dead
 count as well: a dentry is unhashed under the d_lock it is marked dead
 under, so when dget_not_dead() fails the dentry is off the hash. The
-last patch (3fa42b7d5018) runs fast_dput() with preemption disabled
+last patch (a14e4e4a9475) runs fast_dput() with preemption disabled
 instead of under rcu_read_lock().
 
 A reference is taken with a relaxed atomic, as it was with the lockref:

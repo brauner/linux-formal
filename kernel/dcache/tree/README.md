@@ -2,7 +2,7 @@
 
 Status: proposed. With `COUNT = "atomic"` the model follows the 16
 patches of "dcache: switch to an atomic reference count",
-72306533a1fd..3fa42b7d5018, on top of the vfs tree. With
+72306533a1fd..a14e4e4a9475, on top of the vfs tree. With
 `COUNT = "lockref"` it follows the vfs tree at c12cdbbd335a
 (vfs-7.5.lookup), where the count is in a lockref.
 

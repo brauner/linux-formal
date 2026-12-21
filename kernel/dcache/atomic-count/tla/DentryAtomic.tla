@@ -3,7 +3,7 @@
 (* The reference count of a dentry as an atomic_long_t next to ->d_lock,   *)
 (* with a bit that freezes it: fs/dcache.c, include/linux/dcache.h,        *)
 (* fs/namei.c, fs/libfs.c, fs/afs/dir.c and fs/ceph/mds_client.c at        *)
-(* 3fa42b7d5018, the series "dcache: switch to an atomic reference count". *)
+(* a14e4e4a9475, the series "dcache: switch to an atomic reference count". *)
 (*                                                                         *)
 (* The count (->__d_count), scaled from 64 bits to BITS bits:              *)
 (*                                                                         *)
@@ -21,8 +21,8 @@
 (* afs_unlink() freeze here.  afs_rename() and overlayfs freeze as well.   *)
 (*                                                                         *)
 (* GET is how dget_not_dead() takes its reference: "xadd" is the increment *)
-(* of b20c5c5b2183, "cas" the cmpxchg loop that an earlier version of that *)
-(* patch had.  3fa42b7d5018 replaces rcu_read_lock() in fast_dput() by a   *)
+(* of e246657ef8b2, "cas" the cmpxchg loop that an earlier version of that *)
+(* patch had.  a14e4e4a9475 replaces rcu_read_lock() in fast_dput() by a   *)
 (* region with preemption disabled.  The model has one kind of read-side   *)
 (* section, so that commit is the same model; what it adds is the          *)
 (* hand-over in fast_dput_slowpath(), FIX_PUT_BRIDGE.                      *)
@@ -1113,7 +1113,7 @@ Lru2(t) ==
     /\ UNCHANGED <<cnt, dlock, ilock, d, own, hist>>
     /\ MemStep(t)
 
-\* count = d_count_freeze(dentry)
+\* if (d_count_freeze(dentry))
 Lru3(t) ==
     /\ pc[t] = "s3"
     /\ cnt' = Or(cnt)
@@ -1123,7 +1123,7 @@ Lru3(t) ==
     /\ UNCHANGED <<dlock, ilock, d, own, hist>>
     /\ MemStep(t)
 
-\* if (count) d_lru_isolate()
+\* a count that isn't zero: d_lru_isolate()
 Lru4(t) ==
     /\ pc[t] = "s4"
     /\ d' = IF reg[t].x # 0 THEN [d EXCEPT !.lru = "none"] ELSE d
@@ -1133,7 +1133,7 @@ Lru4(t) ==
     /\ UNCHANGED <<cnt, dlock, ilock, reg, own>>
     /\ MemStep(t)
 
-\* d_count_unfreeze(); if (count) spin_unlock(), LRU_REMOVED
+\* d_count_unfreeze(); for a count that isn't zero spin_unlock(), LRU_REMOVED
 Lru5(t) ==
     LET busy == reg[t].x # 0 IN
     /\ pc[t] = "s5"

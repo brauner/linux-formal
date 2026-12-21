@@ -22,16 +22,16 @@ C DREF-H1-dead-unhashed
  * after it, also for a relaxed increment: P0 only takes the lock
  * because of what its increment read.
  *
- * Code (fs/dcache.c at 3fa42b7d5018):
+ * Code (fs/dcache.c at a14e4e4a9475):
  *    1001   d_mark_dead(dentry);
  *    1015   __d_drop(dentry);
  *     514   if (atomic_long_read(&dentry->__d_count) >= 0)
  *     517   spin_lock(&dentry->d_lock);
  *     518   count = atomic_long_read(&dentry->__d_count);
  *     535   spin_unlock(&dentry->d_lock);
- *    3196   dentry = __d_lookup_rcu(parent, name, &d_seq);
- *    3198   if (!dget_not_dead(dentry)) {
- *    3200   goto retry;
+ *    3194   dentry = __d_lookup_rcu(parent, name, &d_seq);
+ *    3196   if (!dget_not_dead(dentry)) {
+ *    3198   goto retry;
  *)
 
 {

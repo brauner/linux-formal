@@ -13,7 +13,7 @@ would lose with a weaker one:
 | C | fully ordered, as it is | atomic_long_fetch_andnot_release() |
 | D | atomic_long_fetch_or_acquire() | fully ordered, as it is |
 
-Everything else is as the series has it at 3fa42b7d5018: the relaxed
+Everything else is as the series has it at a14e4e4a9475: the relaxed
 get, the release put, the smp_rmb() of retain_dentry() and the one of
 read_seqcount_retry().
 

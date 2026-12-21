@@ -24,13 +24,13 @@ C DREF-U5-delete-busy-walk
  * check (DREF-U5o).  Nothing relied on that: d_delete() doesn't look at
  * the count again.
  *
- * Code (fs/dcache.c at 3fa42b7d5018):
- *    3087   if (d_count_freeze_if_one(dentry)) {
- *    3097   __d_drop(dentry);
+ * Code (fs/dcache.c at a14e4e4a9475):
+ *    3085   if (d_count_freeze_if_one(dentry)) {
+ *    3095   __d_drop(dentry);
  *     514   if (atomic_long_read(&dentry->__d_count) >= 0)
  * include/linux/dcache.h:
- *     534   if (d_count_freeze(dentry) == 1)
- *     536   d_count_unfreeze(dentry);
+ *     537   if (d_count_freeze(dentry) == 1)
+ *     539   d_count_unfreeze(dentry);
  * fs/namei.c:
  *     880   if (unlikely(!dget_not_dead(path->dentry))) {
  *     884   return !read_seqcount_retry(&path->dentry->d_seq, seq);

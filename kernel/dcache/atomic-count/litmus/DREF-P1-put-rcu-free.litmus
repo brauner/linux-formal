@@ -7,7 +7,7 @@ C DREF-P1-put-rcu-free
  *
  * P0 is fast_dput(): its decrement reaches zero and retain_dentry()
  * looks at ->d_flags, all inside one read-side section.
- * From b20c5c5b2183 on that is rcu_read_lock(), since 3fa42b7d5018 a
+ * From e246657ef8b2 on that is rcu_read_lock(), since a14e4e4a9475 a
  * region with preemption disabled.
  *
  * P1 is anybody who finds the dentry idle afterwards and kills it:
@@ -32,7 +32,7 @@ C DREF-P1-put-rcu-free
  * tools/memory-model/Documentation/litmus-tests.txt says to write one,
  * with the filter for the executions in which P2 starts too early.
  *
- * Code (fs/dcache.c at 3fa42b7d5018):
+ * Code (fs/dcache.c at a14e4e4a9475):
  *    1181   preempt_disable();
  *    1186   count = atomic_long_dec_return_release(&dentry->__d_count);
  *    1210   if (retain_dentry(dentry, false)) {

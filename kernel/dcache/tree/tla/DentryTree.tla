@@ -7,7 +7,7 @@
 (* COUNT picks the count.  "lockref" is the code as it is at c12cdbbd335a: *)
 (* an int that shares a word with ->d_lock, changed by a cmpxchg that only *)
 (* goes through while the lock is free.  "atomic" is the series "dcache:   *)
-(* switch to an atomic reference count" at 3fa42b7d5018: an atomic_long_t  *)
+(* switch to an atomic reference count" at a14e4e4a9475: an atomic_long_t  *)
 (* next to the lock, with a bit that freezes it.  Everything else is the   *)
 (* same text for both.                                                     *)
 (*                                                                         *)

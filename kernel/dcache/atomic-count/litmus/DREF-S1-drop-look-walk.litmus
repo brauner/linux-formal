@@ -45,7 +45,7 @@ C DREF-S1-drop-look-walk
  * Code (fs/afs/dir.c at c12cdbbd335a):
  *    2155   d_drop(new_dentry);
  *    2159   if (d_count(new_dentry) > 2) {
- * Code (fs/dcache.c at 3fa42b7d5018):
+ * Code (fs/dcache.c at a14e4e4a9475):
  *     723   dentry->d_hash.pprev = NULL;
  *     724   write_seqcount_invalidate(&dentry->d_seq);
  * fs/namei.c:

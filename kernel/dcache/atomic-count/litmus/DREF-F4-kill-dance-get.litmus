@@ -19,7 +19,7 @@ C DREF-F4-kill-dance-get
  * count doesn't end at one; or P0 finds the count frozen with ->d_lock
  * held.
  *
- * Code (fs/dcache.c at 3fa42b7d5018):
+ * Code (fs/dcache.c at a14e4e4a9475):
  *     922   if (!inode || likely(spin_trylock(&inode->i_lock)))
  *     929   d_count_unfreeze(dentry);
  *     943   if (likely(d_count_freeze_if_zero(dentry)))
