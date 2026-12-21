@@ -81,6 +81,14 @@ Coredumps, [`kernel/coredump/`](kernel/coredump/):
 |---|---|---|---|
 | [`rendezvous/`](kernel/coredump/rendezvous/) | the coredump rendezvous and the signal, exit, fork, exec and io-wq code around it | TLA+ | queued for v7.4 |
 
+The dcache, [`kernel/dcache/`](kernel/dcache/):
+
+| Model | What it models | Methods | Status |
+|---|---|---|---|
+| [`lockref-count/`](kernel/dcache/lockref-count/) | the reference count of a dentry in a lockref next to d_lock, with every way a reference is taken and dropped, the kill, the LRU and the shrink lists, d_delete(), afs_unlink(), the alias list and DCACHE_NORCU; and the count that wraps | TLA+ | queued for v7.5, at c12cdbbd335a |
+| [`atomic-count/`](kernel/dcache/atomic-count/) | the same with the count as an atomic_long_t and a bit that freezes it, over the same world and with the same properties, and the ordering its lockless users need | TLA+, LKMM litmus | proposed |
+| [`tree/`](kernel/dcache/tree/) | both counts in a tree of dentries: rename and d_splice_alias() next to the path walk, dget_parent(), the lookups, dput() with the kill going up through the parents, and the LRU walk | TLA+ | proposed |
+
 libfs, [`kernel/libfs/`](kernel/libfs/):
 
 | Model | What it models | Methods | Status |
@@ -224,6 +232,50 @@ finding. In short:
   or sleeps behind someone else's page fault, unless it waits only while
   the owner of the claim copies without faults.
   [`kernel/pipe/spinlock/`](kernel/pipe/spinlock/)
+- **The reference count of a dentry**: the count in the lockref is an
+  int and wraps when enough references are held, and then the dentry is
+  killed with all of them held. With the count as an atomic_long_t that
+  d_lock doesn't keep still anymore, every property the lockref has
+  holds in every mix of the modelled paths. Each of the four freezes
+  that the models have, the get and the put that respect them and every
+  unfreeze is load-bearing. References are taken with relaxed atomics,
+  as they are with the lockref, and dropped with release ones, and that
+  is enough
+  because of the smp_rmb() in retain_dentry() and the one in
+  read_seqcount_retry(): without the first an idle dentry ends up on no
+  list and without the second a walk misses a d_delete(), in both
+  models. lock_for_kill() can't kill with a cmpxchg from zero in place
+  of the freeze: under sequential consistency nothing breaks, but a
+  cmpxchg that fails orders nothing against the last dput(), and an idle
+  dentry ends up on no list. The slowpath of the get has to take d_lock
+  before it says that a dentry is dead, or a lookup that tries again
+  finds the same dentry again. A freeze doesn't stop a plain dget() by
+  somebody without a reference, and the count of a dentry that is freed
+  without an RCU delay must not be frozen while others hold it.
+  d_make_discardable() can go by what its decrement returns and leave a
+  dentry that somebody else holds to their last dput(). With the count
+  in a word of its own, the last dput() sees what another holder changed
+  before it dropped its reference because that holder's decrement is a
+  release, where the lockref needed nothing. A relaxed one would leave
+  the unhash to the smp_wmb() behind it and miss a bit of d_flags that
+  has none. In a tree of dentries a rename doesn't freeze anything, so
+  with the atomic count a get or a put lands in the middle of
+  `__d_move()` where the lockref made it wait for d_lock. Every such
+  place has a check behind it: d_seq for the path walk and the first
+  half of dget_parent(), the references of whoever renames for a put,
+  and for the second half of dget_parent() its second look at d_parent
+  under the parent's lock, which the lockref only needed after two
+  renames and the atomic count needs after one. The freeze and the
+  unfreeze are fully ordered, and in the litmus tests an acquire freeze
+  and a release unfreeze do as well for every place in the code. The
+  TLA+ models found no bug in the series. The litmus tests found one
+  look at the count that the lockref made exact and the atomic count
+  wouldn't have: afs_rename() took the target off the hash and then
+  read the count, and a walk in RCU mode could take a reference that
+  the look missed and still pass its check of d_seq. That is store
+  buffering, which no interleaving shows. The series freezes the count
+  around that look now, as it does in afs_unlink().
+  [`kernel/dcache/`](kernel/dcache/)
 
 ## Reading a TLA+ directory
 
