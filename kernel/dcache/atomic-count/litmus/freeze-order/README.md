@@ -13,13 +13,15 @@ would lose with a weaker one:
 | C | fully ordered, as it is | atomic_long_fetch_andnot_release() |
 | D | atomic_long_fetch_or_acquire() | fully ordered, as it is |
 
-Everything else is as the series has it at 686ae35a64aa: the relaxed
+Everything else is as the series has it at 9939985545d4: the relaxed
 get, the release put, the smp_rmb() of retain_dentry() and the one of
-read_seqcount_retry().
+read_seqcount_retry(). Note that 9939985545d4 isn't part of the series
+as it was sent and will be folded into the patch that switches to the
+atomic count so its id will change.
 
 ## The files
 
-69 of the 113 tests in `..` have a freeze or an unfreeze in
+75 of the 119 tests in `..` have a freeze or an unfreeze in
 one of their processes. A variant has the programs of its test with
 `atomic_fetch_or()` and `atomic_fetch_andnot()` replaced, and it is
 named after the orderings its programs end up with:
@@ -40,7 +42,7 @@ test or of another variant isn't written. So:
   carry once the freeze isn't fully ordered.
 - `A1r` has a relaxed freeze and no unfreeze, and no variant.
 
-That makes 234 files. The header of each says what it changes, and
+That makes 256 files. The header of each says what it changes, and
 why where its result isn't the one of its test.
 
 ## Running
@@ -122,6 +124,11 @@ D.
 | `U5o-delete-busy-walk-unfrozen` | Sometimes | Sometimes | Sometimes | Sometimes | Sometimes |
 | `U6-unlink-block-walk` | Never | Never | Never | Never | Never |
 | `U6n-unlink-block-walk-no-rmb` | Sometimes | Sometimes | Sometimes | Sometimes | Sometimes |
+| `W1-lru-isolate-waiter` | Never | Never | Never | Never | Never |
+| `W1n-lru-isolate-waiter-no-rmb` | Sometimes | Sometimes | Sometimes | Sometimes | Sometimes |
+| `W2-shrink-list-waiter` | Never | Never | Never | Never | Never |
+| `W3-tree-work-waiter` | Never | Never | Never | Never | Never |
+| `W4-lru-isolate-no-wait` | Sometimes | Sometimes | Sometimes | Sometimes | Sometimes |
 
 The tests with a relaxed unfreeze:
 
@@ -135,6 +142,7 @@ The tests with a relaxed unfreeze:
 | `S1zm-freeze-drop-walk-relaxed` | Sometimes | Sometimes | Sometimes |
 | `U1m-unfreeze-relaxed-walk` | Sometimes | Sometimes | Sometimes |
 | `U2-unfreeze-relaxed-waiter` | Never | Never | Never |
+| `W1m-lru-isolate-waiter-relaxed` | Sometimes | Sometimes | Sometimes |
 
 ## What follows
 
@@ -176,10 +184,11 @@ The tests with a relaxed unfreeze:
   stores something that a freezer reads and then looks at the count
   without d_lock. The stores in front of the freeze for somebody who
   sees the frozen count (`F7`, and one more final state in the variants
-  of `A1` and `D2o`): whoever sees a frozen count takes d_lock. The
-  frozen count for somebody who saw a store behind the freeze and then
-  reads the count with a plain load (`F8`, and one more final state in
-  the variants of `U4`): a get is a read-modify-write.
+  of `A1` and `D2o`): a get that sees a frozen count takes d_lock, and
+  so does a put that took it to zero, as the puts of these tests do.
+  The frozen count for somebody who saw a store behind the freeze and
+  then reads the count with a plain load (`F8`, and one more final
+  state in the variants of `U4`): a get is a read-modify-write.
 - The freeze of afs_rename() holds in both orders under all four
   (`S1z`, which is the order that the series has, and `S1y`). Freeze
   first leans on the unfreeze alone.

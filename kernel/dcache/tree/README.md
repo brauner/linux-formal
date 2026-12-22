@@ -1,10 +1,13 @@
 # The reference count in a tree of dentries
 
 Status: proposed. With `COUNT = "atomic"` the model follows the series
-"dcache: scale the reference count", 64d0b2eb8742..686ae35a64aa, whose
-last 19 patches are the count. With `COUNT = "lockref"` it follows
-Linus' tree at 64d0b2eb8742 (v7.4-769), which the series is based on
-and where the count is in a lockref.
+"dcache: scale the reference count", 64d0b2eb8742..751c20aab986, whose
+last 19 patches are the count, with 9939985545d4 ("dcache: only wait in
+dput() for the last reference") on top of it. With `COUNT = "lockref"`
+it follows Linus' tree at 64d0b2eb8742 (v7.4-769), which the series is
+based on and where the count is in a lockref. Note that 9939985545d4
+isn't part of the series as it was sent and will be folded into the
+patch that switches to the atomic count so its id will change.
 
 [`../lockref-count/`](../lockref-count/) and
 [`../atomic-count/`](../atomic-count/) have one dentry. This model has a
@@ -173,10 +176,11 @@ lockref_get_not_zero() and lockref_put_return() as a cmpxchg that only
 goes through while d_lock is free and that otherwise waits for the lock,
 and every count that is read or changed with d_lock held as it is.
 `"atomic"` has dget_not_dead() with its slowpath, the release decrement
-of fast_dput() with fast_dput_slowpath(), d_count_freeze_if_zero() in
-lock_for_kill(), d_count_freeze() in dentry_lru_isolate(), and the plain
-increments and decrements of dget(), dget_dlock(), d_add_child() and
-d_del_child().
+of fast_dput() with fast_dput_slowpath(), which only takes d_lock for a
+frozen count that the decrement took to zero, d_count_freeze_if_zero()
+in lock_for_kill(), d_count_freeze() in dentry_lru_isolate(), and the
+plain increments and decrements of dget(), dget_dlock(), d_add_child()
+and d_del_child().
 
 The dentries: a root R that somebody holds for good, the directories P
 and Q under it, A under P, B under Q or under P, and C, which is a child
@@ -299,6 +303,16 @@ Every configuration comes out as expected, see
 - With every protection on all properties hold for both counts in every
   scenario, and every task gets through.
 - The model found no bug in the series and none in the code as it is.
+- A dput() of the atomic count only waits for a frozen count that it
+  took to zero. With a reference left in the count it is done, and all
+  properties hold in every scenario. That reference can be the one a
+  directory holds for its children (`at_witness_put_left_lru`) or what
+  a walk added that still waits for d_lock
+  (`at_witness_put_pend_lru`, `at_witness_put_pend_kill`). The walk
+  then gets its reference from the unfreeze, and its dput() puts the
+  dentry back on the LRU (`at_witness_pend_add`). A dput() that doesn't
+  wait either when it takes a frozen count to zero leaves a dentry
+  around that isn't worth keeping (`at_no_put_wait`: `Reaped`).
 - The two counts differ in four places, and each has a check in the
   code. The second half of dget_parent() runs into a stale d_parent
   after one rename (above). Gets and puts go through in the middle of

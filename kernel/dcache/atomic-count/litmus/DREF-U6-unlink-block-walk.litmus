@@ -34,7 +34,7 @@ C DREF-U6-unlink-block-walk
  * with a look in its place the increment lands between the look and
  * the block (DREF-U6m).
  *
- * Code (fs/nfs/dir.c at 686ae35a64aa):
+ * Code (fs/nfs/dir.c at 9939985545d4):
  *    2662   if (d_lock_frozen(dentry) > 1 &&
  *    2682   block_revalidate(dentry);
  *    2684   d_unlock_frozen(dentry);

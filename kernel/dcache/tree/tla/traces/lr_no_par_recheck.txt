@@ -1,8 +1,8 @@
 Invariant WalkRight is violated.
 tasks: T1 sp, T2 aqb
   1 Initial       A[0 P/P a hashed seq=0 lru R I] B[1 Q/Q b unhashed seq=0 - R neg] C[0 R/R c hashed seq=0 lru R own] P[1 R/R p hashed seq=0 lru R own] Q[3 R/R q hashed seq=0 lru R own] R[2 R/- / unhashed seq=0 - own] | T1=sp0(BQ) T2=p1(Q)
-  2 Splice0    T1  ilock=T1 | T1=sp1(BQ) T2=p1(Q)
-  3 Par1       T2  ilock=T1 | T1=sp1(BQ) T2=p5(Q)
+  2 Par1       T2  | T1=sp0(BQ) T2=p5(Q)
+  3 Splice0    T1  ilock=T1 | T1=sp1(BQ) T2=p5(Q)
   4 Splice1    T1  ilock=T1 | T1=g(BQ) T2=p5(Q)
   5 Get        T1 A[1 P/P a hashed seq=0 lru R I] ilock=T1 | T1=sp2(ABQ) T2=p5(Q)
   6 Splice2    T1  | T1=sp3(ABQ) T2=p5(Q)
@@ -11,8 +11,8 @@ tasks: T1 sp, T2 aqb
   9 Splice5    T1  rl=T1 | T1=sp7(ABPQ) T2=p5(Q)
  10 Splice7    T1  | T1=dp(ABPQ) T2=p5(Q)
  11 PutDec     T1 A[0 P/P a hashed seq=0 lru R I] | T1=dr(BPQ)* T2=p5(Q)
- 12 PutLook    T1  | T1=dp(BPQ) T2=p5(Q)
- 13 Par5       T2  | T1=dp(BPQ) T2=p6(Q)*
+ 12 Par5       T2  | T1=dr(BPQ)* T2=p6(Q)*
+ 13 PutLook    T1  | T1=dp(BPQ) T2=p6(Q)*
  14 PutDec     T1 P[1 R/R p hashed seq=0 lru R own] | T1=ld(BQ) T2=p6(Q)*
  15 LookupDone T1 B[1 Q/Q b unhashed seq=0 - R neg] | T1=dp(BQ) T2=p6(Q)*
  16 Par6       T2 B[1 L=T2 Q/Q b unhashed seq=0 - R neg] | T1=dp(BQ) T2=p7(Q)

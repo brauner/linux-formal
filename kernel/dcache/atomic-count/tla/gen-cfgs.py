@@ -205,6 +205,18 @@ no("no_slow_dead_cas", "kill_race", {**OFF("FIX_SLOW_DEAD"), **CAS}, "NoRefOnDea
 add("small_parent_twice", "parent_twice", {"BITS": 5}, SAFETY)
 no("no_dead_reset", "parent_twice", {**OFF("FIX_DEAD_RESET"), "BITS": 5}, "NoWarn")
 no("no_put_frozen", "lru", OFF("FIX_PUT_FROZEN"), "NotLost")
+# a put that is done whatever its decrement left in a frozen count: nobody
+# looks at the dentry again after the last reference went, neither against
+# dentry_lru_isolate() nor against a lock_for_kill() that found it busy
+NEVER = {"PUT_WAIT": '"never"'}
+no("no_put_wait", "lru", NEVER, "NotLost")
+no("no_put_wait_kill", "walk_kill", NEVER, "NotLost")
+# fast_dput_slowpath() as the first version of the series had it: every
+# put that finds the count frozen goes for ->d_lock, also when references
+# are left
+WAIT = {"PUT_WAIT": '"always"'}
+no("no_put_shortcut", "lru_two", WAIT, None, "pass")
+no("no_put_shortcut_mix3", "mix3", WAIT, None, "pass")
 no("no_put_idle", "kill_race", OFF("FIX_PUT_IDLE"), "RetainAlive")
 no("no_put_idle_list", "list_kill", OFF("FIX_PUT_IDLE"), "RetainAlive")
 no("no_unfreeze_kill_busy", "lru_walk", {"NO_UNFREEZE": '"kill_busy"'}, "FreezeHeld")
@@ -219,9 +231,12 @@ no("no_unfreeze_atomic_lru", "lru_two", OFF("FIX_UNFREEZE_ATOMIC"), "Ledger")
 no("no_unfreeze_atomic_get", "delete", OFF("FIX_UNFREEZE_ATOMIC"), "Ledger")
 no("no_norcu_alias_dlock", "norcu", {"NORCU_ALIAS": '"dlock"'}, "NoUAF")
 no("no_norcu_alias_plain", "norcu", {"NORCU_ALIAS": '"plain"'}, "NoUAF")
-# d_count_freeze() of a dentry that is freed without an RCU delay: whoever
-# drops a reference meanwhile goes for ->d_lock without one
-no("no_norcu_callers", "norcu_delete", OFF("FIX_NORCU_CALLERS"), "NoUAF")
+# d_count_freeze() of a dentry that is freed without an RCU delay and that
+# others hold.  Whoever drops a reference meanwhile leaves the one of
+# d_delete()'s caller in the count and is done so nothing breaks.  With
+# the put of the first version it goes for ->d_lock without a reference
+no("no_norcu_callers", "norcu_delete", OFF("FIX_NORCU_CALLERS"), None, "pass")
+no("no_put_shortcut_norcu", "norcu_delete", {**OFF("FIX_NORCU_CALLERS"), **WAIT}, "NoUAF")
 # a freeze without ->i_lock doesn't stop a plain dget() under ->i_lock
 no("no_ilock_callers", "ialias_afs", OFF("FIX_ILOCK_CALLERS"), "SoleUser")
 no("no_free_list", "list_kill", OFF("FIX_FREE_LIST"), "NoUAF")
@@ -294,6 +309,20 @@ WITNESSES = {
     "witness_get_waited":     ("delete", "NoGetWaited"),
     "witness_norcu_refused":  ("norcu", "NoNorcuRefused"),
     "witness_put_frozen":     ("lru", "NoPutFrozen"),
+    # a put that leaves a reference in a frozen count and is done, by who
+    # froze the count
+    "witness_put_left_kill":  ("late", "NoPutLeftKill"),
+    "witness_put_left_lru":   ("lru_two", "NoPutLeftLru"),
+    "witness_put_left_delete": ("delete_hold", "NoPutLeftDelete"),
+    "witness_put_left_afs":   ("afs_put", "NoPutLeftAfs"),
+    # ... and one that leaves nothing in it but an increment that waits;
+    # that increment is the only reference once the count is unfrozen, and
+    # its dput() puts the dentry back on the LRU or kills it
+    "witness_put_pend_kill":  ("late", "NoPutPendKill"),
+    "witness_put_pend_lru":   ("parallel_lru", "NoPutPendLru"),
+    "witness_pend_ref":       ("parallel_lru", "NoPendRef"),
+    "witness_pend_add":       ("parallel_lru", "NoPendAdd"),
+    "witness_pend_kill":      ("late", "NoPendKill"),
     "witness_retain_lockless": ("lru", "NoRetainLockless"),
     "witness_retain_add":     ("retain", "NoRetainAdd"),
     "witness_dance":          ("alias_dance", "NoDance"),
@@ -329,10 +358,19 @@ WITNESSES = {
 }
 for name, (l, inv) in WITNESSES.items():
     add(name, l, {"TRACK_HIST": "TRUE"}, [inv], (), "violation")
+# and what is never reached: the caller of d_delete() or afs_unlink() holds
+# a reference so a put under their freeze always leaves one
+NEVER_REACHED = {
+    "witness_put_pend_delete": ("delete_lookup", "NoPutPendDelete"),
+    "witness_put_pend_afs":   ("afs_put", "NoPutPendAfs"),
+}
+for name, (l, inv) in NEVER_REACHED.items():
+    add(name, l, {"TRACK_HIST": "TRUE"}, [inv], (), "pass")
 
 DEFAULTS = {"Kinds": "{}", "BITS": 6, "BaseRefs": 0, "NEG_POLICY": "FALSE", "GET": '"xadd"',
             "KILL": '"freeze"', "NORCU_ALIAS": '"nonzero"', "NO_UNFREEZE": '"none"', "DISCARD": '"release"',
-            **{f: "TRUE" for f in FIXES}, "GET_ORDER": '"rmb"', "PUT_ORDER": '"rmb"', "PRIO": '"none"', "SB": "FALSE",
+            **{f: "TRUE" for f in FIXES}, "GET_ORDER": '"rmb"', "PUT_ORDER": '"rmb"', "PUT_WAIT": '"last"',
+            "PRIO": '"none"', "SB": "FALSE",
             "TRACK_HIST": "FALSE"}
 
 def tla_set(xs):

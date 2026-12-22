@@ -164,7 +164,7 @@ steps that model it, and exits with 1 then. Check those steps against
 their code and change the model or the map where it has to. Then
 `--update <new state>` moves the rows there.
 
-Against da94c567395c, where the patches for the count start in the
+Against 998ad22a8d41, where the patches for the count start in the
 series of [`../../atomic-count/`](../../atomic-count/), it flags
 nothing.
 

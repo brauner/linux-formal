@@ -3,7 +3,7 @@
 (* The reference count of a dentry as an atomic_long_t next to ->d_lock,   *)
 (* with a bit that freezes it: fs/dcache.c, include/linux/dcache.h,        *)
 (* fs/namei.c, fs/libfs.c, fs/afs/dir.c and fs/ceph/mds_client.c at        *)
-(* 686ae35a64aa, the series "dcache: scale the reference count".           *)
+(* 9939985545d4, the series "dcache: scale the reference count".           *)
 (*                                                                         *)
 (* The count (->__d_count), scaled from 64 bits to BITS bits:              *)
 (*                                                                         *)
@@ -16,13 +16,15 @@
 (* somebody else holds ->d_lock.  What ->d_lock still does: a dentry only  *)
 (* dies with it held, and a count is only frozen and unfrozen with it      *)
 (* held.  While the count is frozen dget_not_dead() waits for ->d_lock     *)
-(* and whoever drops a reference takes ->d_lock before it looks at the     *)
-(* dentry.  lock_for_kill(), dentry_lru_isolate(), d_delete() and          *)
-(* afs_unlink() freeze here.  Who else freezes is in ../README.md.         *)
+(* and whoever drops the last reference takes ->d_lock before it looks at  *)
+(* the dentry.  A put that leaves a reference in the frozen count has      *)
+(* nothing to look at and is done (PUT_WAIT).  lock_for_kill(),            *)
+(* dentry_lru_isolate(), d_delete() and afs_unlink() freeze here.  Who     *)
+(* else freezes is in ../README.md.                                        *)
 (*                                                                         *)
 (* GET is how dget_not_dead() takes its reference: "xadd" is the increment *)
-(* of 001a5c4098bf, "cas" the cmpxchg loop that an earlier version of that *)
-(* patch had.  686ae35a64aa replaces rcu_read_lock() in fast_dput() by a   *)
+(* of f8d7e3c77121, "cas" the cmpxchg loop that an earlier version of that *)
+(* patch had.  751c20aab986 replaces rcu_read_lock() in fast_dput() by a   *)
 (* region with preemption disabled.  The model has one kind of read-side   *)
 (* section, so that commit is the same model; what it adds is the          *)
 (* hand-over in fast_dput_slowpath(), FIX_PUT_BRIDGE.                      *)
@@ -77,7 +79,11 @@ CONSTANTS
     FIX_SLOW_LOCK,      \* dget_not_dead_slowpath() takes ->d_lock before it says that a count is dead
     FIX_SLOW_DEAD,      \* dget_not_dead_slowpath() fails for a dead count
     FIX_DEAD_RESET,     \* dget_not_dead_slowpath() stores D_COUNT_DEAD again
-    FIX_PUT_FROZEN,     \* fast_dput() takes ->d_lock when its decrement returns a frozen count
+    FIX_PUT_FROZEN,     \* fast_dput() goes by the frozen bit when its decrement returns a frozen count
+    PUT_WAIT,           \* fast_dput_slowpath() and a count that the decrement left frozen: "last":
+                        \* it takes ->d_lock if no reference is left in the count and is done if
+                        \* one is; "always": it takes ->d_lock whatever is left, as the first
+                        \* version of the series had it; "never": it is done whatever is left
     GET_ORDER,          \* a get and the check of ->d_seq after it: "rmb": the relaxed get and
                         \* the smp_rmb() of read_seqcount_retry(); "full": a fully ordered get;
                         \* "none": relaxed and no smp_rmb(); "acquire": no smp_rmb() and an
@@ -325,6 +331,10 @@ Unfreeze(place, t) == IF NO_UNFREEZE = place THEN cnt
 
 GetFail(t) == IF reg[t].gt = "i3" THEN "i4" ELSE "gx"
 
+\* a put left nothing in a frozen count but increments that wait (see
+\* PutLeft), and nobody holds a reference now
+PendOnly == ~Held /\ hist \cap {"put_pend_kill", "put_pend_lru", "put_pend_delete", "put_pend_afs"} # {}
+
 \* dget_not_dead(): atomic_long_add_negative(1); with "cas" the cmpxchg loop,
 \* which is its last cmpxchg
 Get(t) ==
@@ -373,7 +383,8 @@ GetSlow(t) ==
     /\ pc' = [pc EXCEPT ![t] = IF r.n = "t" THEN reg[t].gt ELSE IF r.n = "f" THEN GetFail(t) ELSE "gl"]
     /\ bad' = bad \cup Touch(t)
                   \cup (IF r.n = "f" /\ HashGet(t) /\ d.hashed THEN {"dead_hashed"} ELSE {})
-    /\ hist' = Hist(IF r.n = "t" THEN {"get_unfrozen"} ELSE {})
+    /\ hist' = Hist((IF r.n = "t" THEN {"get_unfrozen"} ELSE {})
+                    \cup (IF r.n = "t" /\ own[t].pend = 1 /\ PendOnly THEN {"pend_ref"} ELSE {}))
     /\ UNCHANGED <<dlock, ilock, d>>
     /\ MemStep(t)
 
@@ -420,7 +431,8 @@ GetLocked(t) ==
     /\ pc' = [pc EXCEPT ![t] = IF ok THEN reg[t].gt ELSE GetFail(t)]
     /\ bad' = bad \cup Touch(t) \cup (IF IsFrozen(cnt) THEN {"warn_frozen"} ELSE {})
                   \cup (IF ~ok /\ HashGet(t) /\ d.hashed THEN {"dead_hashed"} ELSE {})
-    /\ hist' = Hist(IF ~ok /\ HashGet(t) THEN {"hash_fail"} ELSE {})
+    /\ hist' = Hist((IF ~ok /\ HashGet(t) THEN {"hash_fail"} ELSE {})
+                    \cup (IF ok /\ own[t].pend = 1 /\ PendOnly THEN {"pend_ref"} ELSE {}))
     /\ UNCHANGED <<ilock, d, reg>>
     /\ MemStep(t)
 
@@ -501,6 +513,28 @@ NorcuInc(t) ==
 \* preempt_enable() comes first
 PutLock == IF FIX_PUT_BRIDGE THEN "pl" ELSE "pb"
 
+ASSUME PUT_WAIT \in {"last", "always", "never"}
+
+\* fast_dput_slowpath() with the frozen count c that the decrement left: if
+\* c has no reference in it the put was the last one and goes for ->d_lock,
+\* because whoever froze the count may be taking the dentry off the LRU
+\* right now.  Else it doesn't look at the dentry again and is done.  An
+\* increment of dget_not_dead() that waits for ->d_lock counts as well: it
+\* is a reference once the count is unfrozen, and a count that wasn't
+\* frozen at zero isn't marked dead
+PutFrozen(c) == IF PUT_WAIT = "always" \/ (PUT_WAIT = "last" /\ c = FROZEN) THEN PutLock ELSE "next"
+
+\* witnesses of a put that left a frozen count above zero and is done: who
+\* froze the count, and whether a reference is left in it ("put_left_") or
+\* only increments that wait ("put_pend_")
+Freezer == IF dlock = NoTask THEN "none"
+           ELSE IF pc[dlock] \in {"ku", "k3", "kd"} THEN "kill"
+           ELSE IF pc[dlock] \in {"s4", "s5"} THEN "lru"
+           ELSE IF pc[dlock] \in {"x4", "x5"} THEN "delete"
+           ELSE IF pc[dlock] \in {"a3", "a4"} THEN "afs"
+           ELSE "none"
+PutLeft(t) == {(IF Others(t) \/ own[t].refs > 1 THEN "put_left_" ELSE "put_pend_") \o Freezer}
+
 \* PUT_ORDER = "rmb", the release decrement in front of the smp_rmb() of
 \* retain_dentry(): the read of ->d_flags is ordered after the read half of
 \* the decrement and not after its write half, and the release orders
@@ -528,7 +562,7 @@ PutDecQ(t) ==
         stands == t \in pk \/ PUT_ORDER = "none"
         nxt == IF seen > 0 THEN "next"
                ELSE IF seen = 0 THEN (IF stands THEN "ph" ELSE "pf")
-               ELSE IF IsFrozen(seen) THEN PutLock
+               ELSE IF IsFrozen(seen) THEN PutFrozen(seen)
                ELSE "pw"
     IN
     /\ pc[t] = "pq"
@@ -539,12 +573,14 @@ PutDecQ(t) ==
     /\ pc' = [pc EXCEPT ![t] = nxt]
     /\ bad' = bad \cup Touch(t)
     /\ hist' = Hist((IF IsFrozen(c) THEN {"put_frozen"} ELSE {})
+                    \cup (IF IsFrozen(c) /\ nxt = "next" THEN PutLeft(t) ELSE {})
                     \cup (IF nxt = "ph" THEN {"put_early"} ELSE {}))
     /\ UNCHANGED <<dlock, ilock, d>>
     /\ MemStep(t)
 
 \* fast_dput(): preempt_disable(), atomic_long_dec_return_release(): frozen
-\* (or below zero), more references left, or the last one.  The store
+\* (or below zero), more references left, or the last one.  A frozen count
+\* is fast_dput_slowpath()'s: see PutFrozen.  The store
 \* buffer of the task is empty here, it was emptied when the task dropped
 \* ->d_lock.  With the release that is what the memory model gives the last
 \* dput() of somebody else (../litmus/DREF-R2, and DREF-R2x without it)
@@ -553,7 +589,7 @@ PutDec(t) ==
         seen == IF FIX_PUT_FROZEN \/ ~IsFrozen(c) THEN c ELSE c - FROZEN
         nxt == IF seen > 0 THEN "next"
                ELSE IF seen = 0 THEN "pf"
-               ELSE IF IsFrozen(seen) THEN PutLock
+               ELSE IF IsFrozen(seen) THEN PutFrozen(seen)
                ELSE "pw"
     IN
     /\ pc[t] = "p"
@@ -562,7 +598,8 @@ PutDec(t) ==
                           ![t].rd = IF nxt = "next" THEN @ ELSE @ + G]
     /\ pc' = [pc EXCEPT ![t] = nxt]
     /\ bad' = bad \cup Touch(t)
-    /\ hist' = Hist(IF IsFrozen(c) THEN {"put_frozen"} ELSE {})
+    /\ hist' = Hist((IF IsFrozen(c) THEN {"put_frozen"} ELSE {})
+                    \cup (IF IsFrozen(c) /\ nxt = "next" THEN PutLeft(t) ELSE {}))
     /\ UNCHANGED <<dlock, ilock, d, reg>>
     /\ MemStep(t)
 
@@ -640,7 +677,8 @@ Retain(t) ==
     /\ dlock' = IF keep THEN NoTask ELSE dlock
     /\ pc' = [pc EXCEPT ![t] = IF keep THEN "next" ELSE "k1"]
     /\ bad' = bad \cup Touch(t) \cup (IF d.dead THEN {"retain_dead"} ELSE {})
-    /\ hist' = Hist(IF keep /\ d.lru = "none" THEN {"retain_add"} ELSE {})
+    /\ hist' = Hist((IF keep /\ d.lru = "none" THEN {"retain_add"} ELSE {})
+                    \cup (IF keep /\ d.lru = "none" /\ "pend_ref" \in hist THEN {"pend_add"} ELSE {}))
     /\ UNCHANGED <<cnt, ilock, reg, own>>
     /\ MemStep(t)
 
@@ -747,7 +785,8 @@ KillDead(t) ==
                   \cup (IF ok /\ Held THEN {"kill_busy"} ELSE {})
                   \cup (IF ok /\ IsDead(cnt) THEN {"kill_twice"} ELSE {})
     /\ hist' = Hist(IF ~ok THEN {}
-                    ELSE {"kill"} \cup (IF IsFrozen(cnt) /\ cnt # FROZEN THEN {"kill_pending"} ELSE {}))
+                    ELSE {"kill"} \cup (IF IsFrozen(cnt) /\ cnt # FROZEN THEN {"kill_pending"} ELSE {})
+                                  \cup (IF "pend_ref" \in hist THEN {"pend_kill"} ELSE {}))
     /\ d' = [d EXCEPT !.dead = @ \/ ok]
     /\ UNCHANGED <<own>>
     /\ MemStep(t)
@@ -1670,6 +1709,17 @@ NoGetUnfrozen == "get_unfrozen" \notin hist
 NoGetWaited == "get_waited" \notin hist
 NoNorcuRefused == "norcu_refused" \notin hist
 NoPutFrozen == "put_frozen" \notin hist
+NoPutLeftKill == "put_left_kill" \notin hist
+NoPutLeftLru == "put_left_lru" \notin hist
+NoPutLeftDelete == "put_left_delete" \notin hist
+NoPutLeftAfs == "put_left_afs" \notin hist
+NoPutPendKill == "put_pend_kill" \notin hist
+NoPutPendLru == "put_pend_lru" \notin hist
+NoPutPendDelete == "put_pend_delete" \notin hist
+NoPutPendAfs == "put_pend_afs" \notin hist
+NoPendRef == "pend_ref" \notin hist
+NoPendAdd == "pend_add" \notin hist
+NoPendKill == "pend_kill" \notin hist
 NoRetainLockless == "retain_lockless" \notin hist
 NoRetainAdd == "retain_add" \notin hist
 NoDance == "dance" \notin hist

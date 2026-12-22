@@ -60,6 +60,7 @@ What each protection is in the two models, and what TLC finds without it
 | afs_unlink() | (by d_lock) | `FIX_AFS_FREEZE`: `SoleUser` |
 | a get that isn't a clone respects the freeze | | `FIX_GET_FROZEN`: `SoleUser` |
 | a put respects the freeze | | `FIX_PUT_FROZEN`: `NotLost` |
+| a put that takes a frozen count to zero waits for d_lock | | `PUT_WAIT`: one that is done for every frozen count: `NotLost`. With a reference left in the count it is done and nothing breaks, and nothing does when it waits for every frozen count, as the first version of the series had it |
 | the check of d_seq is ordered after the read of the relaxed get | `GET_ORDER`: the smp_rmb() of read_seqcount_retry() after lockref_get_not_dead(). Without it: `PositiveStays`, `WalkSees` | `GET_ORDER`: the same smp_rmb() after dget_not_dead(). Without it: `PositiveStays`, `WalkSees`. An `_acquire` get in its place: `PositiveStays`, through the plain second look of the slowpath |
 | the look of dput() at d_flags is ordered after the read of its decrement | `PUT_ORDER`: the smp_rmb() of retain_dentry() after lockref_put_return(). Without it: `NotLost` | `PUT_ORDER`: the same smp_rmb() after atomic_long_dec_return_release(). Without it: `NotLost` |
 | every unfreeze | | `NO_UNFREEZE`, one configuration per place: `FreezeHeld` |
@@ -71,7 +72,7 @@ What each protection is in the two models, and what TLC finds without it
 | the locked part of dput() leaves a dead dentry alone | (a dead count isn't zero) | `FIX_PUT_IDLE`: d_idle(), not !d_count(): `RetainAlive` |
 | the count again after lock_for_kill() dropped d_lock for i_lock | `FIX_KILL_RECHECK`: `NoRefOnDead` | `FIX_KILL_RECHECK`: `NoRefOnDead` |
 | a DCACHE_NORCU dentry is only taken off the alias list from a count above zero | `NORCU_ALIAS`: `NoUAF` | `NORCU_ALIAS`: `NoUAF`, also when it is done the base's way with d_lock |
-| nobody unlinks a DCACHE_NORCU dentry | `FIX_NORCU_CALLERS`: nothing breaks without it | `FIX_NORCU_CALLERS`: the count of such a dentry must not be frozen while others hold it: `NoUAF` |
+| nobody unlinks a DCACHE_NORCU dentry | `FIX_NORCU_CALLERS`: nothing breaks without it | `FIX_NORCU_CALLERS`: nothing breaks without it. A put under the freeze of d_delete() leaves a reference in the count and doesn't touch the dentry again. While every put that saw a frozen count went for d_lock it was a use-after-free (`no_put_shortcut_norcu` in `atomic-count/tla/`) |
 | afs_unlink() never meets a plain dget() under i_lock | `FIX_ILOCK_CALLERS`: nothing breaks without it, lockref_get() waits for d_lock | `FIX_ILOCK_CALLERS`: a freeze without i_lock doesn't stop that dget(): `SoleUser`. The series takes the one such dget() out of the tree |
 | dentry_kill() leaves a dentry on a shrink list to the owner of the list | `FIX_FREE_LIST`: `NoUAF`, `NoWarn` | the same |
 | `__d_lookup()` checks d_unhashed() under d_lock | `FIX_LOOKUP_HASHED`: `NoRefOnDead` | the same |
@@ -128,15 +129,16 @@ word in between (`GET_ORDER`, `PUT_ORDER`).
 
 ## What the models cover
 
-Every function of fs/dcache.c and include/linux/dcache.h at 686ae35a64aa
+Every function of fs/dcache.c and include/linux/dcache.h at 9939985545d4
 that reads or changes the count of a dentry, that calls one of the
 helpers of the count, or that the series changes, with the steps that
 stand for it in each model. The steps are from the three `codemap.tsv`,
-where each has its lines and a hash of its function. "new" and
-"changed" are against da94c567395c, where the patches for the count
-start.
+where each has its lines and a hash of its function. "new" and "changed"
+are against 998ad22a8d41, where the patches for the count start.
 d_add_ci() and `__d_obtain_alias()` only take and drop references of
-their own with dget() and dput().
+their own with dget() and dput(). Note that 9939985545d4 isn't part of
+the series as it was sent and will be folded into the patch that
+switches to the atomic count so its id will change.
 
 **The count**
 
@@ -188,7 +190,7 @@ their own with dget() and dput().
 |---|---|---|---|---|---|
 | dput() | changed | `PutDec` | `PutDec` |  |  |
 | fast_dput() | changed | `PutDec`, `PutWait`, `PutUnder` +5 | `PutDec`, `PutHashed`, `PutDecQ` | `PutDec`, `PutLook`, `PutLock` +1 |  |
-| fast_dput_slowpath() | new |  | `PutWarn`, `PutLocked`, `PutIdle` +1 | `PutLock`, `PutLocked` |  |
+| fast_dput_slowpath() | new |  | `PutWarn`, `PutFrozen`, `PutLocked` +2 | `PutDec`, `PutLock`, `PutLocked` |  |
 | retain_dentry() |  | `PutFlags`, `PutHashed`, `Retain` +1 | `PutFlags`, `PutHashed`, `Retain` +1 | `Keep`, `Retained`, `PutLook` |  |
 | finish_dput() |  | `Retain`, `Lput3` | `Retain`, `Lput3` | `KillUp` |  |
 | lock_for_kill() | changed | `Kill1`, `Kill3`, `Kill4` +2 | `Kill1`, `KillBusy`, `Kill3` +3 | `Kill1`, `Kill2`, `Kill2a` +1 |  |
@@ -282,7 +284,7 @@ their own with dget() and dput().
 | d_find_primary() in fs/ceph/mds_client.c | `IAlias1`, `IAlias2`, `Alias3` | `Alias1`, `Alias3` |  |  |
 | detach_attrs() in fs/configfs/dir.c |  |  |  | dget_dlock() of a child with both locks held |
 | find_acceptable_alias() in fs/exportfs/expfs.c |  |  |  | dget_alias_ilocked() under i_lock: the alias walk of the single-dentry models (`alias`), by another caller |
-| fuse_dentry_tree_work() in fs/fuse/dir.c |  |  |  | d_lock_frozen() and d_unlock_frozen() around the store of DCACHE_OP_DELETE, which the last dput() reads without d_lock, and around `__move_to_shrink_list()`. It holds no reference, so the dentry can be dead, and then the two change nothing. In the models that bit is a constant of the dentry and nobody freezes a dead count. It is in the litmus tests (`DREF-A4`) |
+| fuse_dentry_tree_work() in fs/fuse/dir.c |  |  |  | d_lock_frozen() and d_unlock_frozen() around the store of DCACHE_OP_DELETE, which the last dput() reads without d_lock, and around `__move_to_shrink_list()`. It holds no reference, so the dentry can be dead, and then the two change nothing. In the models that bit is a constant of the dentry and nobody freezes a dead count. It is in the litmus tests (`DREF-A4`, and `DREF-W3` for a dput() under its freeze that leaves nothing in the count but a get that waits) |
 | scan_positives() in fs/libfs.c |  |  |  | dget_dlock() of a child with both locks held |
 | find_next_child() in fs/libfs.c |  |  |  | the same |
 | stashed_dentry_get() in fs/libfs.c | `Get`, `GetOut`, `Stash1` +1 | `Get`, `GetOut`, `Stash1` +1 |  |  |

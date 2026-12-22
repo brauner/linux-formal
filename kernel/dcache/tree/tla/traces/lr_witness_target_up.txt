@@ -10,30 +10,30 @@ tasks: T1 mv, T2 pb
   8 Move6      T1 A[1 L=T1 Q/P b off seq=1 lru R own] B[2 L=T1 Q/Q b unhashed seq=1 lru R own] rl=T1 | T1=m9(ABPQ) T2=dp(B)
   9 Move9      T1 A[1 L=T1 Q/- b off seq=1 lru R own] P[1 L=T1 R/R p hashed seq=0 lru R own] rl=T1 | T1=m10(ABPQ) T2=dp(B)
  10 Move10     T1 A[1 L=T1 Q/Q b off seq=1 lru R own] rl=T1 | T1=m11(ABPQ) T2=dp(B)
- 11 Move11     T1  rl=T1 | T1=m12(ABPQ) T2=dp(B)
- 12 Move12     T1 A[1 L=T1 Q/Q b hashed seq=2 lru R own] B[2 L=T1 Q/Q b unhashed seq=2 lru R own] rl=T1 | T1=m13(ABPQ) T2=dp(B)
- 13 PutDec     T2  rl=T1 | T1=m13(ABPQ) T2=dl0(B)*
+ 11 PutDec     T2  rl=T1 | T1=m11(ABPQ) T2=dl0(B)*
+ 12 Move11     T1  rl=T1 | T1=m12(ABPQ) T2=dl0(B)*
+ 13 Move12     T1 A[1 L=T1 Q/Q b hashed seq=2 lru R own] B[2 L=T1 Q/Q b unhashed seq=2 lru R own] rl=T1 | T1=m13(ABPQ) T2=dl0(B)*
  14 Move13     T1 A[1 Q/Q b hashed seq=2 lru R own] B[2 Q/Q b unhashed seq=2 lru R own] P[1 R/R p hashed seq=0 lru R own] Q[2 R/R q hashed seq=0 lru R own] rl=T1 | T1=mv9(ABPQ) T2=dl0(B)*
  15 MoveUnlock T1  | T1=dp(ABPQ) T2=dl0(B)*
  16 PutDec     T1 B[1 Q/Q b unhashed seq=2 lru R own] | T1=dp(APQ) T2=dl0(B)*
  17 PutDec     T1 A[0 Q/Q b hashed seq=2 lru R own] | T1=dr(PQ)* T2=dl0(B)*
  18 PutLook    T1  | T1=dl(PQ)* T2=dl0(B)*
  19 PutLock    T1 A[0 L=T1 Q/Q b hashed seq=2 lru R own] | T1=dk(PQ) T2=dl0(B)*
- 20 PutLock    T2 B[0 L=T2 Q/Q b unhashed seq=2 lru R own] | T1=dk(PQ) T2=dk()
- 21 PutLocked  T2  | T1=dk(PQ) T2=k1()
- 22 PutLocked  T1  | T1=k1(PQ) T2=k1()
- 23 Kill1      T2  | T1=k1(PQ) T2=k2()
- 24 Kill1      T1  | T1=k2(PQ) T2=k2()
- 25 Kill2      T1  | T1=k3(PQ) T2=k2()
- 26 Kill3      T1 A[DEAD L=T1 Q/Q b unhashed seq=4 - R own] | T1=k4(PQ) T2=k2()
- 27 Kill4      T1 A[DEAD Q/Q b unhashed seq=6 - R neg] | T1=k5(PQ) T2=k2()
- 28 Kill5      T1 Q[2 L=T1 R/R q hashed seq=0 lru R own] | T1=k6(PQ) T2=k2()
+ 20 PutLocked  T1  | T1=k1(PQ) T2=dl0(B)*
+ 21 Kill1      T1  | T1=k2(PQ) T2=dl0(B)*
+ 22 Kill2      T1  | T1=k3(PQ) T2=dl0(B)*
+ 23 Kill3      T1 A[DEAD L=T1 Q/Q b unhashed seq=4 - R own] | T1=k4(PQ) T2=dl0(B)*
+ 24 Kill4      T1 A[DEAD Q/Q b unhashed seq=6 - R neg] | T1=k5(PQ) T2=dl0(B)*
+ 25 PutLock    T2 B[0 L=T2 Q/Q b unhashed seq=2 lru R own] | T1=k5(PQ) T2=dk()
+ 26 Kill5      T1 Q[2 L=T1 R/R q hashed seq=0 lru R own] | T1=k6(PQ) T2=dk()
+ 27 PutLocked  T2  | T1=k6(PQ) T2=k1()
+ 28 Kill1      T2  | T1=k6(PQ) T2=k2()
  29 Kill2      T2  | T1=k6(PQ) T2=k3()
- 30 Kill6      T1 A[DEAD L=T1 Q/Q b unhashed seq=6 - R neg] | T1=k7(PQ) T2=k3()
- 31 Kill7      T1 A[DEAD Q/- b unhashed seq=6 - R neg K freed{T1,T2}] | T1=k8(PQ) T2=k3()
- 32 Kill3      T2 B[DEAD L=T2 Q/Q b unhashed seq=2 - R own] | T1=k8(PQ) T2=k4()
- 33 Kill4      T2 A[DEAD Q/- b unhashed seq=6 - R neg K freed{T1}] B[DEAD Q/Q b unhashed seq=4 - R neg] | T1=k8(PQ) T2=k5()
- 34 Kill8      T1 A[DEAD Q/- b unhashed seq=6 - R neg K freed{}] Q[2 R/R q hashed seq=0 lru R own] | T1=dp(PQ) T2=k5()
+ 30 Kill3      T2 B[DEAD L=T2 Q/Q b unhashed seq=2 - R own] | T1=k6(PQ) T2=k4()
+ 31 Kill6      T1 A[DEAD L=T1 Q/Q b unhashed seq=6 - R neg] | T1=k7(PQ) T2=k4()
+ 32 Kill7      T1 A[DEAD Q/- b unhashed seq=6 - R neg K freed{T1,T2}] | T1=k8(PQ) T2=k4()
+ 33 Kill8      T1 A[DEAD Q/- b unhashed seq=6 - R neg K freed{T2}] Q[2 R/R q hashed seq=0 lru R own] | T1=dp(PQ) T2=k4()
+ 34 Kill4      T2 A[DEAD Q/- b unhashed seq=6 - R neg K freed{}] B[DEAD Q/Q b unhashed seq=4 - R neg] | T1=dp(PQ) T2=k5()
  35 PutDec     T1 Q[1 R/R q hashed seq=0 lru R own] | T1=dp(P) T2=k5()
  36 Kill5      T2 Q[1 L=T2 R/R q hashed seq=0 lru R own] | T1=dp(P) T2=k6()
  37 Kill6      T2 B[DEAD L=T2 Q/Q b unhashed seq=4 - R neg] | T1=dp(P) T2=k7()

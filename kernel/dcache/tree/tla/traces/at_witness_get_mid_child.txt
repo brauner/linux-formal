@@ -4,10 +4,10 @@ tasks: T1 mv, T2 wpa
   2 Walk0      T2  | T1=mv0(ABPQ) T2=w1()*
   3 MoveLock   T1  rl=T1 | T1=m1(ABPQ) T2=w1()*
   4 Move1      T1 Q[2 L=T1 R/R q hashed seq=0 lru R own] rl=T1 | T1=m2(ABPQ) T2=w1()*
-  5 Move2      T1 P[2 L=T1 R/R p hashed seq=0 lru R own] rl=T1 | T1=m3(ABPQ) T2=w1()*
-  6 Walk1      T2  rl=T1 | T1=m3(ABPQ) T2=w2()*
-  7 Move3      T1 A[1 L=T1 P/P a hashed seq=0 lru R own] rl=T1 | T1=m4(ABPQ) T2=w2()*
-  8 Walk2      T2  rl=T1 | T1=m4(ABPQ) T2=w3()*
+  5 Walk1      T2  rl=T1 | T1=m2(ABPQ) T2=w2()*
+  6 Move2      T1 P[2 L=T1 R/R p hashed seq=0 lru R own] rl=T1 | T1=m3(ABPQ) T2=w2()*
+  7 Walk2      T2  rl=T1 | T1=m3(ABPQ) T2=w3()*
+  8 Move3      T1 A[1 L=T1 P/P a hashed seq=0 lru R own] rl=T1 | T1=m4(ABPQ) T2=w3()*
   9 Walk3      T2  rl=T1 | T1=m4(ABPQ) T2=w4()*
  10 Walk4      T2  rl=T1 | T1=m4(ABPQ) T2=w6()*
  11 Walk6      T2  rl=T1 | T1=m4(ABPQ) T2=g()*

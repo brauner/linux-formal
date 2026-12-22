@@ -11,10 +11,11 @@ C DREF-A3-lru-isolate-unfreeze
  *
  * P0 is the dput() that drops that reference with
  * atomic_long_dec_return_release().  A decrement while the count is
- * frozen returns the frozen bit and P0 goes for ->d_lock.  A decrement
- * after the unfreeze returns zero (0:r0=0), and then P0 must not find
- * the dentry on the LRU anymore (0:r1=3), or it returns and the dentry is
- * idle and on no list.
+ * frozen returns the frozen count with no reference left in it
+ * (0:r0=-128) and P0 goes for ->d_lock.  A decrement after the
+ * unfreeze returns zero (0:r0=0), and then P0 must not find the dentry
+ * on the LRU anymore (0:r1=3), or it returns and the dentry is idle
+ * and on no list.
  *
  * The store to ->d_flags is between the freeze and the unfreeze, so here
  * it is the unfreeze that has to order it: "ordered like an unlock", as
@@ -23,12 +24,12 @@ C DREF-A3-lru-isolate-unfreeze
  * the read of the count, which saw it unfrozen, before the read of
  * ->d_flags.
  *
- * Code (fs/dcache.c at 686ae35a64aa):
- *    1569   if (d_count_freeze(dentry)) {
- *    1570   d_lru_isolate(lru, dentry);
- *    1571   d_count_unfreeze(dentry);
+ * Code (fs/dcache.c at 9939985545d4):
+ *    1582   if (d_count_freeze(dentry)) {
+ *    1583   d_lru_isolate(lru, dentry);
+ *    1584   d_count_unfreeze(dentry);
  * include/linux/dcache.h:
- *     491   count = atomic_long_fetch_andnot(D_COUNT_FROZEN, &dentry->__d_count);
+ *     492   count = atomic_long_fetch_andnot(D_COUNT_FROZEN, &dentry->__d_count);
  *)
 
 {

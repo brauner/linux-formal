@@ -6,15 +6,15 @@ tasks: T1 mv, T2 ga
   4 Move2      T1 P[2 L=T1 R/R p hashed seq=0 lru R own] rl=T1 | T1=m3(ABPQ) T2=g0(A)
   5 Move3      T1 A[2 L=T1 P/P a hashed seq=0 lru R own] rl=T1 | T1=m4(ABPQ) T2=g0(A)
   6 Move4      T1 B[1 L=T1 Q/Q b hashed seq=0 lru R own] rl=T1 | T1=m5(ABPQ) T2=g0(A)
-  7 Move5      T1 A[2 L=T1 P/P a hashed seq=1 lru R own] B[1 L=T1 Q/Q b hashed seq=1 lru R own] rl=T1 | T1=m6(ABPQ) T2=g0(A)
-  8 Move6      T1 A[2 L=T1 Q/P b off seq=1 lru R own] B[1 L=T1 Q/Q b unhashed seq=1 lru R own] rl=T1 | T1=m9(ABPQ) T2=g0(A)
-  9 Move9      T1 A[2 L=T1 Q/- b off seq=1 lru R own] P[1 L=T1 R/R p hashed seq=0 lru R own] rl=T1 | T1=m10(ABPQ) T2=g0(A)
- 10 Move10     T1 A[2 L=T1 Q/Q b off seq=1 lru R own] rl=T1 | T1=m11(ABPQ) T2=g0(A)
- 11 Parent0    T2  rl=T1 | T1=m11(ABPQ) T2=g1(A)*
- 12 Parent1    T2  rl=T1 | T1=m11(ABPQ) T2=g(A)*
- 13 Move11     T1  rl=T1 | T1=m12(ABPQ) T2=g(A)*
- 14 Move12     T1 A[2 L=T1 Q/Q b hashed seq=2 lru R own] B[1 L=T1 Q/Q b unhashed seq=2 lru R own] rl=T1 | T1=m13(ABPQ) T2=g(A)*
- 15 Move13     T1 A[2 Q/Q b hashed seq=2 lru R own] B[1 Q/Q b unhashed seq=2 lru R own] P[1 R/R p hashed seq=0 lru R own] Q[2 R/R q hashed seq=0 lru R own] rl=T1 | T1=mv9(ABPQ) T2=g(A)*
+  7 Parent0    T2  rl=T1 | T1=m5(ABPQ) T2=g1(A)*
+  8 Move5      T1 A[2 L=T1 P/P a hashed seq=1 lru R own] B[1 L=T1 Q/Q b hashed seq=1 lru R own] rl=T1 | T1=m6(ABPQ) T2=g1(A)*
+  9 Move6      T1 A[2 L=T1 Q/P b off seq=1 lru R own] B[1 L=T1 Q/Q b unhashed seq=1 lru R own] rl=T1 | T1=m9(ABPQ) T2=g1(A)*
+ 10 Move9      T1 A[2 L=T1 Q/- b off seq=1 lru R own] P[1 L=T1 R/R p hashed seq=0 lru R own] rl=T1 | T1=m10(ABPQ) T2=g1(A)*
+ 11 Move10     T1 A[2 L=T1 Q/Q b off seq=1 lru R own] rl=T1 | T1=m11(ABPQ) T2=g1(A)*
+ 12 Move11     T1  rl=T1 | T1=m12(ABPQ) T2=g1(A)*
+ 13 Move12     T1 A[2 L=T1 Q/Q b hashed seq=2 lru R own] B[1 L=T1 Q/Q b unhashed seq=2 lru R own] rl=T1 | T1=m13(ABPQ) T2=g1(A)*
+ 14 Move13     T1 A[2 Q/Q b hashed seq=2 lru R own] B[1 Q/Q b unhashed seq=2 lru R own] P[1 R/R p hashed seq=0 lru R own] Q[2 R/R q hashed seq=0 lru R own] rl=T1 | T1=mv9(ABPQ) T2=g1(A)*
+ 15 Parent1    T2  rl=T1 | T1=mv9(ABPQ) T2=g(A)*
  16 Get        T2 Q[3 R/R q hashed seq=0 lru R own] rl=T1 | T1=mv9(ABPQ) T2=g3(AQ)*
  17 Parent3    T2  rl=T1 | T1=mv9(ABPQ) T2=dp(AQ)
  18 PutDec     T2 Q[2 R/R q hashed seq=0 lru R own] rl=T1 | T1=mv9(ABPQ) T2=g5(A)

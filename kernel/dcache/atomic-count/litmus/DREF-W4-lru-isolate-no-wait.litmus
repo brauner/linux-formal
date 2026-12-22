@@ -1,0 +1,53 @@
+C DREF-W4-lru-isolate-no-wait
+
+(*
+ * Expected: Sometimes
+ *
+ * DREF-A3 for a dput() that doesn't wait for ->d_lock either when it
+ * takes a frozen count to zero.  The series doesn't have that: it is
+ * what fast_dput_slowpath() would be if it returned for every frozen
+ * count and not just for one with something left in it.
+ *
+ * P1 finds a reference (1:r0=1) and takes the dentry off the LRU.  P0
+ * drops that reference while the count is frozen (0:r0=-128) and is
+ * done.  Nobody holds the dentry, nobody waits for it and nobody looks
+ * at it again: it is idle and on no list.
+ *
+ * This takes no weak ordering, it is an interleaving.  It is why the
+ * dput() that drops the last reference has to wait for the task that
+ * froze the count.
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(1);
+	flags=3;
+	0:r1=-9;
+}
+
+P0(atomic_t *cnt, int *flags)
+{
+	int r0;
+	int r1;
+
+	r0 = atomic_dec_return_release(cnt);
+	if (r0 == 0) {
+		smp_rmb();
+		r1 = READ_ONCE(*flags);
+	}
+}
+
+P1(atomic_t *cnt, int *flags, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+
+	spin_lock(dl);
+	r0 = atomic_fetch_or(-128, cnt);
+	if (r0 == 1) {
+		WRITE_ONCE(*flags, 2);
+	}
+	r1 = atomic_fetch_andnot(-128, cnt);
+	spin_unlock(dl);
+}
+
+exists (1:r0=1 /\ 0:r0=-128)

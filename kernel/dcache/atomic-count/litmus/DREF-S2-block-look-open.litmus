@@ -34,7 +34,7 @@ C DREF-S2-block-look-open
  * Code (fs/smb/client/inode.c at 64d0b2eb8742):
  *    2000   dentry->d_flags |= DCACHE_PRIVATE;
  *    2052   if (d_count(dentry) > 1)
- * Code (fs/smb/client/dir.c at 686ae35a64aa):
+ * Code (fs/smb/client/dir.c at 9939985545d4):
  *     911   wait_var_event(&direntry->d_flags, !(direntry->d_flags & DCACHE_PRIVATE));
  * fs/namei.c:
  *    1017   if (unlikely(!dget_not_dead(dentry)))

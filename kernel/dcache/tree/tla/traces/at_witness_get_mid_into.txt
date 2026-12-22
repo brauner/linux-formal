@@ -1,12 +1,12 @@
 Invariant NoGetMidChild is violated.
 tasks: T1 mv, T2 ipa
   1 Initial       A[1 P/P a hashed seq=0 lru R own] B[1 Q/Q b hashed seq=0 lru R own] C[0 R/R c hashed seq=0 lru R own] P[2 R/R p hashed seq=0 lru R own] Q[2 R/R q hashed seq=0 lru R own] R[2 R/- / unhashed seq=0 - own] | T1=mv0(ABPQ) T2=w0()
-  2 Walk0      T2  | T1=mv0(ABPQ) T2=w1()*
-  3 MoveLock   T1  rl=T1 | T1=m1(ABPQ) T2=w1()*
+  2 MoveLock   T1  rl=T1 | T1=m1(ABPQ) T2=w0()
+  3 Walk0      T2  rl=T1 | T1=m1(ABPQ) T2=w1()*
   4 Move1      T1 Q[2 L=T1 R/R q hashed seq=0 lru R own] rl=T1 | T1=m2(ABPQ) T2=w1()*
   5 Move2      T1 P[2 L=T1 R/R p hashed seq=0 lru R own] rl=T1 | T1=m3(ABPQ) T2=w1()*
-  6 Walk1      T2  rl=T1 | T1=m3(ABPQ) T2=w2()*
-  7 Move3      T1 A[1 L=T1 P/P a hashed seq=0 lru R own] rl=T1 | T1=m4(ABPQ) T2=w2()*
+  6 Move3      T1 A[1 L=T1 P/P a hashed seq=0 lru R own] rl=T1 | T1=m4(ABPQ) T2=w1()*
+  7 Walk1      T2  rl=T1 | T1=m4(ABPQ) T2=w2()*
   8 Walk2      T2  rl=T1 | T1=m4(ABPQ) T2=w3()*
   9 Walk3      T2  rl=T1 | T1=m4(ABPQ) T2=w4()*
  10 Walk4      T2  rl=T1 | T1=m4(ABPQ) T2=w6()*

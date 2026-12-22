@@ -250,8 +250,12 @@ finding. In short:
   dentry ends up on no list. The slowpath of the get has to take d_lock
   before it says that a dentry is dead, or a lookup that tries again
   finds the same dentry again. A freeze doesn't stop a plain dget() by
-  somebody without a reference, and the count of a dentry that is freed
-  without an RCU delay must not be frozen while others hold it.
+  somebody without a reference. A dput() that finds the count frozen
+  only has to wait for d_lock if it dropped the last reference. With a
+  reference left in the count it is done, also when that reference is a
+  get that still waits, and the dput() that drops it later does what
+  was skipped. The dput() that takes a frozen count to zero has to
+  wait, or an idle dentry ends up on no list.
   d_make_discardable() can go by what its decrement returns and leave a
   dentry that somebody else holds to their last dput(). With the count
   in a word of its own, the last dput() sees what another holder changed

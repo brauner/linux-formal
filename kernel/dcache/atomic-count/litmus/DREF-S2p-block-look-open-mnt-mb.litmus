@@ -9,7 +9,7 @@ C DREF-S2p-block-look-open-mnt-mb
  * barrier between the increment and the read of ->d_flags.  P0's side
  * is closed, P1's isn't.
  *
- * Code (fs/namei.c at 686ae35a64aa):
+ * Code (fs/namei.c at 9939985545d4):
  *    1025   if (unlikely(!legitimize_root(nd)))
  *)
 

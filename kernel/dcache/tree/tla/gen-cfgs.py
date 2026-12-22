@@ -14,7 +14,7 @@ FIXES = ["FIX_CHILD_REF", "FIX_CHILD_PUT", "FIX_KILL_UP", "FIX_MOVE_PIN", "FIX_M
 SAFETY = ["NoUAF", "NoRefOnDead", "KillOnce", "Ledger", "ParentAlive", "Attached", "MoveHeld", "FreezeHeld",
           "WalkRight", "ParentRight", "AliasGet", "NoWarn", "Unique", "NotLost", "Reaped",
           "ListsEmpty", "DeadFreed", "FreedDead", "Balanced"]
-DEFAULTS = {"KILL": '"freeze"', "LOOK_PARENT": '"after"', "TRACK_HIST": "FALSE"}
+DEFAULTS = {"KILL": '"freeze"', "LOOK_PARENT": '"after"', "PUT_WAIT": '"last"', "TRACK_HIST": "FALSE"}
 
 # name: (kinds of the tasks, layouts, COLD, NOLRU, PIN)
 SCENES = {
@@ -230,6 +230,17 @@ add("no_parent_look", S(["pa", "pp"], ["killa"], "", "P"),
     {"LOOK_PARENT": '"before"', "expect": {"lockref": "pass", "atomic": "violation"}}, ["NotLost"])
 add("no_parent_look_dc", S(["pa", "pp", "wpa"], ["killap"]),
     {"LOOK_PARENT": '"before"', "expect": {"lockref": "pass", "atomic": "violation"}}, ["Reaped"])
+# a put that is done whatever its decrement left in a frozen count: the
+# last dput() of A finds A not worth keeping and goes to kill it, a walk
+# takes A in between, lock_for_kill() finds it busy, and the walk's dput()
+# drops the last reference under the frozen count.  Nobody looks at A again
+add("no_put_wait", S(["pa", "ipa"], ["killa"]), {"PUT_WAIT": '"never"'}, ["Reaped"], expect="violation",
+    counts=("atomic",))
+# fast_dput_slowpath() as the first version of the series had it: every
+# put that finds the count frozen goes for ->d_lock, also when references
+# are left
+add("no_put_shortcut", SCENES["kill_lru"], {"PUT_WAIT": '"always"'}, counts=("atomic",))
+add("no_put_shortcut4", SCENES["kill4"], {"PUT_WAIT": '"always"'}, counts=("atomic",))
 
 # ---- witnesses ----
 def wit(name, scene, w, counts=("lockref", "atomic"), base="violation"):
@@ -297,6 +308,17 @@ wit("get_waited", S(["rp", "wpa"], ["cross"], "P"), "GetWaited", counts=("atomic
 wit("get_unfrozen", S(["rp", "wpa"], ["cross"], "P"), "GetUnfrozen", counts=("atomic",))
 wit("get_dead", S(["pa", "wpa"], ["killa"]), "GetDead", counts=("atomic",))
 wit("put_frozen", S(["rp", "pp"], ["cross"], "P"), "PutFrozen", counts=("atomic",))
+# a put that leaves a frozen count above zero and is done: with the
+# reference in it that P holds for its child, or that another walk holds;
+# and with nothing in it but the increment of a walk that waits.  That
+# increment is the only reference once the count is unfrozen, and the
+# walk's dput() puts the dentry back on the LRU
+wit("put_left_lru", S(["rp", "pp"], ["cross"], "P"), "PutLeftLru", counts=("atomic",))
+wit("put_left_kill", S(["pa", "wpa", "ipa"], ["killa"]), "PutLeftKill", counts=("atomic",))
+wit("put_pend_lru", S(["ra", "pa", "ipa"], ["cross"], "A"), "PutPendLru", counts=("atomic",))
+wit("put_pend_kill", S(["pa", "wpa", "ipa"], ["killa"]), "PutPendKill", counts=("atomic",))
+wit("pend_ref", S(["ra", "pa", "ipa"], ["cross"], "A"), "PendRef", counts=("atomic",))
+wit("pend_add", S(["ra", "pa", "ipa"], ["cross"], "A"), "PendAdd", counts=("atomic",))
 
 
 def write(name, consts, invs, props, expect, want):
@@ -304,7 +326,8 @@ def write(name, consts, invs, props, expect, want):
     if expect == "violation":
         lines.append(f"\\* violated: {want}")
     lines += [f"SPECIFICATION {'FairSpec' if props else 'Spec'}", "CONSTANTS"]
-    order = ["COUNT", "K1", "K2", "K3", "K4", "START", "COLD", "NOLRU", "PIN", "KILL", "LOOK_PARENT"] + FIXES + ["TRACK_HIST"]
+    order = (["COUNT", "K1", "K2", "K3", "K4", "START", "COLD", "NOLRU", "PIN", "KILL", "LOOK_PARENT", "PUT_WAIT"]
+             + FIXES + ["TRACK_HIST"])
     for k in order:
         lines.append(f"  {k} = {consts[k]}")
     if invs:

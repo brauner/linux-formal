@@ -1,0 +1,13 @@
+Test DREF-W4-lru-isolate-no-wait+acq+mb Allowed
+States 3
+0:r0=-128; 1:r0=1;
+0:r0=0; 1:r0=0;
+0:r0=0; 1:r0=1;
+Ok
+Witnesses
+Positive: 1 Negative: 2
+Condition exists (1:r0=1 /\ 0:r0=-128)
+Observation DREF-W4-lru-isolate-no-wait+acq+mb Sometimes 1 2
+Time DREF-W4-lru-isolate-no-wait+acq+mb 0.03
+Hash=c8d4eb25e524bfc0c03d1f21cfbfd97f
+

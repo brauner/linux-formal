@@ -13,7 +13,9 @@ C DREF-F7-frozen-old-flags
  * (0:r1=3).
  *
  * P0 reads ->d_flags whatever its decrement returned.  fast_dput()
- * doesn't: with the frozen bit it takes ->d_lock, and so does a get.
+ * doesn't: with the frozen bit and no reference left in the count it
+ * takes ->d_lock, with one left it doesn't look at the dentry again,
+ * and a get takes ->d_lock.
  * Whoever sees the count unfrozen again gets the stores in front of the
  * freeze from the ordering of the unfreeze (DREF-A1, DREF-A2).
  *)

@@ -16,7 +16,8 @@ C DREF-A4-tree-work-freeze
  *
  * P0 is that dput(): atomic_long_dec_return_release(), and for zero
  * the smp_rmb() of retain_dentry() and its read of ->d_flags.  A
- * decrement that returns the frozen bit goes for ->d_lock.
+ * decrement that returns the frozen count with no reference left in
+ * it goes for ->d_lock.
  *
  * Bad outcome: P1 finds the dentry in use (1:r0=-127, a count that is
  * frozen with one reference) and P0 doesn't see the flag, neither
@@ -29,13 +30,13 @@ C DREF-A4-tree-work-freeze
  * wrote and sees the flag, as in DREF-A3.  Without the freeze nothing
  * orders the store before the look (DREF-A4m).
  *
- * Code (fs/fuse/dir.c at 686ae35a64aa):
+ * Code (fs/fuse/dir.c at 9939985545d4):
  *     177   d_lock_frozen(fd->dentry);
  *     179   fd->dentry->d_flags |= DCACHE_OP_DELETE;
  *     180   __move_to_shrink_list(fd->dentry, &dispose);
  *     181   d_unlock_frozen(fd->dentry);
  * fs/dcache.c:
- *    1311   if (likely(d_idle(dentry) &&
+ *    1324   if (likely(d_idle(dentry) &&
  *     457   return !(atomic_long_read(&dentry->__d_count) & ~D_COUNT_FROZEN);
  *    1080   if (unlikely(d_flags & DCACHE_OP_DELETE)) {
  *)

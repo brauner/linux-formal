@@ -19,11 +19,13 @@ of the series had a loop around atomic_long_try_cmpxchg_relaxed() in
 dget_not_dead(). The tests of group K and U keep it as a second shape of
 the get (K2, U4).
 
-Tree: the series at 686ae35a64aa. Thirty-one tests quote the code
-they encode with the line numbers of that commit, and `check-quotes.py`
-compares the quoted lines with the tree. `S1`, `S2`, `A4m` and `U6m`
-are code as it is without the series and quote it at 64d0b2eb8742. The
-other tests are variants and name the test they vary.
+Tree: the series at 9939985545d4. Thirty-four tests quote the code they
+encode with the line numbers of that commit, and `check-quotes.py`
+compares the quoted lines with the tree. `S1`, `S2`, `A4m` and `U6m` are
+code as it is without the series and quote it at 64d0b2eb8742. The other
+tests are variants and name the test they vary. Note that 9939985545d4
+isn't part of the series as it was sent and will be folded into the
+patch that switches to the atomic count so its id will change.
 
 ## Running
 
@@ -77,6 +79,7 @@ code as it is without the series, and `S1z` and `S2z` are the series.
 | H | a get that fails against the unhashing of the dentry it failed for |
 | M | a rename, which changes d_parent and the hash without touching the count of the dentry it moves: dget_parent() and try_to_unlazy_next() against the old parent that gives up the reference for its child (M1, M2), and the target that it unhashes against the last dput() of somebody else (M3) |
 | F | the freeze and the unfreeze: what a freezer reads behind its freeze of something a holder changed before it dropped its reference (F1), the freeze sites that the other groups don't have (F2 to F5), and four shapes that only the full ordering of the two forbids and that no code has (F6 to F9) |
+| W | a dput() that leaves a reference in a frozen count and doesn't wait for d_lock, where that reference is what a dget_not_dead() added that still waits: the dput() of that get against dentry_lru_isolate() (W1), against a lock_for_kill() that found the dentry busy (W2) and against fuse_dentry_tree_work() (W3); and a dput() that is done for every frozen count (W4) |
 | S | a look at the count behind a store that a lockless get checks, which the lockref orders: afs_rename() without the series takes the target off the hash and then reads d_count() (S1), and the series freezes the count around the look (S1z; S1y is the other order). `__cifs_unlink()` without the series looks at d_count() behind DCACHE_PRIVATE, which an open reads after it took its reference (S2), and the series takes d_lock with d_lock_frozen() for the look (S2z) |
 
 ## Encodings
@@ -94,9 +97,9 @@ code as it is without the series, and `S1z` and `S2z` are the series.
   atomic_long_fetch_andnot() are themselves, d_mark_dead() is
   `atomic_set()`.
 - `flags` is d_flags: 1 is DCACHE_LRU_LIST, 2 DCACHE_REFERENCED. In A4,
-  S2 and U6 it is the one bit that the test is about: DCACHE_OP_DELETE,
-  DCACHE_PRIVATE and DCACHE_NFSFS_BLOCKED. `seq` is d_seq, `hashed` the
-  dentry in its hash chain, `inode` d_inode.
+  W3, S2 and U6 it is the one bit that the test is about:
+  DCACHE_OP_DELETE, DCACHE_PRIVATE and DCACHE_NFSFS_BLOCKED. `seq` is
+  d_seq, `hashed` the dentry in its hash chain, `inode` d_inode.
 - A region with preemption disabled is rcu_read_lock(): the memory model
   has no preempt_disable(). That such a region holds off the end of a
   grace period is a property of RCU since its flavours were merged in
@@ -233,6 +236,12 @@ there: see the last four items of "What follows".
 | `S2bf-block-look-open-mb-full` | Never | not with a full barrier on both sides |
 | `S2l-block-look-open-lockref` | Never | nor with the reference taken inside a critical section of d_lock |
 | `S2z-block-freeze-open` | Never | `__cifs_unlink()` as the series has it: d_lock_frozen() in place of spin_lock() for the look |
+| `W1-lru-isolate-waiter` | Never | dentry_lru_isolate() freezes the count at one and takes the dentry off the LRU, a get adds to the frozen count and waits, and the dput() of the holder leaves that increment in the count and is done. The dput() of the get that waited drops the last reference and sees the dentry off the LRU |
+| `W1n-lru-isolate-waiter-no-rmb` | Sometimes | not without the smp_rmb() of retain_dentry() |
+| `W1m-lru-isolate-waiter-relaxed` | Sometimes | nor with a relaxed unfreeze |
+| `W2-shrink-list-waiter` | Never | the same against shrink_dentry_list(), where lock_for_kill() finds the dentry busy and unfreezes: there the store to d_flags comes before the freeze |
+| `W3-tree-work-waiter` | Never | the same against fuse_dentry_tree_work(): its look counts the get that waits as a reference and leaves the dentry alone, and the dput() of that get sees DCACHE_OP_DELETE |
+| `W4-lru-isolate-no-wait` | Sometimes | a dput() that is done for every frozen count, also for one that it took to zero: nobody looks at the dentry that dentry_lru_isolate() took off the LRU. That takes no weak ordering |
 
 ## What follows
 
@@ -281,6 +290,19 @@ there: see the last four items of "What follows".
   check of d_seq (U5o), which it can't under the frozen count (U5). But
   d_delete() doesn't look at the count again, the dentry stays
   positive, and the last dput() finds it off the hash either way (F2).
+- A dput() that finds the count frozen only waits for d_lock if it
+  dropped the last reference. One that left a reference in the count
+  reads nothing behind its decrement so nothing has to be ordered for
+  it. What it skipped is left to the dput() that drops that reference.
+  That dput() either finds the count still frozen and waits for d_lock
+  or it reads the count after the unfreeze wrote it. The reference can
+  be what a dget_not_dead() added while the count was frozen. That get
+  only gets past its slowpath once the count is unfrozen, with d_lock
+  or without it. So its dput() reads the count after the unfreeze
+  wrote it (W1, W2, W3) and needs the smp_rmb() and the ordering of
+  the unfreeze as the dput() of A3 does (W1n, W1m). The dput() that
+  takes a frozen count to zero has to wait, because there is nobody
+  else left to look at the dentry (W4).
 - The freeze and the unfreeze are fully ordered. That is more than any
   test that stands for a place in the code needs: with an acquire
   freeze and a release unfreeze each of them comes out the same. What

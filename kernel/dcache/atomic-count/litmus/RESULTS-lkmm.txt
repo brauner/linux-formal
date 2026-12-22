@@ -112,3 +112,9 @@ DREF-U6l-unlink-look-block-walk-lockref    Never      Never (0 of 2)            
 DREF-U6m-unlink-look-block-walk            Sometimes  Sometimes (1 of 3)         -
 DREF-U6n-unlink-block-walk-no-rmb          Sometimes  Sometimes (2 of 6)         -
 DREF-U6-unlink-block-walk                  Never      Never (0 of 4)             -
+DREF-W1-lru-isolate-waiter                 Never      Never (0 of 33)            -
+DREF-W1m-lru-isolate-waiter-relaxed        Sometimes  Sometimes (1 of 42)        -
+DREF-W1n-lru-isolate-waiter-no-rmb         Sometimes  Sometimes (1 of 42)        -
+DREF-W2-shrink-list-waiter                 Never      Never (0 of 33)            -
+DREF-W3-tree-work-waiter                   Never      Never (0 of 63)            -
+DREF-W4-lru-isolate-no-wait                Sometimes  Sometimes (1 of 3)         -

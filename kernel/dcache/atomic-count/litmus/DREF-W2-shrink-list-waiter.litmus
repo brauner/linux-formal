@@ -1,0 +1,89 @@
+C DREF-W2-shrink-list-waiter
+
+(*
+ * Expected: Never
+ *
+ * DREF-W1 against shrink_dentry_list(): d_shrink_del() clears
+ * DCACHE_LRU_LIST and DCACHE_SHRINK_LIST, lock_for_kill() freezes the
+ * count with d_count_freeze_if_zero(), finds a reference (1:r0=1) and
+ * unfreezes.  The dentry is left alone, on no list.
+ *
+ * P0 drops that reference between the freeze and the unfreeze, with
+ * the increment of P2 in the count (0:r0=-127), and is done.  P2 gets
+ * its reference from the unfreeze and drops it (2:r3=0).
+ *
+ * Bad outcome: P2 still finds the dentry on a list and referenced
+ * (2:r4=3) and returns.
+ *
+ * Here the store to ->d_flags comes before the freeze, as in
+ * DREF-A1.  P2's decrement read the count that the unfreeze wrote.
+ *
+ * Code (fs/dcache.c at 9939985545d4):
+ *    1149   if (count & ~D_COUNT_FROZEN) {
+ *    1546   d_shrink_del(dentry);
+ *     475   count = atomic_long_fetch_or(D_COUNT_FROZEN, &dentry->__d_count);
+ *     478   if (count > 0)
+ *     479   d_count_unfreeze(dentry);
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(1);
+	flags=3;
+	2:r1=-9;
+	2:r2=-9;
+	2:r4=-9;
+	1:r1=-9;
+}
+
+P0(atomic_t *cnt)
+{
+	int r0;
+
+	r0 = atomic_dec_return_release(cnt);
+}
+
+P1(atomic_t *cnt, int *flags, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+
+	spin_lock(dl);
+	WRITE_ONCE(*flags, 0);
+	r0 = atomic_fetch_or(-128, cnt);
+	if (r0 != 0) {
+		r1 = atomic_fetch_andnot(-128, cnt);
+	}
+	spin_unlock(dl);
+}
+
+P2(atomic_t *cnt, int *flags, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+	int r2;
+	int r3;
+	int r4;
+
+	rcu_read_lock();
+	r0 = atomic_add_return_relaxed(1, cnt);
+	if (r0 != 2) {
+		if (r0 != 1) {
+			r1 = atomic_read(cnt);
+			if (r1 != 2) {
+				if (r1 != 1) {
+					spin_lock(dl);
+					r2 = atomic_read(cnt);
+					spin_unlock(dl);
+				}
+			}
+		}
+	}
+	rcu_read_unlock();
+	r3 = atomic_dec_return_release(cnt);
+	if (r3 == 0) {
+		smp_rmb();
+		r4 = READ_ONCE(*flags);
+	}
+}
+
+exists (1:r0=1 /\ 0:r0=-127 /\ 2:r3=0 /\ 2:r4=3)

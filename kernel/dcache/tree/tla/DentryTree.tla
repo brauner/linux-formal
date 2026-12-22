@@ -7,7 +7,7 @@
 (* COUNT picks the count.  "lockref" is the code as it is at 64d0b2eb8742: *)
 (* an int that shares a word with ->d_lock, changed by a cmpxchg that only *)
 (* goes through while the lock is free.  "atomic" is the series "dcache:   *)
-(* scale the reference count" at 686ae35a64aa: an atomic_long_t next to    *)
+(* scale the reference count" at 9939985545d4: an atomic_long_t next to    *)
 (* the lock, with a bit that freezes it.  Everything else is the same      *)
 (* text for both.                                                          *)
 (*                                                                         *)
@@ -60,6 +60,10 @@ CONSTANTS
                         \* the count, as the lockref has it
     LOOK_PARENT,        \* dentry_kill(): "after": d_idle(parent) after d_del_child();
                         \* "before": the look comes first
+    PUT_WAIT,           \* fast_dput_slowpath() and a count that the decrement left frozen: "last":
+                        \* it takes ->d_lock if no reference is left in the count and is done if
+                        \* one is; "always": it takes ->d_lock whatever is left, as the first
+                        \* version of the series had it; "never": it is done whatever is left
     FIX_CHILD_REF,      \* a parent holds a reference while it has children
     FIX_CHILD_PUT,      \* d_del_child() drops it with the last child
     FIX_KILL_UP,        \* dentry_kill() hands a parent that it left idle to its caller
@@ -227,6 +231,7 @@ ASSUME /\ COUNT \in {"lockref", "atomic"}
        /\ START \subseteq DOMAIN Lays
        /\ COLD \subseteq Dentries /\ NOLRU \subseteq Dentries /\ PIN \subseteq Dentries
        /\ KILL \in {"freeze", "look"} /\ LOOK_PARENT \in {"after", "before"}
+       /\ PUT_WAIT \in {"last", "always", "never"}
 
 VARIABLES
     cnt,    \* [Dentries -> the count]: n references, fz: frozen, dead
@@ -303,6 +308,11 @@ MemStep(F) ==
         ELSE [mem[y] EXCEPT !.gpw = {u \in @ : InRcu(own', dlock', ilock', rl', u)}]]
 
 Hist(S) == IF TRACK_HIST THEN hist \cup S ELSE hist
+\* the increments of dget_not_dead() that wait on the frozen count of x
+Waiting(x) == Cardinality({u \in Tasks : reg[u].pd = x})
+\* a put left nothing in a frozen count but increments that wait (see
+\* PutDec)
+PendPut == hist \cap {"put_pend_kill", "put_pend_lru"} # {}
 Goto(t, l) == pc' = [pc EXCEPT ![t] = l]
 \* the operation of t is over.  td is what it still has to do, rf the
 \* references it holds and r its read-side nesting
@@ -393,7 +403,9 @@ GetSlow(t) ==
        ELSE /\ Goto(t, "gl")
             /\ UNCHANGED <<own, reg>>
     /\ bad' = bad \cup Touch(t, x)
-    /\ hist' = Hist(IF Neg(cnt[x]) THEN {} ELSE {"get_unfrozen"})
+    /\ hist' = Hist(IF Neg(cnt[x]) THEN {}
+                    ELSE {"get_unfrozen"}
+                         \cup (IF PendPut /\ cnt[x].n = Waiting(x) THEN {"pend_ref"} ELSE {}))
     /\ UNCHANGED <<cnt, dlock, de, ilock, rl>>
     /\ MemStep({})
 
@@ -422,27 +434,40 @@ GetLocked(t) ==
             /\ Goto(t, reg[t].gt)
     /\ reg' = [reg EXCEPT ![t].pd = None]
     /\ bad' = bad \cup Touch(t, x) \cup (IF c.fz THEN {"warn"} ELSE {})
-    /\ hist' = Hist(IF c.dead THEN {"get_dead"} ELSE {"get_waited"})
+    /\ hist' = Hist(IF c.dead THEN {"get_dead"}
+                    ELSE {"get_waited"}
+                         \cup (IF PendPut /\ c.n = Waiting(x) THEN {"pend_ref"} ELSE {}))
     /\ UNCHANGED <<cnt, de, ilock, rl>>
     /\ MemStep({})
 
 (* ---- dput() ------------------------------------------------------------- *)
 
 \* fast_dput(): atomic_long_dec_return_release().  lockref:
-\* lockref_put_return(), which doesn't go through while ->d_lock is held
+\* lockref_put_return(), which doesn't go through while ->d_lock is held.
+\* A count that the decrement leaves frozen is fast_dput_slowpath()'s: with
+\* no reference left in it the put was the last one and waits for whoever
+\* holds ->d_lock, else it is done.  An increment of dget_not_dead() that
+\* waits counts as well.  PUT_WAIT = "always": it waits whatever is left;
+\* "never": it is done whatever is left
 PutDec(t) ==
     LET x == reg[t].x
         c == cnt[x]
+        frozen == Atom /\ c.fz
+        wait == frozen /\ (PUT_WAIT = "always" \/ (PUT_WAIT = "last" /\ c.n <= 1))
+        \* the witnesses of a put that is done: who froze the count, and
+        \* whether a reference is left in it or only increments that wait
+        who == IF dlock[x] # NoTask /\ pc[dlock[x]] = "s3" THEN "lru" ELSE "kill"
+        left == {(IF c.n - 1 > Waiting(x) THEN "put_left_" ELSE "put_pend_") \o who}
     IN
     /\ pc[t] = "dp"
     /\ IF Atom \/ (dlock[x] = NoTask /\ c.n > 0 /\ ~c.dead)
        THEN /\ cnt' = [cnt EXCEPT ![x].n = Dec(@)]
-            /\ IF Atom /\ c.fz
+            /\ IF wait
                THEN \* frozen: wait for whoever holds ->d_lock
                     /\ own' = [own EXCEPT ![t].refs[x] = Dec(@), ![t].rd = @ + 1]
                     /\ Goto(t, "dl")
                     /\ UNCHANGED reg
-               ELSE IF c.n = 1
+               ELSE IF c.n = 1 /\ ~frozen
                THEN /\ own' = [own EXCEPT ![t].refs[x] = Dec(@), ![t].rd = @ + 1]
                     /\ Goto(t, "dr")
                     /\ UNCHANGED reg
@@ -451,7 +476,8 @@ PutDec(t) ==
             /\ Goto(t, "dl0")
             /\ UNCHANGED <<cnt, reg>>
     /\ bad' = bad \cup Touch(t, x) \cup (IF Atom /\ (c.dead \/ c.n = 0) THEN {"warn"} ELSE {})
-    /\ hist' = Hist((IF Atom /\ c.fz THEN {"put_frozen"} ELSE {})
+    /\ hist' = Hist((IF frozen THEN {"put_frozen"} ELSE {})
+                    \cup (IF frozen /\ ~wait /\ c.n > 1 THEN left ELSE {})
                     \cup (IF Atom /\ InMove(x) THEN {"put_mid"} ELSE {}))
     /\ UNCHANGED <<dlock, de, ilock, rl>>
     /\ MemStep({})
@@ -501,7 +527,9 @@ PutLocked(t) ==
             /\ Fin(t, own[t].todo, own[t].refs, own[t].rd)
        ELSE /\ Goto(t, "k1")
             /\ UNCHANGED <<dlock, de, reg, own>>
-    /\ hist' = Hist(IF busy THEN {"put_busy"} ELSE {})
+    /\ hist' = Hist((IF busy THEN {"put_busy"} ELSE {})
+                    \cup (IF ~busy /\ Keep(x) /\ de[x].lru = "none" /\ "pend_ref" \in hist
+                          THEN {"pend_add"} ELSE {}))
     /\ UNCHANGED <<cnt, ilock, rl, bad>>
     /\ MemStep({})
 
@@ -1635,6 +1663,16 @@ NoParentStale == "parent_stale" \notin hist
 NoGetUnfrozen == "get_unfrozen" \notin hist
 NoXchgDip == "xchg_dip" \notin hist
 NoPutFrozen == "put_frozen" \notin hist
+\* a put that left a frozen count above zero and is done: with a reference
+\* left in it, or with nothing but an increment that waits, by who froze
+\* the count; that increment as the only reference once the count is
+\* unfrozen; and its dput() putting the dentry back on the LRU
+NoPutLeftKill == "put_left_kill" \notin hist
+NoPutLeftLru == "put_left_lru" \notin hist
+NoPutPendKill == "put_pend_kill" \notin hist
+NoPutPendLru == "put_pend_lru" \notin hist
+NoPendRef == "pend_ref" \notin hist
+NoPendAdd == "pend_add" \notin hist
 NoPutBusy == "put_busy" \notin hist
 NoRetainLockless == "retain_lockless" \notin hist
 NoKillRefused == "kill_refused" \notin hist

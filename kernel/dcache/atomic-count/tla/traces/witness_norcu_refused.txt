@@ -1,8 +1,8 @@
 Invariant NoNorcuRefused is violated.
 tasks: T1 put, T2 alias
   1 Initial        cnt=1    dl=-  il=-  -P - --- seq=0         live       T1=next(1)v T2=next(0)
-  2 Dispatch    T2 cnt=1    dl=-  il=-  -P - --- seq=0         live       T1=next(1)v T2=i1(0)
-  3 Dispatch    T1 cnt=1    dl=-  il=-  -P - --- seq=0         live       T1=p(1)v T2=i1(0)
+  2 Dispatch    T1 cnt=1    dl=-  il=-  -P - --- seq=0         live       T1=p(1)v T2=next(0)
+  3 Dispatch    T2 cnt=1    dl=-  il=-  -P - --- seq=0         live       T1=p(1)v T2=i1(0)
   4 PutDec      T1 cnt=0    dl=-  il=-  -P - --- seq=0         live       T1=pf(0)* T2=i1(0)
   5 Alias1      T2 cnt=0    dl=-  il=T2 -P - --- seq=0         live       T1=pf(0)* T2=gn(0)
   6 GetNorcu    T2 cnt=0    dl=-  il=T2 -P - --- seq=0         live       T1=pf(0)* T2=i4(0)

@@ -1,0 +1,26 @@
+Invariant NoPutLeftKill is violated.
+tasks: T1 pa, T2 wpa, T3 ipa
+  1 Initial       A[1 P/P a hashed seq=0 lru R own] B[0 Q/Q b hashed seq=0 lru R own] C[0 R/R c hashed seq=0 lru R own] P[1 R/R p hashed seq=0 lru R own] Q[1 R/R q hashed seq=0 lru R own] R[2 R/- / unhashed seq=0 - own] | T1=dp(A) T2=w0() T3=w0()
+  2 PutDec     T1 A[0 P/P a hashed seq=0 lru R own] | T1=dr()* T2=w0() T3=w0()
+  3 PutLook    T1  | T1=dl()* T2=w0() T3=w0()
+  4 PutLock    T1 A[0 L=T1 P/P a hashed seq=0 lru R own] | T1=dk() T2=w0() T3=w0()
+  5 PutLocked  T1  | T1=k1() T2=w0() T3=w0()
+  6 Walk0      T2  | T1=k1() T2=w1()* T3=w0()
+  7 Walk1      T2  | T1=k1() T2=w2()* T3=w0()
+  8 Walk2      T2  | T1=k1() T2=w3()* T3=w0()
+  9 Walk3      T2  | T1=k1() T2=w4()* T3=w0()
+ 10 Walk4      T2  | T1=k1() T2=w6()* T3=w0()
+ 11 Walk6      T2  | T1=k1() T2=g()* T3=w0()
+ 12 Get        T2 P[2 R/R p hashed seq=0 lru R own] | T1=k1() T2=w8(P)* T3=w0()
+ 13 Walk8      T2  | T1=k1() T2=g(P)* T3=w0()
+ 14 Walk0      T3  | T1=k1() T2=g(P)* T3=w1()*
+ 15 Get        T2 A[1 L=T1 P/P a hashed seq=0 lru R own] | T1=k1() T2=w9(AP)* T3=w1()*
+ 16 Walk9      T2  | T1=k1() T2=dp(AP) T3=w1()*
+ 17 Walk1      T3  | T1=k1() T2=dp(AP) T3=w2()*
+ 18 Walk2      T3  | T1=k1() T2=dp(AP) T3=w3()*
+ 19 Walk3      T3  | T1=k1() T2=dp(AP) T3=w4()*
+ 20 Walk4      T3  | T1=k1() T2=dp(AP) T3=w6()*
+ 21 Walk6      T3  | T1=k1() T2=dp(AP) T3=g()*
+ 22 Get        T3 A[2 L=T1 P/P a hashed seq=0 lru R own] | T1=k1() T2=dp(AP) T3=w9(A)*
+ 23 Kill1      T1 A[2F L=T1 P/P a hashed seq=0 lru R own] | T1=k1u() T2=dp(AP) T3=w9(A)*
+ 24 PutDec     T2 A[1F L=T1 P/P a hashed seq=0 lru R own] | T1=k1u() T2=dp(P) T3=w9(A)*

@@ -2,7 +2,7 @@ Temporal properties were violated.
 tasks: T1 ploop, T2 put
   1 Initial        cnt=1    dl=-  il=-  HP - --- seq=0         live       T1=sleep(0) T2=next(1)v
   2 PrioNext    T2 cnt=1    dl=-  il=-  HP - --- seq=0         live       T1=sleep(0) T2=p(1)v
-  3 PrioNext    T2 cnt=1    dl=-  il=-  HP - --- seq=0         live       T1=sleep(0) T2=pq(1)*v
+  3 PrioNext    T2 cnt=0    dl=-  il=-  HP - --- seq=0         live       T1=sleep(0) T2=pf(0)*
   4 PrioNext    T2 cnt=0    dl=-  il=-  HP - --- seq=0         live       T1=sleep(0) T2=ph(0)*
   5 PrioNext    T2 cnt=0    dl=-  il=-  HP - --- seq=0         live       T1=sleep(0) T2=pl(0)*
   6 PrioNext    T2 cnt=0    dl=T2 il=-  HP - --- seq=0         live       T1=sleep(0) T2=pi(0)
@@ -19,4 +19,4 @@ tasks: T1 ploop, T2 put
  17 PrioNext    T1 cnt=-12  dl=T2 il=T2 HP - --- seq=0         live       T1=ap1(0) T2=kx(0)  bad={"dead_hashed"}
  18 PrioNext    T1 cnt=-12  dl=T2 il=T2 HP - --- seq=0         live       T1=g(0)* T2=kx(0)  bad={"dead_hashed"}
  19 PrioNext    T1 cnt=-11  dl=T2 il=T2 HP - --- seq=0         live       T1=gs(0)* T2=kx(0)  bad={"dead_hashed"}
-Back to state 15: <PrioNext line 1559, col 31 to line 1559, col 48 of module DentryAtomic>
+Back to state 15: <PrioNext line 1598, col 31 to line 1598, col 48 of module DentryAtomic>

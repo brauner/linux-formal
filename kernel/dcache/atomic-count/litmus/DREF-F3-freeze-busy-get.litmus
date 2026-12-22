@@ -20,7 +20,7 @@ C DREF-F3-freeze-busy-get
  * d_unlock_frozen() of a dentry that somebody else holds are the same
  * with one reference more.
  *
- * Code (fs/dcache.c at 686ae35a64aa):
+ * Code (fs/dcache.c at 9939985545d4):
  *     918   if (unlikely(!d_count_freeze_if_zero(dentry))) {
  *     475   count = atomic_long_fetch_or(D_COUNT_FROZEN, &dentry->__d_count);
  *     478   if (count > 0)

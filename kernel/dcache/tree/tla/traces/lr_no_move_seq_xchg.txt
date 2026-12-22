@@ -11,8 +11,8 @@ tasks: T1 xc, T2 wqb
   9 Get        T2 Q[3 R/R q hashed seq=0 lru R own] rl=T1 | T1=m1(ABPQ) T2=w8(Q)*
  10 Move1      T1 Q[3 L=T1 R/R q hashed seq=0 lru R own] rl=T1 | T1=m2(ABPQ) T2=w8(Q)*
  11 Move2      T1 P[2 L=T1 R/R p hashed seq=0 lru R own] rl=T1 | T1=m3(ABPQ) T2=w8(Q)*
- 12 Walk8      T2  rl=T1 | T1=m3(ABPQ) T2=g(Q)*
- 13 Move3      T1 A[1 L=T1 P/P a hashed seq=0 lru R own] rl=T1 | T1=m4(ABPQ) T2=g(Q)*
+ 12 Move3      T1 A[1 L=T1 P/P a hashed seq=0 lru R own] rl=T1 | T1=m4(ABPQ) T2=w8(Q)*
+ 13 Walk8      T2  rl=T1 | T1=m4(ABPQ) T2=g(Q)*
  14 Get        T2 B[2 Q/Q b hashed seq=0 lru R own] rl=T1 | T1=m4(ABPQ) T2=w9(BQ)*
  15 Move4      T1 B[2 L=T1 Q/Q b hashed seq=0 lru R own] rl=T1 | T1=m5(ABPQ) T2=w9(BQ)*
  16 Move5      T1  rl=T1 | T1=m6(ABPQ) T2=w9(BQ)*

@@ -1,8 +1,8 @@
 Invariant NoRefOnDead is violated.
 tasks: T1 walk, T2 shrink, T3 put, T4 collect
   1 Initial        cnt=1    dl=-  il=-  HP lru --- seq=0       live       T1=next(0) T2=next(0) T3=next(1)v T4=next(0)
-  2 Dispatch    T2 cnt=1    dl=-  il=-  HP lru --- seq=0       live       T1=next(0) T2=s1(0) T3=next(1)v T4=next(0)
-  3 Dispatch    T1 cnt=1    dl=-  il=-  HP lru --- seq=0       live       T1=w1(0) T2=s1(0) T3=next(1)v T4=next(0)
+  2 Dispatch    T1 cnt=1    dl=-  il=-  HP lru --- seq=0       live       T1=w1(0) T2=next(0) T3=next(1)v T4=next(0)
+  3 Dispatch    T2 cnt=1    dl=-  il=-  HP lru --- seq=0       live       T1=w1(0) T2=s1(0) T3=next(1)v T4=next(0)
   4 Walk1       T1 cnt=1    dl=-  il=-  HP lru --- seq=0       live       T1=g(0)* T2=s1(0) T3=next(1)v T4=next(0)
   5 Lru1        T2 cnt=1    dl=T2 il=-  HP lru --- seq=0       live       T1=g(0)* T2=s2(0) T3=next(1)v T4=next(0)
   6 Dispatch    T3 cnt=1    dl=T2 il=-  HP lru --- seq=0       live       T1=g(0)* T2=s2(0) T3=p(1)v T4=next(0)

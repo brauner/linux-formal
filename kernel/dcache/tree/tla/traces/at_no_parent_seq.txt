@@ -9,6 +9,6 @@ tasks: T1 mv, T2 ga
   7 Move5      T1 A[2 L=T1 P/P a hashed seq=1 lru R own] B[1 L=T1 Q/Q b hashed seq=1 lru R own] rl=T1 | T1=m6(ABPQ) T2=g0(A)
   8 Parent0    T2  rl=T1 | T1=m6(ABPQ) T2=g1(A)*
   9 Parent1    T2  rl=T1 | T1=m6(ABPQ) T2=g(A)*
- 10 Get        T2 P[3 L=T1 R/R p hashed seq=0 lru R own] rl=T1 | T1=m6(ABPQ) T2=g3(AP)*
- 11 Move6      T1 A[2 L=T1 Q/P b off seq=1 lru R own] B[1 L=T1 Q/Q b unhashed seq=1 lru R own] rl=T1 | T1=m9(ABPQ) T2=g3(AP)*
+ 10 Move6      T1 A[2 L=T1 Q/P b off seq=1 lru R own] B[1 L=T1 Q/Q b unhashed seq=1 lru R own] rl=T1 | T1=m9(ABPQ) T2=g(A)*
+ 11 Get        T2 P[3 L=T1 R/R p hashed seq=0 lru R own] rl=T1 | T1=m9(ABPQ) T2=g3(AP)*
  12 Parent3    T2  rl=T1 | T1=m9(ABPQ) T2=dp(AP)  bad={parent_wrong}

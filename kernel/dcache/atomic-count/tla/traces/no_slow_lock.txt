@@ -11,6 +11,6 @@ tasks: T1 parallel, T2 put
   9 PutIdle     T2 cnt=0    dl=T2 il=-  HP - --- seq=0         live       T1=g(0)* T2=pr(0)
  10 Retain      T2 cnt=0    dl=T2 il=-  HP - --- seq=0         live       T1=g(0)* T2=k1(0)
  11 Kill1       T2 cnt=-32  dl=T2 il=T2 HP - --- seq=0         live       T1=g(0)* T2=kd(0)
- 12 Get         T1 cnt=-31  dl=T2 il=T2 HP - --- seq=0         live       T1=gs(0)*+ T2=kd(0)
- 13 KillDead    T2 cnt=-12  dl=T2 il=T2 HP - --- seq=0         live       T1=gs(0)*+ T2=kx(0)
+ 12 KillDead    T2 cnt=-12  dl=T2 il=T2 HP - --- seq=0         live       T1=g(0)* T2=kx(0)
+ 13 Get         T1 cnt=-11  dl=T2 il=T2 HP - --- seq=0         live       T1=gs(0)* T2=kx(0)
  14 GetSlow     T1 cnt=-12  dl=T2 il=T2 HP - --- seq=0         live       T1=gx(0)* T2=kx(0)  bad={"dead_hashed"}

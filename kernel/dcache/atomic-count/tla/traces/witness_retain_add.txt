@@ -1,8 +1,8 @@
 Invariant NoRetainAdd is violated.
 tasks: T1 put, T2 put
   1 Initial        cnt=2    dl=-  il=-  HP - R-- seq=0         live       T1=next(1)v T2=next(1)v
-  2 Dispatch    T1 cnt=2    dl=-  il=-  HP - R-- seq=0         live       T1=p(1)v T2=next(1)v
-  3 Dispatch    T2 cnt=2    dl=-  il=-  HP - R-- seq=0         live       T1=p(1)v T2=p(1)v
+  2 Dispatch    T2 cnt=2    dl=-  il=-  HP - R-- seq=0         live       T1=next(1)v T2=p(1)v
+  3 Dispatch    T1 cnt=2    dl=-  il=-  HP - R-- seq=0         live       T1=p(1)v T2=p(1)v
   4 PutDec      T2 cnt=1    dl=-  il=-  HP - R-- seq=0         live       T1=p(1)v T2=next(0)
   5 PutPeek     T1 cnt=1    dl=-  il=-  HP - R-- seq=0         live       T1=pq(1)*v T2=next(0)
   6 PutDecQ     T1 cnt=0    dl=-  il=-  HP - R-- seq=0         live       T1=ph(0)* T2=next(0)

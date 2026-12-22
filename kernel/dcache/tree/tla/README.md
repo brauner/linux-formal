@@ -4,8 +4,10 @@
 that moves them, looks them up, takes and drops references to them and
 kills them, and up to four tasks that run it. `COUNT` picks the count:
 `"lockref"` is the code at 64d0b2eb8742, `"atomic"` the series at
-686ae35a64aa. [`../README.md`](../README.md) says what the model is for
-and what it found.
+9939985545d4. [`../README.md`](../README.md) says what the model is for
+and what it found. Note that 9939985545d4 isn't part of the series as it
+was sent and will be folded into the patch that switches to the atomic
+count so its id will change.
 
 A step is one access to something that another task can see, or a
 stretch under locks that nobody can look into. A get and a put are one
@@ -51,6 +53,7 @@ What TLC finds without each is in Results.
 |---|---|
 | `KILL` | `"freeze"`: lock_for_kill() freezes an idle count with d_count_freeze_if_zero(). `"look"`: it looks at the count, as it does with the lockref |
 | `LOOK_PARENT` | `"after"`: dentry_kill() looks at the count of the parent after d_del_child(). `"before"`: the look comes first |
+| `PUT_WAIT` | `"last"`: fast_dput_slowpath() takes d_lock for a frozen count only if the decrement left no reference in it, and with one left the put is done. `"always"`: it takes d_lock for every frozen count, as the first version of the series had it. `"never"`: it is done for every frozen count |
 | `FIX_CHILD_REF` | a parent holds a reference while it has children |
 | `FIX_CHILD_PUT` | d_del_child() drops it with the last child |
 | `FIX_KILL_UP` | dentry_kill() hands a parent that it left idle to its caller |
@@ -70,7 +73,7 @@ DCACHE_REFERENCED, off the LRU, and held by somebody for good.
 
 ## Configurations
 
-`./gen-cfgs.py` writes them, 349 in all. Every scenario is written
+`./gen-cfgs.py` writes them, 358 in all. Every scenario is written
 twice, `lr_*` with the lockref and `at_*` with the atomic count. The
 first line of a `.cfg` says what has to come out and the second which
 property has to fail.
@@ -79,7 +82,7 @@ property has to fail.
 |---|---|
 | `fixed_<scenario>` | every protection on, all properties |
 | `live_<scenario>` | `Terminates` under weak fairness |
-| `no_<protection>` | one protection off |
+| `no_<protection>` | one protection off, or done another way |
 | `witness_<case>` | a case that has to be reached: the property that says it isn't has to fail |
 
 The kinds of tasks:
@@ -126,7 +129,7 @@ DCACHE_REFERENCED or off the LRU.
 `codemap.tsv` names the C code behind every step of `DentryTree.tla` and
 behind the operators the steps share: the file, the function, the part
 of it that the step does and its lines. A step has two sets of rows:
-those of model `atomic` are the series at 686ae35a64aa, those of model
+those of model `atomic` are the series at 9939985545d4, those of model
 `lockref` the code at 64d0b2eb8742. Six steps are in the first set only,
 because only the atomic count has them: `GetSlow`, `GetLock`,
 `GetLocked`, `Kill1u`, `Lru3` and `SpliceFail`. Every row has a hash of
@@ -142,7 +145,7 @@ Run it on every new state of the code:
 It prints every function that changed, is gone or was renamed, with the
 steps that model it, and exits with 1 then. Check those steps against
 their code and change the model or the map where it has to. Then
-`--update <new state>` moves the rows there. Against da94c567395c, where
+`--update <new state>` moves the rows there. Against 998ad22a8d41, where
 the patches for the count start, the rows of `lockref` flag nothing.
 
 ## Running
@@ -156,7 +159,7 @@ the patches for the count start, the rows of `lockref` flag nothing.
     ./show-trace.py logs/<config>.log
 
 Everything ends within seconds but the mixes of four tasks, the largest
-of which has 2,977,271 states and takes about a minute with 8
+of which has 2,893,961 states and takes about a minute with 8
 workers.
 
 In a trace of `traces/` a line is a step: its number, the step, the
@@ -189,44 +192,44 @@ the atomic count:
 | `dir_move_lru` | `mv`, `rc`, `ga` | `crossc`; C not referenced | 15,064 | 11,705 |  |
 | `dir_move_put` | `mv`, `pc`, `wac` | `crossc`, `killc` | 56,241 | 110,754 |  |
 | `dir_move_walk` | `mv`, `wac`, `gc` | `crossc` | 7,525 | 5,742 | yes |
-| `dir_splice_lru` | `sp`, `rc`, `wqb` | `splc`; C not referenced | 40,883 | 45,745 |  |
+| `dir_splice_lru` | `sp`, `rc`, `wqb` | `splc`; C not referenced | 40,883 | 45,637 |  |
 | `dir_splice_put` | `sp`, `pc`, `iac` | `splc` | 2,515 | 2,515 | yes |
 | `dir_splice_root` | `sp`, `pc`, `wac` | `splrootc` | 978 | 995 |  |
 | `dir_splice_walk` | `sp`, `wac`, `gc` | `splc` | 10,357 | 8,646 |  |
 | `dir_xchg_walk` | `xc`, `wac`, `gc` | `crossc` | 3,631 | 2,802 |  |
-| `inl4` | `sp`, `aqb`, `wqb`, `ra` | `inl`, `inlnone`; A not referenced | 1,269,857 | 1,029,423 |  |
+| `inl4` | `sp`, `aqb`, `wqb`, `ra` | `inl`, `inlnone`; A not referenced | 1,269,857 | 1,012,468 |  |
 | `inl4_two` | `sp`, `aqb`, `aqb`, `wpa` | `inl` | 437,636 | 232,390 |  |
 | `inl_look` | `sp`, `aqb`, `lqb` | `inl`, `inlnone` | 9,126 | 4,810 |  |
-| `inl_lru` | `sp`, `aqb`, `ra` | `inl`; A not referenced | 58,721 | 50,967 | yes |
-| `inl_root` | `sp`, `aqb`, `pa` | `inlroot` | 14,961 | 13,183 |  |
+| `inl_lru` | `sp`, `aqb`, `ra` | `inl`; A not referenced | 58,721 | 50,664 | yes |
+| `inl_root` | `sp`, `aqb`, `pa` | `inlroot` | 14,961 | 13,105 |  |
 | `inl_same` | `sps`, `apb`, `wpa` | `inlsame` | 15,787 | 10,474 |  |
 | `inl_two` | `sp`, `aqb`, `aqb` | `inl`, `inlnone` | 18,369 | 12,365 | yes |
 | `inl_wait` | `sp`, `aqb`, `wpa` | `inl`, `inlnone` | 22,337 | 16,232 | yes |
-| `kill4` | `pa`, `wpa`, `pp`, `rp` | `killa`, `killap`; P not referenced | 20,040 | 37,120 |  |
-| `kill4_parent` | `pa`, `ga`, `wpa`, `rp` | `killa`, `killap`; P not referenced | 10,534 | 16,681 |  |
+| `kill4` | `pa`, `wpa`, `pp`, `rp` | `killa`, `killap`; P not referenced | 20,040 | 29,518 |  |
+| `kill4_parent` | `pa`, `ga`, `wpa`, `rp` | `killa`, `killap`; P not referenced | 10,534 | 15,906 |  |
 | `kill_into` | `pa`, `ipa`, `ga` | `killa`, `killap` | 1,773 | 2,508 |  |
-| `kill_look` | `pa`, `lpa`, `rp` | `killa`, `killap`; P not referenced | 2,462 | 2,718 |  |
-| `kill_lru` | `pa`, `rp`, `wpa` | `killa`, `killap`; P not referenced | 5,067 | 7,936 | yes |
+| `kill_look` | `pa`, `lpa`, `rp` | `killa`, `killap`; P not referenced | 2,462 | 2,565 |  |
+| `kill_lru` | `pa`, `rp`, `wpa` | `killa`, `killap`; P not referenced | 5,067 | 7,783 | yes |
 | `kill_parent` | `pa`, `ga`, `pp` | `killa`, `killap`; P off the LRU | 204 | 246 |  |
 | `kill_walk` | `pa`, `wpa`, `pp` | `killa`, `killap` | 2,505 | 3,896 | yes |
 | `kill_walk_nolru` | `pa`, `wpa`, `pp` | `killa`, `killap`; P off the LRU | 2,561 | 4,159 |  |
 | `move4_dirs` | `mv`, `pp`, `pq`, `wpa` | `cross`, `crossdc`; P, Q off the LRU | 26,214 | 6,646 |  |
 | `move4_inval` | `mv`, `va`, `vb`, `wqb` | `cross` | 262,911 | 177,760 |  |
 | `move4_kill` | `mv`, `pb`, `wqb`, `pq` | `killa`, `killap`; Q off the LRU | 286,658 | 128,537 |  |
-| `move4_lru` | `mv`, `ra`, `rp`, `wpa` | `cross`, `crossdc`; A, P not referenced | 1,353,026 | 2,977,271 |  |
+| `move4_lru` | `mv`, `ra`, `rp`, `wpa` | `cross`, `crossdc`; A, P not referenced | 1,353,026 | 2,893,961 |  |
 | `move4_mix` | `mv`, `wpa`, `ga`, `lqb` | `cross`, `neg` | 609,534 | 245,314 |  |
-| `move4_parent` | `mv`, `ga`, `wqb`, `rp` | `cross`, `crossdc`; P not referenced | 1,095,933 | 1,201,760 |  |
+| `move4_parent` | `mv`, `ga`, `wqb`, `rp` | `cross`, `crossdc`; P not referenced | 1,095,933 | 1,129,084 |  |
 | `move4_put` | `mv`, `pa`, `pb`, `wqb` | `cross`, `crossdc` | 94,047 | 50,318 |  |
 | `move4_walk` | `mv`, `wpa`, `wqb`, `pp` | `cross`, `crossdc` | 243,900 | 147,830 |  |
 | `move_into` | `mv`, `ipa`, `iqb` | `cross`, `neg` | 36,476 | 34,630 |  |
 | `move_inval` | `mv`, `va`, `vb` | `cross` | 5,107 | 3,332 | yes |
 | `move_inval_walk` | `mv`, `va`, `wqb` | `cross`, `neg` | 31,228 | 25,638 |  |
 | `move_kill` | `mv`, `pb`, `wqb` | `killa`, `killap` | 54,364 | 55,505 | yes |
-| `move_kill_lru` | `mv`, `pb`, `rq` | `killa`; Q not referenced | 2,353 | 2,580 |  |
+| `move_kill_lru` | `mv`, `pb`, `rq` | `killa`; Q not referenced | 2,353 | 2,455 |  |
 | `move_kill_put` | `mv`, `pb`, `pq` | `killa`; Q off the LRU | 1,526 | 639 |  |
 | `move_look` | `mv`, `lpa`, `lqb` | `cross`, `neg` | 8,250 | 3,490 |  |
 | `move_lru` | `mv`, `ra`, `rb` | `cross`, `neg`; A, B not referenced | 16,328 | 17,130 | yes |
-| `move_lru_dirs` | `mv`, `rp`, `rq` | `cross`, `crossdc`; P, Q not referenced | 4,325 | 6,293 |  |
+| `move_lru_dirs` | `mv`, `rp`, `rq` | `cross`, `crossdc`; P, Q not referenced | 4,325 | 6,137 |  |
 | `move_parent` | `mv`, `ga`, `gb` | `cross`, `crossdc` | 29,690 | 22,673 | yes |
 | `move_parent_put` | `mv`, `ga`, `pp` | `cross`, `crossdc` | 6,453 | 3,052 |  |
 | `move_put` | `mv`, `pa`, `pb` | `cross`, `crossdc` | 2,254 | 1,178 |  |
@@ -236,32 +239,33 @@ the atomic count:
 | `same_look_put` | `mvs`, `lpb`, `pp` | `same` | 1,830 | 558 |  |
 | `same_parent` | `mvs`, `ga`, `gb` | `same` | 6,888 | 3,191 |  |
 | `same_walk` | `mvs`, `wpa`, `wpb` | `same` | 26,413 | 21,213 |  |
-| `splice4` | `sp`, `ra`, `wpa`, `pp` | `spl`, `spldc`; A not referenced | 825,312 | 1,597,136 |  |
-| `splice4_inl` | `sp`, `aqb`, `ga`, `rp` | `inl`; P not referenced | 1,202,340 | 890,035 |  |
-| `splice4_parent` | `sp`, `ga`, `wqb`, `rp` | `spl`, `spldc`; P not referenced | 1,419,468 | 1,254,140 |  |
+| `splice4` | `sp`, `ra`, `wpa`, `pp` | `spl`, `spldc`; A not referenced | 825,312 | 1,594,280 |  |
+| `splice4_inl` | `sp`, `aqb`, `ga`, `rp` | `inl`; P not referenced | 1,202,340 | 873,459 |  |
+| `splice4_parent` | `sp`, `ga`, `wqb`, `rp` | `spl`, `spldc`; P not referenced | 1,419,468 | 1,234,002 |  |
 | `splice4_put` | `sp`, `pa`, `pp`, `wqb` | `spl`, `spldc` | 55,407 | 25,811 |  |
 | `splice_into` | `sp`, `ipa`, `iqb` | `spl` | 11,530 | 9,416 |  |
-| `splice_inval` | `sp`, `va`, `wpa` | `spl` | 39,609 | 42,424 |  |
+| `splice_inval` | `sp`, `va`, `wpa` | `spl` | 39,609 | 42,447 |  |
 | `splice_look` | `sp`, `lpa`, `lqb` | `spl` | 3,737 | 1,795 |  |
-| `splice_lru` | `sp`, `ra`, `wpa` | `spl`, `spldc`; A not referenced | 181,060 | 320,371 | yes |
-| `splice_lru_dir` | `sp`, `rp`, `rq` | `spl`; P, Q not referenced | 9,403 | 12,083 |  |
+| `splice_lru` | `sp`, `ra`, `wpa` | `spl`, `spldc`; A not referenced | 181,060 | 320,479 | yes |
+| `splice_lru_dir` | `sp`, `rp`, `rq` | `spl`; P, Q not referenced | 9,403 | 11,506 |  |
 | `splice_none` | `sp`, `wqb`, `lqb` | `splnone` | 1,456 | 1,255 |  |
 | `splice_parent` | `sp`, `ga`, `pp` | `spl`, `spldc` | 15,024 | 13,048 |  |
 | `splice_put` | `sp`, `pa`, `pp` | `spl`, `spldc` | 2,711 | 1,560 |  |
-| `splice_root` | `sp`, `pa`, `wqb` | `splroot` | 12,273 | 11,871 | yes |
-| `splice_root_parent` | `sp`, `pa`, `lqb` | `splroot` | 4,943 | 3,443 |  |
+| `splice_root` | `sp`, `pa`, `wqb` | `splroot` | 12,273 | 11,802 | yes |
+| `splice_root_parent` | `sp`, `pa`, `lqb` | `splroot` | 4,943 | 3,366 |  |
 | `splice_same` | `sps`, `wpa`, `wpb` | `splsame` | 12,430 | 9,210 |  |
 | `splice_walk` | `sp`, `wpa`, `wqb` | `spl`, `spldc` | 45,436 | 49,008 | yes |
 | `xchg2_parent` | `xc2`, `ga`, `gb` | `cross` | 21,341 | 13,354 |  |
 | `xchg2_walk` | `xc2`, `wpa`, `wqb` | `cross` | 54,461 | 47,873 |  |
 | `xchg4` | `xc`, `wpa`, `gb`, `pq` | `cross` | 44,709 | 18,238 |  |
 | `xchg4_twice` | `xc2`, `ga`, `gb`, `wpa` | `cross` | 1,098,693 | 593,557 |  |
-| `xchg_lru` | `xc`, `rp`, `rq` | `cross`; P, Q not referenced | 803 | 1,106 |  |
+| `xchg_lru` | `xc`, `rp`, `rq` | `cross`; P, Q not referenced | 803 | 998 |  |
 | `xchg_parent` | `xc`, `ga`, `gb` | `cross` | 7,624 | 4,976 |  |
 | `xchg_put` | `xc`, `pp`, `pq` | `cross`, `crossdc` | 530 | 176 | yes |
 | `xchg_walk` | `xc`, `wpa`, `wqb` | `cross`, `crossdc` | 31,894 | 27,186 |  |
 
-One protection off. Where the two counts differ the row says so:
+One protection off, or done another way. Where the two counts differ
+the row says so:
 
 | Configuration | Without | Scenario | lockref | atomic |
 |---|---|---|---|---|
@@ -288,6 +292,9 @@ One protection off. Where the two counts differ the row says so:
 | `no_parent_recheck_twice` | dget_parent() doesn't look at d_parent again under the lock | `xc2`, `ga` in `cross` | `ParentRight` | `ParentRight` |
 | `no_parent_seq` | dget_parent() doesn't check d_seq | `mv`, `ga` in `cross` | `ParentRight` | `ParentRight` |
 | `no_parent_seq_splice` | dget_parent() doesn't check d_seq | `sp`, `ga` in `spl` | `ParentRight` | `ParentRight` |
+| `no_put_shortcut` | the dput() that is done when it leaves a reference in a frozen count: it takes d_lock for every frozen count, as the first version of the series had it | `pa`, `rp`, `wpa` in `killa`, `killap`; P not referenced | - | passes |
+| `no_put_shortcut4` | the dput() that is done when it leaves a reference in a frozen count: it takes d_lock for every frozen count, as the first version of the series had it | `pa`, `wpa`, `pp`, `rp` in `killa`, `killap`; P not referenced | - | passes |
+| `no_put_wait` | the wait of a dput() that took a frozen count to zero: it is done for every frozen count | `pa`, `ipa` in `killa` | - | `Reaped` |
 | `no_splice_ref` | d_splice_alias() takes no reference to the alias | `sp`, `ra` in `spl`; A not referenced | `NoUAF` | `NoUAF` |
 | `no_splice_ref_parent` | d_splice_alias() takes no reference to the alias | `sp`, `ra` in `spl`; A not referenced | `NoRefOnDead` | `NoRefOnDead` |
 | `no_walk_seq` | no check of d_seq behind the get | `mv`, `wpa` in `cross` | `WalkRight` | `WalkRight` |
@@ -338,10 +345,16 @@ case doesn't happen. "never" is a pass:
 | `parent_slow` | `NoParentSlow` | `mv`, `ga` in `cross` | reached | reached |
 | `parent_stale` | `NoParentStale` | `mv`, `ga` in `cross` | never | reached |
 | `parent_stale_twice` | `NoParentStale` | `xc2`, `ga` in `cross` | reached | reached |
+| `pend_add` | `NoPendAdd` | `ra`, `pa`, `ipa` in `cross`; A not referenced | - | reached |
+| `pend_ref` | `NoPendRef` | `ra`, `pa`, `ipa` in `cross`; A not referenced | - | reached |
 | `put_busy` | `NoPutBusy` | `pa`, `wpa` in `killa` | reached | reached |
 | `put_frozen` | `NoPutFrozen` | `rp`, `pp` in `cross`; P not referenced | - | reached |
+| `put_left_kill` | `NoPutLeftKill` | `pa`, `wpa`, `ipa` in `killa` | - | reached |
+| `put_left_lru` | `NoPutLeftLru` | `rp`, `pp` in `cross`; P not referenced | - | reached |
 | `put_mid` | `NoPutMid` | `mv`, `pp` in `cross` | never | reached |
 | `put_mid_moved` | `NoPutMid` | `mv`, `pa` in `cross` | never | reached |
+| `put_pend_kill` | `NoPutPendKill` | `pa`, `wpa`, `ipa` in `killa` | - | reached |
+| `put_pend_lru` | `NoPutPendLru` | `ra`, `pa`, `ipa` in `cross`; A not referenced | - | reached |
 | `retain_lockless` | `NoRetainLockless` | `mv` in `cross` | reached | reached |
 | `splice_killed_p` | `NoKilledP` | `sp` in `spldc` | reached | reached |
 | `splice_root` | `NoSpliced` | `sp`, `pa` in `splroot` | reached | reached |

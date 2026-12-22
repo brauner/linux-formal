@@ -379,7 +379,7 @@ def check_prose(res, lit):
         bare = "?" if rel in ("atomic-count/README.md", "atomic-count/litmus/README.md",
                               "atomic-count/litmus/freeze-order/README.md") else ""
         for name in set(re.findall(r"(?<![A-Za-z0-9_\"])(?:DREF-)" + bare
-                                   + r"([ABDFHKLMPRSU]\d[a-z]{0,2})(?![A-Za-z0-9_\"(])", text)):
+                                   + r"([ABDFHKLMPRSUW]\d[a-z]{0,2})(?![A-Za-z0-9_\"(])", text)):
             if name not in ids:
                 problem(rel, f"{name} is no litmus test")
 

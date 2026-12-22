@@ -5,8 +5,8 @@ tasks: T1 del, T2 put, T3 put
   3 Del1        T1 cnt=3    dl=-  il=T1 -P - --- seq=0         live       T1=x2(1)v T2=next(1)v T3=next(1)v
   4 Del2        T1 cnt=3    dl=T1 il=T1 -P - --- seq=0         live       T1=x3(1)v T2=next(1)v T3=next(1)v
   5 Del3        T1 cnt=-29  dl=T1 il=T1 -P - --- seq=0         live       T1=x4(1)v T2=next(1)v T3=next(1)v
-  6 Del4        T1 cnt=-29  dl=T1 il=T1 -P - --- seq=0         live       T1=x5(1)v T2=next(1)v T3=next(1)v
-  7 Dispatch    T2 cnt=-29  dl=T1 il=T1 -P - --- seq=0         live       T1=x5(1)v T2=p(1)v T3=next(1)v
+  6 Dispatch    T2 cnt=-29  dl=T1 il=T1 -P - --- seq=0         live       T1=x4(1)v T2=p(1)v T3=next(1)v
+  7 Del4        T1 cnt=-29  dl=T1 il=T1 -P - --- seq=0         live       T1=x5(1)v T2=p(1)v T3=next(1)v
   8 PutDec      T2 cnt=-30  dl=T1 il=T1 -P - --- seq=0         live       T1=x5(1)v T2=pl(0)* T3=next(1)v
   9 Del5        T1 cnt=2    dl=-  il=-  -P - --- seq=0         live       T1=next(1)v T2=pl(0)* T3=next(1)v
  10 PutLocked   T2 cnt=2    dl=T2 il=-  -P - --- seq=0         live       T1=next(1)v T2=pi(0) T3=next(1)v

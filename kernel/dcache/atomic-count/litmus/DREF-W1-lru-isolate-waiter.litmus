@@ -1,0 +1,108 @@
+C DREF-W1-lru-isolate-waiter
+
+(*
+ * Expected: Never
+ *
+ * A dput() that leaves a frozen count above zero and doesn't wait for
+ * ->d_lock, against dentry_lru_isolate(), as the series has it.
+ *
+ * P1 is dentry_lru_isolate() of DREF-A3: it has ->d_lock, freezes the
+ * count, finds a reference (1:r0=1), takes the dentry off the LRU and
+ * unfreezes.
+ *
+ * P2 is a walk in RCU mode.  Its dget_not_dead() adds to the frozen
+ * count, and dget_not_dead_slowpath() looks again and waits for
+ * ->d_lock if the count is still frozen.  What it added isn't a
+ * reference yet.
+ *
+ * P0 holds the only reference and drops it with fast_dput().  Its
+ * decrement leaves the count frozen with P2's increment in it
+ * (0:r0=-127).  fast_dput_slowpath() only takes ->d_lock for a frozen
+ * count that has nothing left in it so P0 is done and doesn't look at
+ * the dentry again.
+ *
+ * Once P1 has unfrozen the count P2's increment is a reference, and
+ * the only one.  P2 drops it: atomic_long_dec_return_release() reaches
+ * zero (2:r3=0) and retain_dentry(dentry, false) reads ->d_flags
+ * behind its smp_rmb().
+ *
+ * Bad outcome: P2 still finds the dentry on the LRU (2:r4=3) and
+ * returns.  Then the dentry is idle and on no list, and nobody looks
+ * at it again.
+ *
+ * What P0 skipped is left to P2, and P2 is where the dput() of DREF-A3
+ * is: its decrement read the count that the fully ordered unfreeze
+ * wrote, and the store to ->d_flags comes before the unfreeze.  P0
+ * reads nothing behind its decrement so nothing has to be ordered for
+ * it.  P2's decrement can't land on the frozen count: P2 only gets
+ * past dget_not_dead_slowpath() once the count is unfrozen.
+ *
+ * Code (fs/dcache.c at 9939985545d4):
+ *    1149   if (count & ~D_COUNT_FROZEN) {
+ *    1582   if (d_count_freeze(dentry)) {
+ *    1583   d_lru_isolate(lru, dentry);
+ *    1584   d_count_unfreeze(dentry);
+ *     515   if (atomic_long_read(&dentry->__d_count) >= 0)
+ *     518   spin_lock(&dentry->d_lock);
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(1);
+	flags=3;
+	2:r1=-9;
+	2:r2=-9;
+	2:r4=-9;
+}
+
+P0(atomic_t *cnt)
+{
+	int r0;
+
+	r0 = atomic_dec_return_release(cnt);
+}
+
+P1(atomic_t *cnt, int *flags, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+
+	spin_lock(dl);
+	r0 = atomic_fetch_or(-128, cnt);
+	if (r0 == 1) {
+		WRITE_ONCE(*flags, 2);
+	}
+	r1 = atomic_fetch_andnot(-128, cnt);
+	spin_unlock(dl);
+}
+
+P2(atomic_t *cnt, int *flags, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+	int r2;
+	int r3;
+	int r4;
+
+	rcu_read_lock();
+	r0 = atomic_add_return_relaxed(1, cnt);
+	if (r0 != 2) {
+		if (r0 != 1) {
+			r1 = atomic_read(cnt);
+			if (r1 != 2) {
+				if (r1 != 1) {
+					spin_lock(dl);
+					r2 = atomic_read(cnt);
+					spin_unlock(dl);
+				}
+			}
+		}
+	}
+	rcu_read_unlock();
+	r3 = atomic_dec_return_release(cnt);
+	if (r3 == 0) {
+		smp_rmb();
+		r4 = READ_ONCE(*flags);
+	}
+}
+
+exists (1:r0=1 /\ 0:r0=-127 /\ 2:r3=0 /\ 2:r4=3)

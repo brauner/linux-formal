@@ -4,8 +4,8 @@ tasks: T1 mv, T2 wpa
   2 Walk0      T2  | T1=mv0(ABPQ) T2=w1()*
   3 Walk1      T2  | T1=mv0(ABPQ) T2=w2()*
   4 MoveLock   T1  rl=T1 | T1=m1(ABPQ) T2=w2()*
-  5 Move1      T1 Q[2 L=T1 R/R q hashed seq=0 lru R own] rl=T1 | T1=m2(ABPQ) T2=w2()*
-  6 Walk2      T2  rl=T1 | T1=m2(ABPQ) T2=w3()*
+  5 Walk2      T2  rl=T1 | T1=m1(ABPQ) T2=w3()*
+  6 Move1      T1 Q[2 L=T1 R/R q hashed seq=0 lru R own] rl=T1 | T1=m2(ABPQ) T2=w3()*
   7 Walk3      T2  rl=T1 | T1=m2(ABPQ) T2=w4()*
   8 Walk4      T2  rl=T1 | T1=m2(ABPQ) T2=w6()*
   9 Walk6      T2  rl=T1 | T1=m2(ABPQ) T2=g()*

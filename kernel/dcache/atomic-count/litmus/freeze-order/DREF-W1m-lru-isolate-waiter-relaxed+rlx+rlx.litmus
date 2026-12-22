@@ -1,0 +1,70 @@
+C DREF-W1m-lru-isolate-waiter-relaxed+rlx+rlx
+
+(*
+ * Expected: Sometimes
+ *
+ * DREF-W1m with the freeze as atomic_long_fetch_or_relaxed().
+ * The unfreeze stays atomic_long_fetch_andnot_relaxed() as DREF-W1m has
+ * it.
+ *)
+
+{
+	atomic_t cnt = ATOMIC_INIT(1);
+	flags=3;
+	2:r1=-9;
+	2:r2=-9;
+	2:r4=-9;
+}
+
+P0(atomic_t *cnt)
+{
+	int r0;
+
+	r0 = atomic_dec_return_release(cnt);
+}
+
+P1(atomic_t *cnt, int *flags, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+
+	spin_lock(dl);
+	r0 = atomic_fetch_or_relaxed(-128, cnt);
+	if (r0 == 1) {
+		WRITE_ONCE(*flags, 2);
+	}
+	r1 = atomic_fetch_andnot_relaxed(-128, cnt);
+	spin_unlock(dl);
+}
+
+P2(atomic_t *cnt, int *flags, spinlock_t *dl)
+{
+	int r0;
+	int r1;
+	int r2;
+	int r3;
+	int r4;
+
+	rcu_read_lock();
+	r0 = atomic_add_return_relaxed(1, cnt);
+	if (r0 != 2) {
+		if (r0 != 1) {
+			r1 = atomic_read(cnt);
+			if (r1 != 2) {
+				if (r1 != 1) {
+					spin_lock(dl);
+					r2 = atomic_read(cnt);
+					spin_unlock(dl);
+				}
+			}
+		}
+	}
+	rcu_read_unlock();
+	r3 = atomic_dec_return_release(cnt);
+	if (r3 == 0) {
+		smp_rmb();
+		r4 = READ_ONCE(*flags);
+	}
+}
+
+exists (1:r0=1 /\ 0:r0=-127 /\ 2:r3=0 /\ 2:r4=3)
