@@ -8,7 +8,7 @@ tasks: T1 mv, T2 aqb
   6 Move4      T1 B[1 L=T1 Q/Q b hashed seq=0 lru R own] rl=T1 | T1=m5(ABPQ) T2=p1(Q)
   7 Par1       T2  rl=T1 | T1=m5(ABPQ) T2=p2(Q)*
   8 Par2       T2  rl=T1 | T1=m5(ABPQ) T2=p3(Q)*
-  9 Par3       T2  rl=T1 | T1=m5(ABPQ) T2=g(Q)*
- 10 Move5      T1 A[1 L=T1 P/P a hashed seq=1 lru R own] B[1 L=T1 Q/Q b hashed seq=1 lru R own] rl=T1 | T1=m6(ABPQ) T2=g(Q)*
+  9 Move5      T1 A[1 L=T1 P/P a hashed seq=1 lru R own] B[1 L=T1 Q/Q b hashed seq=1 lru R own] rl=T1 | T1=m6(ABPQ) T2=p3(Q)*
+ 10 Par3       T2  rl=T1 | T1=m6(ABPQ) T2=g(Q)*
  11 Get        T2 B[2 L=T1 Q/Q b hashed seq=1 lru R own] rl=T1 | T1=m6(ABPQ) T2=p4(BQ)*
  12 Par4       T2  rl=T1 | T1=m6(ABPQ) T2=dp(BQ)

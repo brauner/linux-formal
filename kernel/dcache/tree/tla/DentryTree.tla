@@ -7,7 +7,7 @@
 (* COUNT picks the count.  "lockref" is the code as it is at 64d0b2eb8742: *)
 (* an int that shares a word with ->d_lock, changed by a cmpxchg that only *)
 (* goes through while the lock is free.  "atomic" is the series "dcache:   *)
-(* scale the reference count" at 9939985545d4: an atomic_long_t next to    *)
+(* scale the reference count" at 92389007fe2d: an atomic_long_t next to    *)
 (* the lock, with a bit that freezes it.  Everything else is the same      *)
 (* text for both.                                                          *)
 (*                                                                         *)
@@ -19,7 +19,7 @@
 (* bits, an inode and its memory.  A parent holds one reference for as     *)
 (* long as it has children (d_add_child(), d_del_child()).                 *)
 (*                                                                         *)
-(* Up to four tasks, each running the operations of its kind:              *)
+(* Up to six tasks, each running the operations of its kind:               *)
 (*                                                                         *)
 (*   move, xchg   d_move() and d_exchange(): __d_move() with rename_lock   *)
 (*   splice       d_splice_alias() of the directory inode I for B: the     *)
@@ -51,7 +51,7 @@ EXTENDS Integers, FiniteSets, Sequences, TLC
 
 CONSTANTS
     COUNT,              \* "lockref": the base; "atomic": the series
-    K1, K2, K3, K4,     \* the kind of each task
+    K1, K2, K3, K4, K5, K6, \* the kind of each task
     START,              \* the layouts to start from
     COLD,               \* the dentries that start without DCACHE_REFERENCED
     NOLRU,              \* the dentries that start off the LRU
@@ -82,8 +82,8 @@ CONSTANTS
 Atom == COUNT = "atomic"
 NoTask == "none"
 None == "none"
-Tasks == {"T1", "T2", "T3", "T4"}
-Slot == [T1 |-> K1, T2 |-> K2, T3 |-> K3, T4 |-> K4]
+Tasks == {"T1", "T2", "T3", "T4", "T5", "T6"}
+Slot == [T1 |-> K1, T2 |-> K2, T3 |-> K3, T4 |-> K4, T5 |-> K5, T6 |-> K6]
 Dentries == {"R", "P", "Q", "A", "B", "C"}
 
 (* ---- what the tasks do -------------------------------------------------- *)
@@ -227,7 +227,7 @@ De0(L) == [x \in Dentries |->
                      ino |-> "own", killed |-> FALSE, dc |-> L.c /\ L.dca, inl |-> FALSE]]
 
 ASSUME /\ COUNT \in {"lockref", "atomic"}
-       /\ {K1, K2, K3, K4} \subseteq AllKinds
+       /\ {K1, K2, K3, K4, K5, K6} \subseteq AllKinds
        /\ START \subseteq DOMAIN Lays
        /\ COLD \subseteq Dentries /\ NOLRU \subseteq Dentries /\ PIN \subseteq Dentries
        /\ KILL \in {"freeze", "look"} /\ LOOK_PARENT \in {"after", "before"}
@@ -327,7 +327,7 @@ Put(x) == <<O("dput", x, "")>>
 MoveLabels == {"m2", "m3", "m4", "m5", "m6", "m7", "m8", "m9", "m10", "m11", "m12", "m13"}
 InMove(x) == dlock[x] # NoTask /\ pc[dlock[x]] \in MoveLabels
 
-Hold0(x) == Holds[K1][x] + Holds[K2][x] + Holds[K3][x] + Holds[K4][x]
+Hold0(x) == Holds[K1][x] + Holds[K2][x] + Holds[K3][x] + Holds[K4][x] + Holds[K5][x] + Holds[K6][x]
 Pinned(x) == IF x = "R" \/ x \in PIN THEN 1 ELSE 0
 
 Init ==
@@ -1582,6 +1582,7 @@ FairSpec == Spec /\ \A t \in Tasks : WF_vars(Step(t))
 (* ---- the properties ----------------------------------------------------- *)
 
 Refs(x) == own["T1"].refs[x] + own["T2"].refs[x] + own["T3"].refs[x] + own["T4"].refs[x]
+           + own["T5"].refs[x] + own["T6"].refs[x]
 Pend(x) == Cardinality({t \in Tasks : reg[t].pd = x})
 KidRef(x) == IF FIX_CHILD_REF /\ Kids(de, x) # {} THEN 1 ELSE 0
 

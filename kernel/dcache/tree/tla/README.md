@@ -2,12 +2,12 @@
 
 `DentryTree.tla` is six dentries, the code of fs/dcache.c and fs/namei.c
 that moves them, looks them up, takes and drops references to them and
-kills them, and up to four tasks that run it. `COUNT` picks the count:
+kills them, and up to six tasks that run it. `COUNT` picks the count:
 `"lockref"` is the code at 64d0b2eb8742, `"atomic"` the series at
-9939985545d4. [`../README.md`](../README.md) says what the model is for
-and what it found. Note that 9939985545d4 isn't part of the series as it
-was sent and will be folded into the patch that switches to the atomic
-count so its id will change.
+92389007fe2d. [`../README.md`](../README.md) says what the model is for
+and what it found. Note that 9939985545d4 and 92389007fe2d aren't part
+of the series as it was sent and will be folded into it so their ids
+will change.
 
 A step is one access to something that another task can see, or a
 stretch under locks that nobody can look into. A get and a put are one
@@ -73,7 +73,7 @@ DCACHE_REFERENCED, off the LRU, and held by somebody for good.
 
 ## Configurations
 
-`./gen-cfgs.py` writes them, 358 in all. Every scenario is written
+`./gen-cfgs.py` writes them, 366 in all. Every scenario is written
 twice, `lr_*` with the lockref and `at_*` with the atomic count. The
 first line of a `.cfg` says what has to come out and the second which
 property has to fail.
@@ -129,7 +129,7 @@ DCACHE_REFERENCED or off the LRU.
 `codemap.tsv` names the C code behind every step of `DentryTree.tla` and
 behind the operators the steps share: the file, the function, the part
 of it that the step does and its lines. A step has two sets of rows:
-those of model `atomic` are the series at 9939985545d4, those of model
+those of model `atomic` are the series at 92389007fe2d, those of model
 `lockref` the code at 64d0b2eb8742. Six steps are in the first set only,
 because only the atomic count has them: `GetSlow`, `GetLock`,
 `GetLocked`, `Kill1u`, `Lru3` and `SpliceFail`. Every row has a hash of
@@ -158,9 +158,9 @@ the patches for the count start, the rows of `lockref` flag nothing.
     ./collect-traces.sh         # traces/<config>.txt of every violation
     ./show-trace.py logs/<config>.log
 
-Everything ends within seconds but the mixes of four tasks, the largest
-of which has 2,893,961 states and takes about a minute with 8
-workers.
+Everything ends within seconds but the scenarios of four and more
+tasks, the largest of which has 3,550,055 states and takes about a
+minute with 8 workers.
 
 In a trace of `traces/` a line is a step: its number, the step, the
 task, the dentries that changed, and the tasks with their label and the
@@ -186,6 +186,7 @@ the atomic count:
 | `dir4_kill` | `pc`, `wac`, `pa`, `rp` | `killc`; P not referenced | 9,233 | 28,418 |  |
 | `dir4_move` | `mv`, `wac`, `gc`, `pc` | `crossc`, `killc` | 135,643 | 229,871 |  |
 | `dir4_splice` | `sp`, `wac`, `gc`, `pp` | `splc` | 40,013 | 22,088 |  |
+| `dir5_move` | `mv`, `wac`, `gc`, `pc`, `rc` | `crossc`, `killc`; C not referenced | 1,930,289 | 3,550,055 |  |
 | `dir_kill` | `pc`, `wac`, `pa` | `killc` | 2,087 | 5,838 | yes |
 | `dir_kill_parent` | `pc`, `gc`, `wpa` | `killc` | 1,833 | 3,023 |  |
 | `dir_move_into` | `mv`, `iac`, `lac` | `crossc` | 5,428 | 4,045 |  |
@@ -207,6 +208,8 @@ the atomic count:
 | `inl_wait` | `sp`, `aqb`, `wpa` | `inl`, `inlnone` | 22,337 | 16,232 | yes |
 | `kill4` | `pa`, `wpa`, `pp`, `rp` | `killa`, `killap`; P not referenced | 20,040 | 29,518 |  |
 | `kill4_parent` | `pa`, `ga`, `wpa`, `rp` | `killa`, `killap`; P not referenced | 10,534 | 15,906 |  |
+| `kill5` | `pa`, `wpa`, `ipa`, `pp`, `rp` | `killa`, `killap`; P not referenced | 568,056 | 1,417,079 |  |
+| `kill6` | `pa`, `wpa`, `ipa`, `pp`, `rp`, `lpa` | `killa`; P not referenced | 2,494,444 | 3,330,769 |  |
 | `kill_into` | `pa`, `ipa`, `ga` | `killa`, `killap` | 1,773 | 2,508 |  |
 | `kill_look` | `pa`, `lpa`, `rp` | `killa`, `killap`; P not referenced | 2,462 | 2,565 |  |
 | `kill_lru` | `pa`, `rp`, `wpa` | `killa`, `killap`; P not referenced | 5,067 | 7,783 | yes |
@@ -221,6 +224,7 @@ the atomic count:
 | `move4_parent` | `mv`, `ga`, `wqb`, `rp` | `cross`, `crossdc`; P not referenced | 1,095,933 | 1,129,084 |  |
 | `move4_put` | `mv`, `pa`, `pb`, `wqb` | `cross`, `crossdc` | 94,047 | 50,318 |  |
 | `move4_walk` | `mv`, `wpa`, `wqb`, `pp` | `cross`, `crossdc` | 243,900 | 147,830 |  |
+| `move5_lru` | `mv`, `ra`, `rp`, `wpa`, `pp` | `cross`; A, P not referenced | 1,676,959 | 2,431,940 |  |
 | `move_into` | `mv`, `ipa`, `iqb` | `cross`, `neg` | 36,476 | 34,630 |  |
 | `move_inval` | `mv`, `va`, `vb` | `cross` | 5,107 | 3,332 | yes |
 | `move_inval_walk` | `mv`, `va`, `wqb` | `cross`, `neg` | 31,228 | 25,638 |  |

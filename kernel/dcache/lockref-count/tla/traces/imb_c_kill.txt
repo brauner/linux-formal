@@ -1,0 +1,19 @@
+Invariant NoRefOnDead is violated.
+tasks: T1 xput, T2 walk, T3 collect
+  1 Initial        cnt=0    dl=-  il=-  HP lru R-- seq=0       live       T1=next(0) T2=next(0) T3=next(0)
+  2 Dispatch    T1 cnt=0    dl=-  il=-  HP lru R-- seq=0       live       T1=p(0) T2=next(0) T3=next(0)
+  3 PutDec      T1 cnt=0    dl=-  il=-  HP lru R-- seq=0       live       T1=pn(0)* T2=next(0) T3=next(0)
+  4 Dispatch    T2 cnt=0    dl=-  il=-  HP lru R-- seq=0       live       T1=pn(0)* T2=w1(0) T3=next(0)
+  5 Walk1       T2 cnt=0    dl=-  il=-  HP lru R-- seq=0       live       T1=pn(0)* T2=g(0)* T3=next(0)
+  6 Get         T2 cnt=1    dl=-  il=-  HP lru R-- seq=0       live       T1=pn(0)* T2=w2(1)* T3=next(0)
+  7 PutWait     T1 cnt=1    dl=T1 il=-  HP lru R-- seq=0       live       T1=pm(0) T2=w2(1)* T3=next(0)
+  8 PutUnder    T1 cnt=0    dl=T1 il=-  HP lru R-- seq=0       live       T1=pi(0) T2=w2(1)* T3=next(0)  bad={"theft"}
+  9 PutIdle     T1 cnt=0    dl=T1 il=-  HP lru R-- seq=0       live       T1=pr(0) T2=w2(1)* T3=next(0)  bad={"theft"}
+ 10 Dispatch    T3 cnt=0    dl=T1 il=-  HP lru R-- seq=0       live       T1=pr(0) T2=w2(1)* T3=c1(0)  bad={"theft"}
+ 11 Retain      T1 cnt=0    dl=-  il=-  HP lru R-- seq=0       live       T1=next(0) T2=w2(1)* T3=c1(0)  bad={"theft"}
+ 12 Col1        T3 cnt=0    dl=T3 il=-  HP lru R-- seq=0       live       T1=next(0) T2=w2(1)* T3=c2(0)  bad={"theft"}
+ 13 Col2        T3 cnt=0    dl=-  il=-  HP shrink:T3 R-- seq=0 live       T1=next(0) T2=w2(1)* T3=sl(0)  bad={"theft"}
+ 14 ListLock    T3 cnt=0    dl=T3 il=-  HP shrink:T3 R-- seq=0 live       T1=next(0) T2=w2(1)* T3=sm(0)  bad={"theft"}
+ 15 ListDel     T3 cnt=0    dl=T3 il=-  HP - R-- seq=0         live       T1=next(0) T2=w2(1)* T3=k1(0)  bad={"theft"}
+ 16 Kill1       T3 cnt=0    dl=T3 il=T3 HP - R-- seq=0         live       T1=next(0) T2=w2(1)* T3=kd(0)  bad={"theft"}
+ 17 KillDead    T3 cnt=-16  dl=T3 il=T3 HP - R-- seq=0         live       T1=next(0) T2=w2(1)* T3=kx(0)  bad={"theft", "kill_busy"}

@@ -33,7 +33,7 @@ C DREF-F1-freeze-handover
  * looks at when the dentry dies.  d_delete() is the same with a count
  * of one.
  *
- * Code (fs/dcache.c at 9939985545d4):
+ * Code (fs/dcache.c at 92389007fe2d):
  *    1201   count = atomic_long_dec_return_release(&dentry->__d_count);
  *     475   count = atomic_long_fetch_or(D_COUNT_FROZEN, &dentry->__d_count);
  *    1002   d_mark_dead(dentry);

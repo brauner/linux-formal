@@ -18,7 +18,7 @@ C DREF-W2-shrink-list-waiter
  * Here the store to ->d_flags comes before the freeze, as in
  * DREF-A1.  P2's decrement read the count that the unfreeze wrote.
  *
- * Code (fs/dcache.c at 9939985545d4):
+ * Code (fs/dcache.c at 92389007fe2d):
  *    1149   if (count & ~D_COUNT_FROZEN) {
  *    1546   d_shrink_del(dentry);
  *     475   count = atomic_long_fetch_or(D_COUNT_FROZEN, &dentry->__d_count);

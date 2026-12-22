@@ -59,7 +59,7 @@ to order, and `DREF-U4` for the get, in
 - Its memory: call_rcu() and the grace period, which waits for whoever
   was inside a read-side section when the dentry was freed; the free at
   once of a DCACHE_NORCU dentry.
-- Up to four tasks. Each is one of: an RCU path walk that legitimizes
+- Up to six tasks. Each is one of: an RCU path walk that legitimizes
   the dentry and checks d_seq; `__d_lookup()` under d_lock;
   `__d_alloc_parallel()` looking in the hash, with its retry; a holder
   that clones its reference and drops it; a holder that drops it;
@@ -71,7 +71,8 @@ to order, and `DREF-U4` for the get, in
   d_find_primary() has it; d_prune_aliases(); stashed_dentry_get();
   dget_parent() with the dentry as the parent; the reference a directory
   holds for having children going away with the last child;
-  d_make_discardable().
+  d_make_discardable(); a dput() for a reference that nobody holds, and
+  a holder that calls dput() twice.
 - dput() in all its parts: lockref_put_return() under rcu_read_lock(),
   the lockless retain_dentry() with its two reads, the locked part,
   retain_dentry() under the lock, lock_for_kill() with the i_lock dance,
@@ -139,6 +140,19 @@ Every configuration comes out as expected, see
 - nothing breaks when d_delete() is called for a DCACHE_NORCU dentry or
   when afs_unlink() meets a plain dget() under i_lock. Both matter for
   the atomic count;
+- a dput() for a reference that nobody holds is warned about and
+  changes nothing as long as nobody takes a reference before it has
+  d_lock. lockref_put_return() refuses a count of zero, and fast_dput()
+  takes d_lock and warns if the count is still zero or dead (`imb_lru`,
+  `imb_lru_twice`, `imb_dead`). A reference that was taken between the
+  two is in the count by then, and the dput() takes it without a
+  warning. The task that took it holds a dentry with a count of zero
+  (`imb_c_walk`, `imb_c_lookup`: `HeldCounted`), a kill takes the dentry
+  from under it (`imb_c_kill`: `NoRefOnDead`), and its own dput() is the
+  one that is warned about (`imb_d_walk`: `NoBalancedWarn`). The count
+  is right at the end (`imb_d_count`). A dput() like that can't be told
+  from a balanced one while another task holds a reference
+  (`imb_theft`);
 - no bug other than the wrap.
 
 ## Running it

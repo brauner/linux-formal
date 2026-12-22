@@ -1,0 +1,20 @@
+Invariant NotLost is violated.
+tasks: T1 put2, T2 shrink
+  1 Initial        cnt=1    dl=-  il=-  HP lru R-- seq=0       live       T1=next(1)v T2=next(0)
+  2 Dispatch    T1 cnt=1    dl=-  il=-  HP lru R-- seq=0       live       T1=p(1)v T2=next(0)
+  3 Dispatch    T2 cnt=1    dl=-  il=-  HP lru R-- seq=0       live       T1=p(1)v T2=s1(0)
+  4 Lru1        T2 cnt=1    dl=T2 il=-  HP lru R-- seq=0       live       T1=p(1)v T2=s2(0)
+  5 Lru2        T2 cnt=1    dl=T2 il=-  HP lru R-- seq=0       live       T1=p(1)v T2=s3(0)
+  6 PutPeek     T1 cnt=1    dl=T2 il=-  HP lru R-- seq=0       live       T1=pq(1)*v T2=s3(0)
+  7 PutDecQ     T1 cnt=0    dl=T2 il=-  HP lru R-- seq=0       live       T1=ph(0)* T2=s3(0)
+  8 PutHashed   T1 cnt=0    dl=T2 il=-  HP lru R-- seq=0       live       T1=next(0) T2=s3(0)
+  9 Dispatch    T1 cnt=0    dl=T2 il=-  HP lru R-- seq=0       live       T1=p(0) T2=s3(0)
+ 10 PutDec      T1 cnt=-1   dl=T2 il=-  HP lru R-- seq=0       live       T1=pw(0)*! T2=s3(0)  bad={"imb"}
+ 11 Lru3        T2 cnt=-1   dl=T2 il=-  HP lru R-- seq=0       live       T1=pw(0)*! T2=s4(0)  bad={"imb"}
+ 12 Lru4        T2 cnt=-1   dl=T2 il=-  HP - R-- seq=0         live       T1=pw(0)*! T2=s5(0)  bad={"imb"}
+ 13 PutWarn     T1 cnt=0    dl=T2 il=-  HP - R-- seq=0         live       T1=next(0) T2=s5(0)  bad={"imb", "warn_put"}
+ 14 Dispatch    T1 cnt=0    dl=T2 il=-  HP - R-- seq=0         live       T1=done(0) T2=s5(0)  bad={"imb", "warn_put"}
+ 15 Lru5        T2 cnt=0    dl=-  il=-  HP - R-- seq=0         live       T1=done(0) T2=next(0)  bad={"imb", "warn_unfreeze", "warn_put"}
+ 16 Dispatch    T2 cnt=0    dl=-  il=-  HP - R-- seq=0         live       T1=done(0) T2=s1(0)  bad={"imb", "warn_unfreeze", "warn_put"}
+ 17 Lru1        T2 cnt=0    dl=-  il=-  HP - R-- seq=0         live       T1=done(0) T2=next(0)  bad={"imb", "warn_unfreeze", "warn_put"}
+ 18 Dispatch    T2 cnt=0    dl=-  il=-  HP - R-- seq=0         live       T1=done(0) T2=done(0)  bad={"imb", "warn_unfreeze", "warn_put"}

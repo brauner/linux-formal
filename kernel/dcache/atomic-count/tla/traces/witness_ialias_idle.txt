@@ -1,8 +1,8 @@
 Invariant NoIAliasIdle is violated.
 tasks: T1 ialias, T2 put, T3 collect
-  1 Initial        cnt=1    dl=-  il=-  HP - --- seq=0         live       T1=next(0) T2=next(1)v T3=next(0)
-  2 Dispatch    T1 cnt=1    dl=-  il=-  HP - --- seq=0         live       T1=e1(0) T2=next(1)v T3=next(0)
-  3 Dispatch    T2 cnt=1    dl=-  il=-  HP - --- seq=0         live       T1=e1(0) T2=p(1)v T3=next(0)
-  4 IAlias1     T1 cnt=1    dl=-  il=T1 HP - --- seq=0         live       T1=e2(0) T2=p(1)v T3=next(0)
-  5 PutDec      T2 cnt=0    dl=-  il=T1 HP - --- seq=0         live       T1=e2(0) T2=pf(0)* T3=next(0)
-  6 IAlias2     T1 cnt=1    dl=-  il=T1 HP - --- seq=0         live       T1=i3(1) T2=pf(0)* T3=next(0)
+  1 Initial        cnt=1    dl=-  il=-  HP - --- seq=0 D       live       T1=next(0) T2=next(1)v T3=next(0)
+  2 Dispatch    T1 cnt=1    dl=-  il=-  HP - --- seq=0 D       live       T1=e1(0) T2=next(1)v T3=next(0)
+  3 Dispatch    T2 cnt=1    dl=-  il=-  HP - --- seq=0 D       live       T1=e1(0) T2=p(1)v T3=next(0)
+  4 IAlias1     T1 cnt=1    dl=-  il=T1 HP - --- seq=0 D       live       T1=e2(0) T2=p(1)v T3=next(0)
+  5 PutDec      T2 cnt=0    dl=-  il=T1 HP - --- seq=0 D       live       T1=e2(0) T2=pf(0)* T3=next(0)
+  6 IAlias2     T1 cnt=1    dl=-  il=T1 HP - --- seq=0 D       live       T1=i3(1) T2=pf(0)* T3=next(0)

@@ -1,0 +1,14 @@
+Invariant SoleUser is violated.
+tasks: T1 ovl, T2 walk
+  1 Initial        cnt=0    dl=-  il=-  H- lru R-- seq=0       live       T1=next(0) T2=next(0)
+  2 Dispatch    T1 cnt=0    dl=-  il=-  H- lru R-- seq=0       live       T1=l1(0) T2=next(0)
+  3 Lookup1     T1 cnt=0    dl=-  il=-  H- lru R-- seq=0       live       T1=l2(0)* T2=next(0)
+  4 Lookup2     T1 cnt=0    dl=T1 il=-  H- lru R-- seq=0       live       T1=l3(0)* T2=next(0)
+  5 Lookup3     T1 cnt=1    dl=-  il=-  H- lru R-- seq=0       live       T1=ov1(1) T2=next(0)
+  6 Ovl1        T1 cnt=1    dl=-  il=-  H- lru R-- seq=0       live       T1=ov2(1) T2=next(0)
+  7 Ovl2        T1 cnt=1    dl=T1 il=-  H- lru R-- seq=0       live       T1=ov3(1) T2=next(0)
+  8 Ovl3        T1 cnt=1    dl=T1 il=-  H- lru R-- seq=0       live       T1=ov4(1) T2=next(0)
+  9 Dispatch    T2 cnt=1    dl=T1 il=-  H- lru R-- seq=0       live       T1=ov4(1) T2=w1(0)
+ 10 Walk1       T2 cnt=1    dl=T1 il=-  H- lru R-- seq=0       live       T1=ov4(1) T2=g(0)*
+ 11 Get         T2 cnt=2    dl=T1 il=-  H- lru R-- seq=0       live       T1=ov4(1) T2=w2(1)*
+ 12 Ovl4        T1 cnt=2    dl=T1 il=-  -- lru R-- seq=1       live       T1=ov5(1) T2=w2(1)*  bad={"sole"}

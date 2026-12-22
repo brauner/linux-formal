@@ -122,6 +122,17 @@ SCENES = {
     "splice4_inl": (["sp", "aqb", "ga", "rp"], ["inl"], "P", "", ""),
     "kill4_parent": (["pa", "ga", "wpa", "rp"], ["killa", "killap"], "P", "", ""),
     "dir4_kill": (["pc", "wac", "pa", "rp"], ["killc"], "P", "", ""),
+    # five tasks: a kill that goes up while the LRU walk has the parent and
+    # a walk and a lookup come for the child; the last dput() of C going up
+    # through A while A moves, with a walk that stands in A, dget_parent()
+    # of C and the LRU walk on C; the rename with the LRU walks of the
+    # dentry and of its directory, a walk and a holder of the directory
+    "kill5": (["pa", "wpa", "ipa", "pp", "rp"], ["killa", "killap"], "P", "", ""),
+    "dir5_move": (["mv", "wac", "gc", "pc", "rc"], ["crossc", "killc"], "C", "", ""),
+    "move5_lru": (["mv", "ra", "rp", "wpa", "pp"], ["cross"], "AP", "", ""),
+    # six: the first with __d_lookup() of the child by another holder of the
+    # parent
+    "kill6": (["pa", "wpa", "ipa", "pp", "rp", "lpa"], ["killa"], "P", "", ""),
 }
 LIVE = ["move_walk", "move_parent", "move_lru", "move_kill", "move_inval", "xchg_put", "splice_walk",
         "splice_lru", "splice_root", "inl_wait", "inl_lru", "inl_two", "kill_walk", "kill_lru", "dir_move_walk",
@@ -135,7 +146,7 @@ def add(name, scene, over=None, invs=None, props=(), expect="pass", counts=("loc
     for c in counts:
         consts = dict(DEFAULTS)
         consts["COUNT"] = '"%s"' % c
-        for i in range(4):
+        for i in range(6):
             consts["K%d" % (i + 1)] = '"%s"' % (kinds[i] if i < len(kinds) else "none")
         consts["START"] = tla_set(lays)
         consts["COLD"] = tla_set(cold)
@@ -326,7 +337,8 @@ def write(name, consts, invs, props, expect, want):
     if expect == "violation":
         lines.append(f"\\* violated: {want}")
     lines += [f"SPECIFICATION {'FairSpec' if props else 'Spec'}", "CONSTANTS"]
-    order = (["COUNT", "K1", "K2", "K3", "K4", "START", "COLD", "NOLRU", "PIN", "KILL", "LOOK_PARENT", "PUT_WAIT"]
+    order = (["COUNT", "K1", "K2", "K3", "K4", "K5", "K6", "START", "COLD", "NOLRU", "PIN", "KILL", "LOOK_PARENT",
+              "PUT_WAIT"]
              + FIXES + ["TRACK_HIST"])
     for k in order:
         lines.append(f"  {k} = {consts[k]}")

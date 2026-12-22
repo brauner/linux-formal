@@ -30,7 +30,7 @@ C DREF-K1-kill-get
  * be older than its own increment, and what the waiter reads under
  * ->d_lock is ordered after that store by the lock.
  *
- * Code (fs/dcache.c at 9939985545d4):
+ * Code (fs/dcache.c at 92389007fe2d):
  *     475   count = atomic_long_fetch_or(D_COUNT_FROZEN, &dentry->__d_count);
  *     491   atomic_long_set(&dentry->__d_count, D_COUNT_DEAD);
  *     515   if (atomic_long_read(&dentry->__d_count) >= 0)
@@ -39,7 +39,7 @@ C DREF-K1-kill-get
  *     528   atomic_long_set(&dentry->__d_count, D_COUNT_DEAD);
  *     537   return count >= 0;
  * include/linux/dcache.h:
- *     635   if (likely(!atomic_long_add_negative_relaxed(1, &dentry->__d_count)))
+ *     632   if (likely(!atomic_long_add_negative_relaxed(1, &dentry->__d_count)))
  *)
 
 {

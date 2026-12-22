@@ -1,26 +1,26 @@
 Invariant NoWarn is violated.
 tasks: T1 parent2, T2 put
-  1 Initial        cnt=1    dl=-  il=-  HP - --- seq=0         live       T1=next(0) T2=next(1)v
-  2 Dispatch    T1 cnt=1    dl=-  il=-  HP - --- seq=0         live       T1=y1(0) T2=next(1)v
-  3 Dispatch    T2 cnt=1    dl=-  il=-  HP - --- seq=0         live       T1=y1(0) T2=p(1)v
-  4 PutPeek     T2 cnt=1    dl=-  il=-  HP - --- seq=0         live       T1=y1(0) T2=pq(1)*v
-  5 PutDecQ     T2 cnt=0    dl=-  il=-  HP - --- seq=0         live       T1=y1(0) T2=ph(0)*
-  6 PutHashed   T2 cnt=0    dl=-  il=-  HP - --- seq=0         live       T1=y1(0) T2=pl(0)*
-  7 PutLocked   T2 cnt=0    dl=T2 il=-  HP - --- seq=0         live       T1=y1(0) T2=pi(0)
-  8 PutIdle     T2 cnt=0    dl=T2 il=-  HP - --- seq=0         live       T1=y1(0) T2=pr(0)
-  9 Retain      T2 cnt=0    dl=T2 il=-  HP - --- seq=0         live       T1=y1(0) T2=k1(0)
- 10 Kill1       T2 cnt=-16  dl=T2 il=T2 HP - --- seq=0         live       T1=y1(0) T2=kd(0)
- 11 Parent1     T1 cnt=-16  dl=T2 il=T2 HP - --- seq=0         live       T1=g(0)* T2=kd(0)
- 12 KillDead    T2 cnt=-6   dl=T2 il=T2 HP - --- seq=0         live       T1=g(0)* T2=kx(0)
- 13 Get         T1 cnt=-5   dl=T2 il=T2 HP - --- seq=0         live       T1=gs(0)* T2=kx(0)
- 14 GetSlow     T1 cnt=-5   dl=T2 il=T2 HP - --- seq=0         live       T1=gl(0)* T2=kx(0)
- 15 KillDetach  T2 cnt=-5   dl=-  il=-  -- - --- seq=1         live       T1=gl(0)* T2=ky(0)
- 16 GetLock     T1 cnt=-5   dl=T1 il=-  -- - --- seq=1         live       T1=gk(0)* T2=ky(0)
- 17 GetLocked   T1 cnt=-5   dl=-  il=-  -- - --- seq=1         live       T1=gx(0)* T2=ky(0)
- 18 GetOut      T1 cnt=-5   dl=-  il=-  -- - --- seq=1         live       T1=next(0) T2=ky(0)
- 19 Dispatch    T1 cnt=-5   dl=-  il=-  -- - --- seq=1         live       T1=y1(0) T2=ky(0)
- 20 Parent1     T1 cnt=-5   dl=-  il=-  -- - --- seq=1         live       T1=g(0)* T2=ky(0)
- 21 KillRelock  T2 cnt=-5   dl=T2 il=-  -- - --- seq=1         live       T1=g(0)* T2=kz(0)
- 22 KillUnlist  T2 cnt=-5   dl=-  il=-  -- - -K- seq=1         live       T1=g(0)* T2=free(0)
- 23 Get         T1 cnt=-4   dl=-  il=-  -- - -K- seq=1         live       T1=gs(0)* T2=free(0)
- 24 Free        T2 cnt=-4   dl=-  il=-  -- - -K- seq=1         rcu{T1}    T1=gs(0)* T2=next(0)  bad={"warn_free_alive"}
+  1 Initial        cnt=1    dl=-  il=-  HP - --- seq=0 D       live       T1=next(0) T2=next(1)v
+  2 Dispatch    T1 cnt=1    dl=-  il=-  HP - --- seq=0 D       live       T1=y1(0) T2=next(1)v
+  3 Parent1     T1 cnt=1    dl=-  il=-  HP - --- seq=0 D       live       T1=g(0)* T2=next(1)v
+  4 Dispatch    T2 cnt=1    dl=-  il=-  HP - --- seq=0 D       live       T1=g(0)* T2=p(1)v
+  5 PutPeek     T2 cnt=1    dl=-  il=-  HP - --- seq=0 D       live       T1=g(0)* T2=pq(1)*v
+  6 PutDecQ     T2 cnt=0    dl=-  il=-  HP - --- seq=0 D       live       T1=g(0)* T2=ph(0)*
+  7 PutHashed   T2 cnt=0    dl=-  il=-  HP - --- seq=0 D       live       T1=g(0)* T2=pl(0)*
+  8 PutLocked   T2 cnt=0    dl=T2 il=-  HP - --- seq=0 D       live       T1=g(0)* T2=pi(0)
+  9 PutIdle     T2 cnt=0    dl=T2 il=-  HP - --- seq=0 D       live       T1=g(0)* T2=pr(0)
+ 10 Retain      T2 cnt=0    dl=T2 il=-  HP - --- seq=0 D       live       T1=g(0)* T2=k1(0)
+ 11 Kill1       T2 cnt=-16  dl=T2 il=T2 HP - --- seq=0 D       live       T1=g(0)* T2=kd(0)
+ 12 KillDead    T2 cnt=-6   dl=T2 il=T2 HP - --- seq=0 D       live       T1=g(0)* T2=kx(0)
+ 13 KillDetach  T2 cnt=-6   dl=-  il=-  -- - --- seq=1 D       live       T1=g(0)* T2=ky(0)
+ 14 Get         T1 cnt=-5   dl=-  il=-  -- - --- seq=1 D       live       T1=gs(0)* T2=ky(0)
+ 15 GetSlow     T1 cnt=-5   dl=-  il=-  -- - --- seq=1 D       live       T1=gl(0)* T2=ky(0)
+ 16 GetLock     T1 cnt=-5   dl=T1 il=-  -- - --- seq=1 D       live       T1=gk(0)* T2=ky(0)
+ 17 GetLocked   T1 cnt=-5   dl=-  il=-  -- - --- seq=1 D       live       T1=gx(0)* T2=ky(0)
+ 18 GetOut      T1 cnt=-5   dl=-  il=-  -- - --- seq=1 D       live       T1=next(0) T2=ky(0)
+ 19 Dispatch    T1 cnt=-5   dl=-  il=-  -- - --- seq=1 D       live       T1=y1(0) T2=ky(0)
+ 20 Parent1     T1 cnt=-5   dl=-  il=-  -- - --- seq=1 D       live       T1=g(0)* T2=ky(0)
+ 21 Get         T1 cnt=-4   dl=-  il=-  -- - --- seq=1 D       live       T1=gs(0)* T2=ky(0)
+ 22 KillRelock  T2 cnt=-4   dl=T2 il=-  -- - --- seq=1 D       live       T1=gs(0)* T2=kz(0)
+ 23 KillUnlist  T2 cnt=-4   dl=-  il=-  -- - -K- seq=1 D       live       T1=gs(0)* T2=free(0)
+ 24 Free        T2 cnt=-4   dl=-  il=-  -- - -K- seq=1 D       rcu{T1}    T1=gs(0)* T2=next(0)  bad={"warn_free_alive"}

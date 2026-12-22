@@ -3,11 +3,12 @@
 Status: proposed. With `COUNT = "atomic"` the model follows the series
 "dcache: scale the reference count", 64d0b2eb8742..751c20aab986, whose
 last 19 patches are the count, with 9939985545d4 ("dcache: only wait in
-dput() for the last reference") on top of it. With `COUNT = "lockref"`
-it follows Linus' tree at 64d0b2eb8742 (v7.4-769), which the series is
-based on and where the count is in a lockref. Note that 9939985545d4
-isn't part of the series as it was sent and will be folded into the
-patch that switches to the atomic count so its id will change.
+dput() for the last reference") and 92389007fe2d ("dcache: don't warn
+about DCACHE_NORCU in d_lock_frozen()") on top of it. With `COUNT =
+"lockref"` it follows Linus' tree at 64d0b2eb8742 (v7.4-769), which the
+series is based on and where the count is in a lockref. Note that
+9939985545d4 and 92389007fe2d aren't part of the series as it was sent
+and will be folded into it so their ids will change.
 
 [`../lockref-count/`](../lockref-count/) and
 [`../atomic-count/`](../atomic-count/) have one dentry. This model has a
@@ -200,7 +201,7 @@ lookup, in the in-lookup hash or not, with A as an alias that is
 attached under P, attached in the directory of the lookup, a root that
 isn't connected, or no alias.
 
-Up to four tasks, each one of:
+Up to six tasks, each one of:
 
 - d_move(), d_exchange(), or the exchange and the exchange back, by a
   holder of both dentries and both directories, who drops the four
@@ -301,7 +302,8 @@ Every configuration comes out as expected, see
 [`tla/README.md`](tla/README.md). In short:
 
 - With every protection on all properties hold for both counts in every
-  scenario, and every task gets through.
+  scenario, and every task gets through. Four of the scenarios have
+  five and six tasks (`kill5`, `dir5_move`, `move5_lru`, `kill6`).
 - The model found no bug in the series and none in the code as it is.
 - A dput() of the atomic count only waits for a frozen count that it
   took to zero. With a reference left in the count it is done, and all

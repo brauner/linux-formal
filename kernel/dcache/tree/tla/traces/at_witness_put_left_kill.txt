@@ -11,16 +11,16 @@ tasks: T1 pa, T2 wpa, T3 ipa
   9 Walk3      T2  | T1=k1() T2=w4()* T3=w0()
  10 Walk4      T2  | T1=k1() T2=w6()* T3=w0()
  11 Walk6      T2  | T1=k1() T2=g()* T3=w0()
- 12 Get        T2 P[2 R/R p hashed seq=0 lru R own] | T1=k1() T2=w8(P)* T3=w0()
- 13 Walk8      T2  | T1=k1() T2=g(P)* T3=w0()
- 14 Walk0      T3  | T1=k1() T2=g(P)* T3=w1()*
- 15 Get        T2 A[1 L=T1 P/P a hashed seq=0 lru R own] | T1=k1() T2=w9(AP)* T3=w1()*
- 16 Walk9      T2  | T1=k1() T2=dp(AP) T3=w1()*
- 17 Walk1      T3  | T1=k1() T2=dp(AP) T3=w2()*
- 18 Walk2      T3  | T1=k1() T2=dp(AP) T3=w3()*
- 19 Walk3      T3  | T1=k1() T2=dp(AP) T3=w4()*
- 20 Walk4      T3  | T1=k1() T2=dp(AP) T3=w6()*
- 21 Walk6      T3  | T1=k1() T2=dp(AP) T3=g()*
- 22 Get        T3 A[2 L=T1 P/P a hashed seq=0 lru R own] | T1=k1() T2=dp(AP) T3=w9(A)*
+ 12 Walk0      T3  | T1=k1() T2=g()* T3=w1()*
+ 13 Walk1      T3  | T1=k1() T2=g()* T3=w2()*
+ 14 Get        T2 P[2 R/R p hashed seq=0 lru R own] | T1=k1() T2=w8(P)* T3=w2()*
+ 15 Walk2      T3  | T1=k1() T2=w8(P)* T3=w3()*
+ 16 Walk8      T2  | T1=k1() T2=g(P)* T3=w3()*
+ 17 Walk3      T3  | T1=k1() T2=g(P)* T3=w4()*
+ 18 Walk4      T3  | T1=k1() T2=g(P)* T3=w6()*
+ 19 Get        T2 A[1 L=T1 P/P a hashed seq=0 lru R own] | T1=k1() T2=w9(AP)* T3=w6()*
+ 20 Walk6      T3  | T1=k1() T2=w9(AP)* T3=g()*
+ 21 Get        T3 A[2 L=T1 P/P a hashed seq=0 lru R own] | T1=k1() T2=w9(AP)* T3=w9(A)*
+ 22 Walk9      T2  | T1=k1() T2=dp(AP) T3=w9(A)*
  23 Kill1      T1 A[2F L=T1 P/P a hashed seq=0 lru R own] | T1=k1u() T2=dp(AP) T3=w9(A)*
  24 PutDec     T2 A[1F L=T1 P/P a hashed seq=0 lru R own] | T1=k1u() T2=dp(P) T3=w9(A)*

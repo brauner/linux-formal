@@ -7,12 +7,16 @@
 
 The dentry is H (hashed), P (positive), where its d_lru is ("lru",
 "shrink:<owner>" or "-"), R (DCACHE_REFERENCED), K (DCACHE_DENTRY_KILLED),
-S (the stashed pointer points at it) and ->d_seq.  The memory is "live",
-"rcu{<who the grace period waits for>}" or "freed".  A task is
-<label>(<references>) with * inside a read-side section, + with an
-increment pending on a frozen count and v with a reference validated as
-positive.  The first lines say what was violated and what each task
-runs."""
+S (the stashed pointer points at it) and ->d_seq, and then, if they are
+set: D (DCACHE_OP_DELETE and ->d_delete() says no), B (DCACHE_PRIVATE), U
+(an unlink or a rename acts as the only user behind that flag), T (its
+node is in fuse's tree) and tl=<who holds the lock of that tree>.  The
+memory is "live", "rcu{<who the grace period waits for>}" or "freed".  A
+task is <label>(<references>) with * inside a read-side section, + with an
+increment pending on a frozen count, v with a reference validated as
+positive and ! with a decrement that no reference stood for and that it
+hasn't taken back.  The first lines say what was violated and what each
+task runs."""
 import re, sys
 
 
@@ -86,16 +90,22 @@ def show(path):
                                           "R" if d.get("refd") == "TRUE" else "-",
                                           "K" if d.get("killed") == "TRUE" else "-",
                                           "S" if d.get("stash") == "TRUE" else "-", d.get("seq", "?"))
+        more = "".join(c for c, k in (("D", "nocache"), ("B", "priv"), ("U", "ulk"), ("T", "tree")) if d.get(k) == "TRUE")
+        if d.get("blk", '"none"').strip('"') != "none":
+            more += " tl=" + d["blk"].strip('"')
+        if more:
+            dent += " " + more.strip()
         st = mem.get("st", '"?"').strip('"')
         if st == "rcu":
             st += mem.get("gpw", "{}").replace('"', "").replace(" ", "")
         tasks = []
         for t in active:
             o = own.get(t, {})
-            tasks.append("%s=%s(%s)%s%s%s" % (t, pcs.get(t, '"?"').strip('"'), o.get("refs", "?"),
-                                             "*" if o.get("rd", "0") != "0" else "",
-                                             "+" if o.get("pend", "0") != "0" else "",
-                                             "v" if o.get("val") == "TRUE" else ""))
+            tasks.append("%s=%s(%s)%s%s%s%s" % (t, pcs.get(t, '"?"').strip('"'), o.get("refs", "?"),
+                                               "*" if o.get("rd", "0") != "0" else "",
+                                               "+" if o.get("pend", "0") != "0" else "",
+                                               "v" if o.get("val") == "TRUE" else "",
+                                               "!" if o.get("owe", "0") != "0" else ""))
         bad = v.get("bad", "{}")
         lock = lambda x: v.get(x, '"?"').strip('"').replace("none", "-")
         print("%3d %-11s %-2s cnt=%-4s dl=%-2s il=%-2s %-22s %-10s %s%s" % (

@@ -1,0 +1,10 @@
+Invariant HeldCounted is violated.
+tasks: T1 xput, T2 walk
+  1 Initial        cnt=0    dl=-  il=-  HP lru R-- seq=0       live       T1=next(0) T2=next(0)
+  2 Dispatch    T1 cnt=0    dl=-  il=-  HP lru R-- seq=0       live       T1=p(0) T2=next(0)
+  3 PutDec      T1 cnt=0    dl=-  il=-  HP lru R-- seq=0       live       T1=pn(0)* T2=next(0)
+  4 Dispatch    T2 cnt=0    dl=-  il=-  HP lru R-- seq=0       live       T1=pn(0)* T2=w1(0)
+  5 Walk1       T2 cnt=0    dl=-  il=-  HP lru R-- seq=0       live       T1=pn(0)* T2=g(0)*
+  6 Get         T2 cnt=1    dl=-  il=-  HP lru R-- seq=0       live       T1=pn(0)* T2=w2(1)*
+  7 PutWait     T1 cnt=1    dl=T1 il=-  HP lru R-- seq=0       live       T1=pm(0) T2=w2(1)*
+  8 PutUnder    T1 cnt=0    dl=T1 il=-  HP lru R-- seq=0       live       T1=pi(0) T2=w2(1)*  bad={"theft"}

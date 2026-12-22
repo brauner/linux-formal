@@ -4,8 +4,8 @@ tasks: T1 pa, T2 ipa
   2 PutDec     T1 A[0 P/P a hashed seq=0 lru R own] | T1=dr()* T2=w0()
   3 PutLook    T1  | T1=dl()* T2=w0()
   4 PutLock    T1 A[0 L=T1 P/P a hashed seq=0 lru R own] | T1=dk() T2=w0()
-  5 PutLocked  T1  | T1=k1() T2=w0()
-  6 Walk0      T2  | T1=k1() T2=w1()*
+  5 Walk0      T2  | T1=dk() T2=w1()*
+  6 PutLocked  T1  | T1=k1() T2=w1()*
   7 Walk1      T2  | T1=k1() T2=w2()*
   8 Walk2      T2  | T1=k1() T2=w3()*
   9 Walk3      T2  | T1=k1() T2=w4()*

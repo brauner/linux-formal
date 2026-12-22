@@ -2,8 +2,8 @@ Invariant NoPendRef is violated.
 tasks: T1 ra, T2 pa, T3 ipa
   1 Initial       A[1 P/P a hashed seq=0 lru own] B[0 Q/Q b hashed seq=0 lru R own] C[0 R/R c hashed seq=0 lru R own] P[1 R/R p hashed seq=0 lru R own] Q[1 R/R q hashed seq=0 lru R own] R[2 R/- / unhashed seq=0 - own] | T1=s1() T2=dp(A) T3=w0()
   2 Lru1       T1 A[1 L=T1 P/P a hashed seq=0 lru own] | T1=s2() T2=dp(A) T3=w0()
-  3 Walk0      T3  | T1=s2() T2=dp(A) T3=w1()*
-  4 Lru2       T1 A[1F L=T1 P/P a hashed seq=0 lru own] | T1=s3() T2=dp(A) T3=w1()*
+  3 Lru2       T1 A[1F L=T1 P/P a hashed seq=0 lru own] | T1=s3() T2=dp(A) T3=w0()
+  4 Walk0      T3  | T1=s3() T2=dp(A) T3=w1()*
   5 Walk1      T3  | T1=s3() T2=dp(A) T3=w2()*
   6 Walk2      T3  | T1=s3() T2=dp(A) T3=w3()*
   7 Walk3      T3  | T1=s3() T2=dp(A) T3=w4()*

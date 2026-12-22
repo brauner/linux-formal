@@ -3,7 +3,7 @@
 (* The reference count of a dentry as an atomic_long_t next to ->d_lock,   *)
 (* with a bit that freezes it: fs/dcache.c, include/linux/dcache.h,        *)
 (* fs/namei.c, fs/libfs.c, fs/afs/dir.c and fs/ceph/mds_client.c at        *)
-(* 9939985545d4, the series "dcache: scale the reference count".           *)
+(* 92389007fe2d, the series "dcache: scale the reference count".           *)
 (*                                                                         *)
 (* The count (->__d_count), scaled from 64 bits to BITS bits:              *)
 (*                                                                         *)
@@ -44,7 +44,7 @@
 (* once for DCACHE_NORCU.  A task is inside a read-side section while it   *)
 (* is under rcu_read_lock(), has preemption disabled or holds a spinlock.  *)
 (*                                                                         *)
-(* Up to four tasks, each running the program of its kind (Program).       *)
+(* Up to six tasks, each running the program of its kind (Program).        *)
 (* K1..K4 name the kinds; "any" lets one run go through every mix of the   *)
 (* kinds in Kinds.  Every protection is a switch.  With one off TLC finds  *)
 (* the trace it prevents.                                                  *)
@@ -56,7 +56,7 @@
 EXTENDS Integers, Sequences, FiniteSets, TLC
 
 CONSTANTS
-    K1, K2, K3, K4,     \* the kind of each task: a kind of Program, "none", or "any"
+    K1, K2, K3, K4, K5, K6, \* the kind of each task: a kind of Program, "none", or "any"
     Kinds,              \* what "any" stands for
     START,              \* the initial states to start from (names of Inits)
     BITS,               \* width of the count
@@ -84,6 +84,28 @@ CONSTANTS
                         \* it takes ->d_lock if no reference is left in the count and is done if
                         \* one is; "always": it takes ->d_lock whatever is left, as the first
                         \* version of the series had it; "never": it is done whatever is left
+    PUT_COND,           \* fast_dput(): "off": the decrement whatever the count is; else a
+                        \* cmpxchg loop that leaves a count alone that shows no reference
+                        \* (zero, frozen at zero, dead or below zero), and a dput() that finds
+                        \* such a count "warn"s at once, or it does what the base does behind
+                        \* lockref_put_return() ("lock"): it takes ->d_lock, warns if the count
+                        \* is still zero or dead, and else takes the reference that is in the
+                        \* count by then
+    SLOW_ORDER,         \* fast_dput_slowpath(): "warn": the test for an imbalanced dput() comes
+                        \* first; "left": the test for a frozen count with something left in
+                        \* it does
+    XPUT_AT,            \* the count that a dput() for a reference nobody holds finds: "idle"
+                        \* (zero), "frozen" (frozen at zero), "dead", or "any" of those
+    THEFT,              \* such a dput() also comes while another task holds a reference
+    FIX_AFSMV_FREEZE,   \* afs_rename() freezes: d_lock_frozen(), not spin_lock()
+    FIX_NFS_FREEZE,     \* nfs_unlink() and nfs_rename() freeze
+    FIX_OVL_FREEZE,     \* ovl_lookup_positive_unlocked() freezes
+    FIX_CIFS_FREEZE,    \* __cifs_unlink() freezes
+    FIX_FUSE_FREEZE,    \* fuse_dentry_tree_work() freezes
+    CIFS_ORDER,         \* __cifs_unlink(): "store": DCACHE_PRIVATE is set before the count is
+                        \* looked at; "look": after
+    FUSE_ORDER,         \* fuse_dentry_tree_work(): "store": DCACHE_OP_DELETE is set before the
+                        \* count is looked at; "look": after
     GET_ORDER,          \* a get and the check of ->d_seq after it: "rmb": the relaxed get and
                         \* the smp_rmb() of read_seqcount_retry(); "full": a fully ordered get;
                         \* "none": relaxed and no smp_rmb(); "acquire": no smp_rmb() and an
@@ -129,17 +151,53 @@ Flushing == (IF KILL = "freeze" THEN {"k1", "k6"} ELSE IF KILL = "cas" THEN {"kd
             \cup (IF FIX_AFS_FREEZE THEN {"a2"} ELSE {})
             \cup (IF FIX_LRU_FREEZE THEN {"s3", "s5"} ELSE {})
             \cup (IF DISCARD \in {"release", "full"} THEN {"v2"} ELSE {})
+            \cup (IF FIX_AFSMV_FREEZE THEN {"am2"} ELSE {})
+            \cup (IF FIX_NFS_FREEZE THEN {"nf2"} ELSE {})
+            \cup (IF FIX_OVL_FREEZE THEN {"ov3"} ELSE {})
+            \cup (IF FIX_CIFS_FREEZE THEN {"cf3"} ELSE {})
+            \cup (IF FIX_FUSE_FREEZE THEN {"f4"} ELSE {})
 
 \* what the read-modify-write of a get or a put is atomic against: another
 \* write of the count (c0, c1: the count before and after a step)
 WordWritten(c0, c1, l0, l1, lab) == c0 # c1
 
+\* the kinds, labels and initial states that only this model has: the other
+\* callers of d_lock_frozen(), and the lookups that wait for the flag that
+\* three of them set.  The directory's ->i_rwsem lets one unlink or rename
+\* at a time set that flag
+XProgram == [
+    afsmv  |-> <<"dget", "afsmv", "dput", "dput">>,  \* afs_rename() by a holder, for its target
+    nfsul  |-> <<"nfsul", "dput">>,                   \* nfs_unlink() by a holder
+    nfsmv  |-> <<"dget", "nfsmv", "dput", "dput">>,  \* nfs_rename() by a holder, for its target
+    ovl    |-> <<"ovl">>,                             \* ovl_lookup_positive_unlocked() and its dput()
+    cifs   |-> <<"cifs", "dput">>,                    \* __cifs_unlink() by a holder
+    fuse   |-> <<"fuse">>,                            \* fuse_dentry_tree_work()
+    reval  |-> <<"reval">>,                           \* an RCU walk that leaves RCU mode and revalidates
+    lreval |-> <<"lreval">> ]                         \* __d_lookup() and the revalidation
+XOrd == [afsmv |-> 24, nfsul |-> 25, nfsmv |-> 26, ovl |-> 27, cifs |-> 28, fuse |-> 29,
+         reval |-> 30, lreval |-> 31]
+XHolders == {"afsmv", "nfsul", "nfsmv", "cifs"}
+XLabels == {"pg", "po", "kr", "kb", "am1", "am2", "am3", "am4",
+            "nf1", "nf2", "nf3", "nf4", "nf5", "ov1", "ov2", "ov3", "ov4", "ov5",
+            "cf1", "cf2", "cf3", "cf4", "cf5", "cf6",
+            "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "rv2", "rv3"}
+XDLocked == {"po", "am2", "am3", "am4", "nf2", "nf3", "nf4", "ov3", "ov4", "ov5",
+             "cf3", "cf4", "f4", "f5", "f6", "f7"}
+\* ... and the plain dget() under ->i_lock (ialias) meets none of those that
+\* act as the only user under a freeze, as it doesn't meet afs_unlink()
+XInitOK(f) == /\ Cardinality({t \in DOMAIN f : f[t] \in {"nfsul", "nfsmv", "cifs"}}) <= 1
+              /\ FIX_ILOCK_CALLERS =>
+                    ~(\E t, u \in DOMAIN f : /\ f[t] = "ialias"
+                                             /\ f[u] \in {"afsmv", "nfsul", "nfsmv", "ovl", "cifs"})
+
+ASSUME CIFS_ORDER \in {"store", "look"} /\ FUSE_ORDER \in {"store", "look"}
+
 (* ---- shared: the world -------------------------------------------------- *)
 
 NoTask == "none"
-Tasks == {"T1", "T2", "T3", "T4"}
-Slot == [T1 |-> K1, T2 |-> K2, T3 |-> K3, T4 |-> K4]
-Idx == [T1 |-> 1, T2 |-> 2, T3 |-> 3, T4 |-> 4]
+Tasks == {"T1", "T2", "T3", "T4", "T5", "T6"}
+Slot == [T1 |-> K1, T2 |-> K2, T3 |-> K3, T4 |-> K4, T5 |-> K5, T6 |-> K6]
+Idx == [T1 |-> 1, T2 |-> 2, T3 |-> 3, T4 |-> 4, T5 |-> 5, T6 |-> 6]
 
 \* what a task of each kind does, one operation after the other
 Program == [
@@ -164,15 +222,20 @@ Program == [
     parallel |-> <<"parallel", "parallel">>, \* __d_alloc_parallel(): the lookup in the hash and its retry
     ploop   |-> <<"ploop">>,                \* the same, looking until it has the dentry or finds none
     ialias  |-> <<"ialias">>,               \* a plain dget() under ->i_lock of an alias that may be idle
-    hold7   |-> <<"dget", "dget", "dget", "dget", "dget", "dget", "dget">> ]
-AllKinds == DOMAIN Program
+    hold7   |-> <<"dget", "dget", "dget", "dget", "dget", "dget", "dget">>,
+    xput    |-> <<"xput">>,                 \* a dput() by a task that holds no reference
+    put2    |-> <<"dput", "xput">> ]        \* a holder that calls dput() twice
+\* the kinds that only one of the two models has: XProgram, XOrd and
+\* XHolders, which each module defines for itself
+AllKinds == DOMAIN Program \cup DOMAIN XProgram
 \* the kinds that start with a reference
-Holders == {"hold", "put", "del", "afs", "drop", "lput", "discard", "hold7"}
+Holders == {"hold", "put", "del", "afs", "drop", "lput", "discard", "hold7", "put2"} \cup XHolders
 \* "any" runs every multiset once
 Ord == [none |-> 0, walk |-> 1, lookup |-> 2, hold |-> 3, put |-> 4, del |-> 5, afs |-> 6,
         drop |-> 7, shrink |-> 8, collect |-> 9, alias |-> 10, aliash |-> 11, prune |-> 12,
         stash |-> 13, parent |-> 14, lput |-> 15, discard |-> 16, hold7 |-> 17,
-        parallel |-> 18, ialias |-> 19, parent2 |-> 20, ploop |-> 21]
+        parallel |-> 18, ialias |-> 19, parent2 |-> 20, ploop |-> 21, xput |-> 22, put2 |-> 23]
+OrdOf(k) == IF k \in DOMAIN Ord THEN Ord[k] ELSE XOrd[k]
 \* what may be done to a dentry that is freed without an RCU delay: nothing
 \* finds it without a reference but the alias list of its inode, and nobody
 \* unlinks it (FIX_NORCU_CALLERS off: d_delete() and afs_unlink() are called
@@ -180,10 +243,13 @@ Ord == [none |-> 0, walk |-> 1, lookup |-> 2, hold |-> 3, put |-> 4, del |-> 5, 
 NorcuKinds == {"none", "hold", "put", "alias", "aliash", "prune"}
                 \cup (IF FIX_NORCU_CALLERS THEN {} ELSE {"del", "afs"})
 
-Mixes == {f \in [Tasks -> AllKinds] :
-            /\ \A t \in Tasks : IF Slot[t] = "any" THEN f[t] \in Kinds ELSE f[t] = Slot[t]
-            /\ \A t, u \in Tasks : Slot[t] = "any" /\ Slot[u] = "any" /\ Idx[t] < Idx[u]
-                                   => Ord[f[t]] <= Ord[f[u]]}
+\* what a task can be, and every way to give each task a kind
+Pool(t) == IF Slot[t] = "any" THEN Kinds ELSE {Slot[t]}
+Mixes == {f \in {[T1 |-> k1, T2 |-> k2, T3 |-> k3, T4 |-> k4, T5 |-> k5, T6 |-> k6] :
+                    k1 \in Pool("T1"), k2 \in Pool("T2"), k3 \in Pool("T3"),
+                    k4 \in Pool("T4"), k5 \in Pool("T5"), k6 \in Pool("T6")} :
+            \A t, u \in Tasks : Slot[t] = "any" /\ Slot[u] = "any" /\ Idx[t] < Idx[u]
+                                => OrdOf(f[t]) <= OrdOf(f[u])}
 
 \* the dentry at the start
 Inits == [
@@ -193,7 +259,11 @@ Inits == [
     negative |-> [hashed |-> TRUE,  pos |-> FALSE, lru |-> "lru",  refd |-> TRUE,  stash |-> FALSE, norcu |-> FALSE, nocache |-> FALSE],
     nocache  |-> [hashed |-> TRUE,  pos |-> TRUE,  lru |-> "none", refd |-> FALSE, stash |-> FALSE, norcu |-> FALSE, nocache |-> TRUE],
     anon     |-> [hashed |-> FALSE, pos |-> TRUE,  lru |-> "none", refd |-> FALSE, stash |-> TRUE,  norcu |-> FALSE, nocache |-> TRUE],
-    norcu    |-> [hashed |-> FALSE, pos |-> TRUE,  lru |-> "none", refd |-> FALSE, stash |-> FALSE, norcu |-> TRUE,  nocache |-> FALSE] ]
+    norcu    |-> [hashed |-> FALSE, pos |-> TRUE,  lru |-> "none", refd |-> FALSE, stash |-> FALSE, norcu |-> TRUE,  nocache |-> FALSE],
+    \* a fuse dentry whose node is in the tree of fuse_dentry_tree_work()
+    fuse     |-> [hashed |-> TRUE,  pos |-> TRUE,  lru |-> "lru",  refd |-> TRUE,  stash |-> FALSE, norcu |-> FALSE, nocache |-> FALSE],
+    fusecold |-> [hashed |-> TRUE,  pos |-> TRUE,  lru |-> "lru",  refd |-> FALSE, stash |-> FALSE, norcu |-> FALSE, nocache |-> FALSE] ]
+FuseInits == {"fuse", "fusecold"}
 
 Refs0(f) == BaseRefs + Cardinality({t \in Tasks : f[t] \in Holders})
 \* an idle dentry is on the LRU and worth keeping, or it would be gone;
@@ -202,8 +272,9 @@ Refs0(f) == BaseRefs + Cardinality({t \in Tasks : f[t] \in Holders})
 InitOK(i, f) == /\ Refs0(f) > 0 \/ (i.hashed /\ i.lru = "lru" /\ ~i.nocache)
                 /\ i.norcu => \A t \in Tasks : f[t] \in NorcuKinds
                 /\ FIX_ILOCK_CALLERS => ~(\E t, u \in Tasks : f[t] = "ialias" /\ f[u] = "afs")
+                /\ XInitOK(f)
 
-ASSUME /\ {K1, K2, K3, K4} \subseteq AllKinds \cup {"any"}
+ASSUME /\ {K1, K2, K3, K4, K5, K6} \subseteq AllKinds \cup {"any"}
        /\ Kinds \subseteq AllKinds \ {"none"}
        /\ START \subseteq DOMAIN Inits
        /\ BaseRefs \in Nat
@@ -219,8 +290,12 @@ VARIABLES
             \* (DCACHE_DENTRY_KILLED), stash (the stashed pointer points here), norcu
             \* (DCACHE_NORCU), nocache (DCACHE_OP_DELETE and ->d_delete() says no), dead
             \* (it was marked dead), sseq (->d_seq after the last d_delete() or
-            \* afs_unlink() that acted as the only user)
-    fm,     \* DCACHE_LRU_LIST and DCACHE_REFERENCED as memory has them: with SB the
+            \* afs_unlink() that acted as the only user), priv (DCACHE_PRIVATE, which
+            \* NFS calls DCACHE_NFSFS_BLOCKED), ulk (an unlink or a rename acts as the
+            \* only user behind that flag), fuse (a fuse dentry), tree (its node is in
+            \* the tree of fuse_dentry_tree_work()), blk (the lock of that tree: its
+            \* holder)
+    fm,     \* DCACHE_LRU_LIST, DCACHE_REFERENCED and DCACHE_OP_DELETE as memory has them: with SB the
             \* stores of whoever holds ->d_lock sit in its store buffer for a while
     pk,     \* the tasks whose dput() has read ->d_flags ahead of its decrement, or
             \* whose get has read ->d_seq ahead of its increment, with nothing
@@ -231,19 +306,22 @@ VARIABLES
     reg,    \* [Tasks -> registers]
     own,    \* [Tasks -> [kind, refs: the references the task holds, pend: an increment of
             \* its on a frozen count, val: it holds a reference it validated as positive,
-            \* rd: read-side nesting]]
+            \* rd: read-side nesting, owe: a decrement of its that no reference stood
+            \* for and that it hasn't taken back]]
     bad,    \* what went wrong (see the properties)
     hist    \* witnesses
 
 vars == <<cnt, dlock, ilock, d, fm, pk, mem, pc, reg, own, bad, hist>>
 
 Reg0 == [ip |-> 1, gt |-> "next", x |-> 0, s |-> 0, p |-> FALSE, il |-> FALSE,
-         fl |-> FALSE, fr |-> FALSE]
+         fl |-> FALSE, fr |-> FALSE, fn |-> FALSE, xi |-> FALSE, rv |-> FALSE]
 
-Prog(t) == Program[own[t].kind]
+Prog(t) == IF own[t].kind \in DOMAIN Program THEN Program[own[t].kind] ELSE XProgram[own[t].kind]
 
-\* t touches the memory of the dentry
-Touch(t) == IF mem.st = "live" \/ (mem.st = "rcu" /\ t \in mem.gpw) THEN {} ELSE {"uaf"}
+\* t touches the memory of the dentry; reg.xi: for a dput() of a reference
+\* it doesn't hold, which nothing can make safe
+Touch(t) == IF mem.st = "live" \/ (mem.st = "rcu" /\ t \in mem.gpw) THEN {}
+            ELSE IF reg[t].xi THEN {"uaf_imb"} ELSE {"uaf"}
 InRcu(o, dl, il, u) == o[u].rd > 0 \/ dl = u \/ il = u
 \* the last conjunct of every step but dentry_free(): the grace period stops
 \* waiting for whoever left its read-side section; the store buffer: what t
@@ -253,7 +331,7 @@ InRcu(o, dl, il, u) == o[u].rd > 0 \/ dl = u \/ il = u
 \* early look of a dput() at ->d_flags (PutPeek) or of a get at ->d_seq
 \* (GetPeek) stands until something is written to the word its decrement
 \* or increment is atomic on
-View(dd) == [lru |-> dd.lru # "none", refd |-> dd.refd]
+View(dd) == [lru |-> dd.lru # "none", refd |-> dd.refd, del |-> dd.nocache]
 MemStep(t) ==
     /\ mem' = [mem EXCEPT !.gpw = {u \in @ : InRcu(own', dlock', ilock', u)}]
     /\ fm' = IF ~SB \/ dlock' = NoTask \/ (dlock = t /\ pc[t] \in Flushing) THEN View(d') ELSE fm
@@ -285,14 +363,15 @@ Init ==
         /\ ilock = NoTask
         /\ d = [hashed |-> i.hashed, pos |-> i.pos, lru |-> i.lru, shr |-> NoTask, refd |-> i.refd,
                 seq |-> 0, killed |-> FALSE, stash |-> i.stash, norcu |-> i.norcu, nocache |-> i.nocache,
-                dead |-> FALSE, sseq |-> 0]
-        /\ fm = [lru |-> i.lru # "none", refd |-> i.refd]
+                dead |-> FALSE, sseq |-> 0, priv |-> FALSE, ulk |-> FALSE, fuse |-> n \in FuseInits,
+                tree |-> n \in FuseInits, blk |-> NoTask]
+        /\ fm = [lru |-> i.lru # "none", refd |-> i.refd, del |-> i.nocache]
         /\ pk = {}
         /\ mem = [st |-> "live", gpw |-> {}]
         /\ pc = [t \in Tasks |-> IF f[t] = "none" THEN "done" ELSE IF t = PRIO THEN "sleep" ELSE "next"]
         /\ reg = [t \in Tasks |-> Reg0]
         /\ own = [t \in Tasks |-> [kind |-> f[t], refs |-> IF f[t] \in Holders THEN 1 ELSE 0,
-                                   pend |-> 0, val |-> f[t] \in Holders /\ i.pos, rd |-> 0]]
+                                   pend |-> 0, val |-> f[t] \in Holders /\ i.pos, rd |-> 0, owe |-> 0]]
         /\ bad = {}
         /\ hist = {}
 
@@ -320,10 +399,21 @@ Refs(c) == IF c >= 0 THEN c ELSE IF IsFrozen(c) THEN c - FROZEN ELSE 0
 Idle(c) == c = 0 \/ c = FROZEN
 Or(c) == IF c >= 0 THEN c + FROZEN ELSE c       \* | D_COUNT_FROZEN
 AndNot(c) == IF c < 0 THEN c - FROZEN ELSE c    \* & ~D_COUNT_FROZEN
-\* d_count_unfreeze() at a place
+ASSUME /\ SLOW_ORDER \in {"warn", "left"} /\ PUT_COND \in {"off", "lock", "warn"}
+       /\ XPUT_AT \in {"idle", "frozen", "dead", "any"}
+
+\* d_count_unfreeze() at a place: it clears the bit whatever the count is
 Unfreeze(place, t) == IF NO_UNFREEZE = place THEN cnt
-                      ELSE IF FIX_UNFREEZE_ATOMIC THEN AndNot(cnt)
-                      ELSE reg[t].x
+                      ELSE IF ~FIX_UNFREEZE_ATOMIC THEN reg[t].x
+                      ELSE AndNot(cnt)
+\* d_unlock_frozen() at a place: a dead count is left alone and
+\* d_count_unfreeze() is called for every other one
+UnlockFrozen(place, t) == IF IsDead(cnt) THEN cnt ELSE Unfreeze(place, t)
+\* VFS_WARN_ON_ONCE() of d_count_unfreeze() for a count that isn't frozen
+UnfWarn(place) == IF NO_UNFREEZE = place \/ ~FIX_UNFREEZE_ATOMIC THEN {}
+                  ELSE IF ~IsFrozen(cnt) THEN {"warn_unfreeze"}
+                  ELSE {}
+UnlockWarn(place) == IF IsDead(cnt) THEN {} ELSE UnfWarn(place)
 
 (* ---- dget_not_dead() ---------------------------------------------------- *)
 (* entered at "g" with reg.gt where to go with the reference; without one    *)
@@ -535,6 +625,49 @@ Freezer == IF dlock = NoTask THEN "none"
            ELSE "none"
 PutLeft(t) == {(IF Others(t) \/ own[t].refs > 1 THEN "put_left_" ELSE "put_pend_") \o Freezer}
 
+\* a dput() for a reference that nobody holds (xput, put2) comes when the
+\* count has none in it: XPUT_AT says which count that is.  THEFT: it comes
+\* whenever it likes, also for a count that has another task's reference,
+\* which nothing can tell from a balanced one
+ImbAt == THEFT \/ (IF XPUT_AT = "idle" THEN cnt = 0
+                   ELSE IF XPUT_AT = "frozen" THEN cnt = FROZEN
+                   ELSE IF XPUT_AT = "dead" THEN IsDead(cnt)
+                   ELSE Refs(cnt) = 0)
+
+\* ... and if the count is never like that it doesn't come at all
+XputSkip(t) ==
+    /\ pc[t] = "p"
+    /\ own[t].refs = 0
+    /\ ~ImbAt
+    /\ pc' = [pc EXCEPT ![t] = "next"]
+    /\ UNCHANGED <<cnt, dlock, ilock, d, reg, own, bad, hist>>
+    /\ MemStep(t)
+
+\* fast_dput_slowpath() for a result that isn't zero: one outside the frozen
+\* zone is an imbalanced dput(), which is tested first.  SLOW_ORDER =
+\* "left": the test for a frozen count with something left in it comes
+\* first, and it is true for everything but a count that is frozen at zero
+PutSlow(seen) == IF SLOW_ORDER = "left" /\ PUT_WAIT = "last"
+                 THEN (IF seen # FROZEN THEN "next" ELSE PutLock)
+                 ELSE IF IsFrozen(seen) THEN PutFrozen(seen) ELSE "pw"
+\* fast_dput() with the result of its decrement: above zero, done; zero,
+\* the last reference, which goes to the lockless retain_dentry() (z:
+\* where); or fast_dput_slowpath().  A decrement of a count that was frozen
+\* at zero leaves MAX, which is above zero
+PutNext(seen, z) == IF seen > 0 THEN "next" ELSE IF seen = 0 THEN z ELSE PutSlow(seen)
+
+\* PUT_COND: the decrement as a cmpxchg loop that only takes a reference
+\* that the count shows, which is a count above zero or frozen above zero.
+\* The loop is one step: a cmpxchg that fails changes nothing and reads
+\* again.  A dput() that is refused is imbalanced, or it comes behind one
+\* that was and that took its reference.  "lock": it goes on to ->d_lock
+\* (pg) and has done nothing so far
+PutShown(c) == c > 0 \/ (IsFrozen(c) /\ c # FROZEN)
+PutRefused == PUT_COND # "off" /\ ~PutShown(cnt)
+PutDefer == PutRefused /\ PUT_COND = "lock"
+PutRefWarn(imb) == IF PutRefused /\ ~PutDefer
+                   THEN {"warn_put"} \cup (IF imb THEN {} ELSE {"warn_balanced"}) ELSE {}
+
 \* PUT_ORDER = "rmb", the release decrement in front of the smp_rmb() of
 \* retain_dentry(): the read of ->d_flags is ordered after the read half of
 \* the decrement and not after its write half, and the release orders
@@ -545,9 +678,10 @@ PutLeft(t) == {(IF Others(t) \/ own[t].refs > 1 THEN "put_left_" ELSE "put_pend_
 \* at early
 PutPeek(t) ==
     /\ pc[t] = "p"
+    /\ own[t].refs > 0 \/ THEFT
     /\ PUT_ORDER # "full"
     /\ PUT_ORDER = "none" \/ cnt = 1
-    /\ reg' = [reg EXCEPT ![t].fl = fm.lru, ![t].fr = fm.refd]
+    /\ reg' = [reg EXCEPT ![t].fl = fm.lru, ![t].fr = fm.refd, ![t].fn = fm.del]
     /\ own' = [own EXCEPT ![t].rd = @ + G]
     /\ pc' = [pc EXCEPT ![t] = "pq"]
     /\ bad' = bad \cup Touch(t)
@@ -557,24 +691,27 @@ PutPeek(t) ==
 \* the decrement after an early look: the look stands in for the read of
 \* retain_dentry() if nothing was written to the count since
 PutDecQ(t) ==
-    LET c == Wrap(cnt - 1)
+    LET imb == own[t].refs = 0
+        c == IF PutRefused THEN cnt ELSE Wrap(cnt - 1)
         seen == IF FIX_PUT_FROZEN \/ ~IsFrozen(c) THEN c ELSE c - FROZEN
         stands == t \in pk \/ PUT_ORDER = "none"
-        nxt == IF seen > 0 THEN "next"
-               ELSE IF seen = 0 THEN (IF stands THEN "ph" ELSE "pf")
-               ELSE IF IsFrozen(seen) THEN PutFrozen(seen)
-               ELSE "pw"
+        nxt == IF PutDefer THEN "pg" ELSE IF PutRefused THEN "next"
+               ELSE PutNext(seen, IF stands THEN "ph" ELSE "pf")
     IN
     /\ pc[t] = "pq"
     /\ cnt' = c
-    /\ own' = [own EXCEPT ![t].refs = @ - 1, ![t].val = @ /\ own[t].refs > 1,
+    /\ own' = [own EXCEPT ![t].refs = IF imb \/ PutDefer THEN @ ELSE @ - 1,
+                          ![t].owe = IF imb /\ ~PutRefused THEN 1 ELSE @,
+                          ![t].val = IF PutDefer THEN @ ELSE @ /\ own[t].refs > 1,
                           ![t].rd = IF nxt = "next" THEN @ - G ELSE @]
-    /\ reg' = [reg EXCEPT ![t].fl = @ /\ nxt = "ph", ![t].fr = @ /\ nxt = "ph"]
+    /\ reg' = [reg EXCEPT ![t].fl = @ /\ nxt = "ph", ![t].fr = @ /\ nxt = "ph", ![t].fn = @ /\ nxt = "ph"]
     /\ pc' = [pc EXCEPT ![t] = nxt]
-    /\ bad' = bad \cup Touch(t)
-    /\ hist' = Hist((IF IsFrozen(c) THEN {"put_frozen"} ELSE {})
-                    \cup (IF IsFrozen(c) /\ nxt = "next" THEN PutLeft(t) ELSE {})
-                    \cup (IF nxt = "ph" THEN {"put_early"} ELSE {}))
+    /\ bad' = bad \cup Touch(t) \cup (IF imb THEN {IF Refs(cnt) > 0 THEN "theft" ELSE "imb"} ELSE {})
+                  \cup PutRefWarn(imb)
+    /\ hist' = IF PutRefused THEN hist
+               ELSE Hist((IF IsFrozen(c) THEN {"put_frozen"} ELSE {})
+                         \cup (IF IsFrozen(c) /\ nxt = "next" THEN PutLeft(t) ELSE {})
+                         \cup (IF nxt = "ph" THEN {"put_early"} ELSE {}))
     /\ UNCHANGED <<dlock, ilock, d>>
     /\ MemStep(t)
 
@@ -585,39 +722,76 @@ PutDecQ(t) ==
 \* ->d_lock.  With the release that is what the memory model gives the last
 \* dput() of somebody else (../litmus/DREF-R2, and DREF-R2x without it)
 PutDec(t) ==
-    LET c == Wrap(cnt - 1)
+    LET imb == own[t].refs = 0
+        c == IF PutRefused THEN cnt ELSE Wrap(cnt - 1)
         seen == IF FIX_PUT_FROZEN \/ ~IsFrozen(c) THEN c ELSE c - FROZEN
-        nxt == IF seen > 0 THEN "next"
-               ELSE IF seen = 0 THEN "pf"
-               ELSE IF IsFrozen(seen) THEN PutFrozen(seen)
-               ELSE "pw"
+        nxt == IF PutDefer THEN "pg" ELSE IF PutRefused THEN "next" ELSE PutNext(seen, "pf")
     IN
     /\ pc[t] = "p"
+    /\ ~imb \/ ImbAt
     /\ cnt' = c
-    /\ own' = [own EXCEPT ![t].refs = @ - 1, ![t].val = @ /\ own[t].refs > 1,
+    /\ own' = [own EXCEPT ![t].refs = IF imb \/ PutDefer THEN @ ELSE @ - 1,
+                          ![t].owe = IF imb /\ ~PutRefused THEN 1 ELSE @,
+                          ![t].val = IF PutDefer THEN @ ELSE @ /\ own[t].refs > 1,
                           ![t].rd = IF nxt = "next" THEN @ ELSE @ + G]
     /\ pc' = [pc EXCEPT ![t] = nxt]
-    /\ bad' = bad \cup Touch(t)
-    /\ hist' = Hist((IF IsFrozen(c) THEN {"put_frozen"} ELSE {})
-                    \cup (IF IsFrozen(c) /\ nxt = "next" THEN PutLeft(t) ELSE {}))
+    /\ bad' = bad \cup Touch(t) \cup (IF imb THEN {IF Refs(cnt) > 0 THEN "theft" ELSE "imb"} ELSE {})
+                  \cup PutRefWarn(imb)
+    /\ hist' = IF PutRefused THEN hist
+               ELSE Hist((IF IsFrozen(c) THEN {"put_frozen"} ELSE {})
+                         \cup (IF IsFrozen(c) /\ nxt = "next" THEN PutLeft(t) ELSE {}))
     /\ UNCHANGED <<dlock, ilock, d, reg>>
     /\ MemStep(t)
 
+\* PUT_COND = "lock", a dput() that was refused: rcu_read_lock(),
+\* preempt_enable(), spin_lock(), rcu_read_unlock()
+PutCondLock(t) ==
+    /\ pc[t] = "pg"
+    /\ dlock = NoTask
+    /\ dlock' = t
+    /\ own' = [own EXCEPT ![t].rd = @ - G]
+    /\ pc' = [pc EXCEPT ![t] = "po"]
+    /\ bad' = bad \cup Touch(t)
+    /\ UNCHANGED <<cnt, ilock, d, reg, hist>>
+    /\ MemStep(t)
+
+\* the count with the lock held.  Still zero, or dead: WARN_ON_ONCE(),
+\* spin_unlock().  Else another task took a reference in the meantime and this
+\* dput() takes it: the decrement, and on to the locked part of the put
+\* ("theft" if the dput() was the imbalanced one)
+PutCondLocked(t) ==
+    LET imb == own[t].refs = 0
+        gone == cnt <= 0
+    IN
+    /\ pc[t] = "po"
+    /\ cnt' = IF gone THEN cnt ELSE cnt - 1
+    /\ own' = [own EXCEPT ![t].refs = IF imb THEN @ ELSE @ - 1, ![t].val = @ /\ own[t].refs > 1]
+    /\ dlock' = IF gone THEN NoTask ELSE dlock
+    /\ pc' = [pc EXCEPT ![t] = IF gone THEN "next" ELSE "pi"]
+    /\ bad' = bad \cup Touch(t)
+                  \cup (IF gone THEN {"warn_put"} \cup (IF imb THEN {} ELSE {"warn_balanced"})
+                        ELSE IF imb THEN {"theft"} ELSE {})
+    /\ UNCHANGED <<ilock, d, reg, hist>>
+    /\ MemStep(t)
+
 \* fast_dput_slowpath(): WARN_ON_ONCE() for a count below zero that isn't
-\* frozen, atomic_long_inc(), preempt_enable()
+\* frozen, atomic_long_inc(), preempt_enable().  If the task held a
+\* reference its dput() was balanced and came behind another task's that
+\* wasn't ("warn_balanced")
 PutWarn(t) ==
     /\ pc[t] = "pw"
     /\ cnt' = Wrap(cnt + 1)
-    /\ own' = [own EXCEPT ![t].rd = @ - G]
+    /\ own' = [own EXCEPT ![t].rd = @ - G, ![t].owe = 0]
     /\ pc' = [pc EXCEPT ![t] = "next"]
     /\ bad' = bad \cup Touch(t) \cup {"warn_put"}
+                  \cup (IF own[t].owe = 0 THEN {"warn_balanced"} ELSE {})
     /\ UNCHANGED <<dlock, ilock, d, reg, hist>>
     /\ MemStep(t)
 
 \* retain_dentry(dentry, false): READ_ONCE(dentry->d_flags)
 PutFlags(t) ==
     /\ pc[t] = "pf"
-    /\ reg' = [reg EXCEPT ![t].fl = fm.lru, ![t].fr = fm.refd]
+    /\ reg' = [reg EXCEPT ![t].fl = fm.lru, ![t].fr = fm.refd, ![t].fn = fm.del]
     /\ pc' = [pc EXCEPT ![t] = "ph"]
     /\ bad' = bad \cup Touch(t)
     /\ UNCHANGED <<cnt, dlock, ilock, d, own, hist>>
@@ -626,10 +800,10 @@ PutFlags(t) ==
 \* retain_dentry(dentry, false): d_unhashed(), and what the flags said: on a
 \* list and referenced means nothing to do, preempt_enable()
 PutHashed(t) ==
-    LET keep == d.hashed /\ ~d.nocache /\ (reg[t].fl \/ ~FIX_RETAIN_LRU) /\ reg[t].fr IN
+    LET keep == d.hashed /\ ~reg[t].fn /\ (reg[t].fl \/ ~FIX_RETAIN_LRU) /\ reg[t].fr IN
     /\ pc[t] = "ph"
     /\ own' = [own EXCEPT ![t].rd = IF keep THEN @ - G ELSE @]
-    /\ reg' = [reg EXCEPT ![t].fl = FALSE, ![t].fr = FALSE]
+    /\ reg' = [reg EXCEPT ![t].fl = FALSE, ![t].fr = FALSE, ![t].fn = FALSE]
     /\ pc' = [pc EXCEPT ![t] = IF keep THEN "next" ELSE PutLock]
     /\ bad' = bad \cup Touch(t)
     /\ hist' = Hist(IF keep THEN {"retain_lockless"} ELSE {})
@@ -715,7 +889,7 @@ KillBusy(t) ==
     /\ dlock' = NoTask
     /\ reg' = [reg EXCEPT ![t].il = FALSE, ![t].x = 0]
     /\ pc' = [pc EXCEPT ![t] = "next"]
-    /\ bad' = bad \cup Touch(t)
+    /\ bad' = bad \cup Touch(t) \cup (IF KILL = "freeze" THEN UnfWarn("kill_busy") ELSE {})
     /\ UNCHANGED <<d, own, hist>>
     /\ MemStep(t)
 
@@ -726,7 +900,7 @@ Kill3(t) ==
     /\ dlock' = NoTask
     /\ own' = [own EXCEPT ![t].rd = @ + KB]
     /\ pc' = [pc EXCEPT ![t] = "k4"]
-    /\ bad' = bad \cup Touch(t)
+    /\ bad' = bad \cup Touch(t) \cup (IF KILL = "freeze" THEN UnfWarn("kill_dance") ELSE {})
     /\ UNCHANGED <<ilock, d, reg, hist>>
     /\ MemStep(t)
 
@@ -802,9 +976,28 @@ KillDetach(t) ==
     /\ dlock' = NoTask
     /\ ilock' = IF reg[t].il THEN NoTask ELSE ilock
     /\ reg' = [reg EXCEPT ![t].il = FALSE]
-    /\ pc' = [pc EXCEPT ![t] = "ky"]
+    /\ pc' = [pc EXCEPT ![t] = IF d.fuse THEN "kr" ELSE "ky"]
     /\ bad' = bad \cup Touch(t) \cup (IF d.pos /\ ~reg[t].il THEN {"kill_no_ilock"} ELSE {})
     /\ UNCHANGED <<own, hist>>
+    /\ MemStep(t)
+
+\* ->d_release() of a fuse dentry: fuse_dentry_release() looks at its node
+\* without the lock of the tree
+KillRelease(t) ==
+    /\ pc[t] = "kr"
+    /\ pc' = [pc EXCEPT ![t] = IF d.tree THEN "kb" ELSE "ky"]
+    /\ bad' = bad \cup Touch(t)
+    /\ UNCHANGED <<cnt, dlock, ilock, d, reg, own, hist>>
+    /\ MemStep(t)
+
+\* fuse_dentry_tree_del_node(): spin_lock(&bucket->lock), the node out of
+\* the tree if it is still in it, spin_unlock()
+KillBucket(t) ==
+    /\ pc[t] = "kb"
+    /\ d.blk = NoTask
+    /\ d' = [d EXCEPT !.tree = FALSE]
+    /\ pc' = [pc EXCEPT ![t] = "ky"]
+    /\ UNCHANGED <<cnt, dlock, ilock, reg, own, bad, hist>>
     /\ MemStep(t)
 
 \* spin_lock_nested(&dentry->d_lock)
@@ -918,11 +1111,21 @@ Dispatch(t) ==
                    [] op = "parallel" -> "ap1"
                    [] op = "ploop" -> "ap1"
                    [] op = "ialias" -> "e1"
+                   [] op = "xput" -> "p"
+                   [] op = "afsmv" -> (IF has /\ d.pos THEN "am1" ELSE "next")
+                   [] op = "nfsul" -> (IF has /\ d.pos THEN "nf1" ELSE "next")
+                   [] op = "nfsmv" -> (IF has /\ d.pos THEN "nf1" ELSE "next")
+                   [] op = "ovl" -> "l1"
+                   [] op = "cifs" -> (IF ~(has /\ d.pos) THEN "next"
+                                      ELSE IF CIFS_ORDER = "store" THEN "cf1" ELSE "cf2")
+                   [] op = "fuse" -> "f1"
+                   [] op = "reval" -> "w1"
+                   [] op = "lreval" -> "l1"
                    [] OTHER -> "done"
     IN
     /\ pc[t] = "next"
     /\ pc' = [pc EXCEPT ![t] = first]
-    /\ reg' = [reg EXCEPT ![t] = [Reg0 EXCEPT !.ip = IF fin THEN ip ELSE ip + 1]]
+    /\ reg' = [reg EXCEPT ![t] = [Reg0 EXCEPT !.ip = IF fin THEN ip ELSE ip + 1, !.xi = (op = "xput")]]
     /\ UNCHANGED <<cnt, dlock, ilock, d, own, bad, hist>>
     /\ MemStep(t)
 
@@ -947,9 +1150,10 @@ Walk2(t) ==
     /\ pc[t] = "w2"
     /\ own' = [own EXCEPT ![t].rd = @ - 1, ![t].val = same /\ reg[t].p]
     /\ reg' = [reg EXCEPT ![t].s = 0, ![t].p = FALSE, ![t].gt = "next", ![t].fl = FALSE, ![t].x = 0]
-    /\ pc' = [pc EXCEPT ![t] = "p"]
+    /\ pc' = [pc EXCEPT ![t] = IF own[t].kind = "reval" /\ same THEN "rv2" ELSE "p"]
     /\ bad' = bad \cup Touch(t) \cup Blind(t, same)
-    /\ hist' = Hist(IF same THEN {"walk_ok"} ELSE {"walk_retry"})
+    /\ hist' = Hist((IF same THEN {"walk_ok"} ELSE {"walk_retry"})
+                    \cup (IF own[t].kind = "reval" /\ same /\ d.priv THEN {"reval_blocked"} ELSE {}))
     /\ UNCHANGED <<cnt, dlock, ilock, d>>
     /\ MemStep(t)
 
@@ -982,9 +1186,13 @@ Lookup3(t) ==
     /\ own' = [own EXCEPT ![t].refs = IF ok THEN @ + 1 ELSE @, ![t].val = ok /\ d.pos,
                           ![t].rd = @ - 1]
     /\ dlock' = NoTask
-    /\ pc' = [pc EXCEPT ![t] = IF ok THEN "p" ELSE "next"]
+    /\ pc' = [pc EXCEPT ![t] = IF ~ok THEN "next"
+                               ELSE IF own[t].kind = "ovl" THEN "ov1"
+                               ELSE IF own[t].kind = "lreval" THEN "rv2"
+                               ELSE "p"]
     /\ bad' = bad \cup Touch(t)
-    /\ UNCHANGED <<ilock, d, reg, hist>>
+    /\ hist' = Hist(IF ok /\ own[t].kind = "lreval" /\ d.priv THEN {"reval_blocked"} ELSE {})
+    /\ UNCHANGED <<ilock, d, reg>>
     /\ MemStep(t)
 
 \* ---- a holder ----
@@ -1049,15 +1257,14 @@ Del4(t) ==
 \* the only user and one for a busy dentry; spin_unlock(&inode->i_lock).
 \* The count isn't dead here: whoever calls d_delete() holds a reference
 Del5(t) ==
+    LET place == IF reg[t].x = 1 THEN "delete" ELSE "delete_busy" IN
     /\ pc[t] = "x5"
-    /\ cnt' = IF FIX_DELETE_FREEZE
-              THEN Unfreeze(IF reg[t].x = 1 THEN "delete" ELSE "delete_busy", t)
-              ELSE cnt
+    /\ cnt' = IF FIX_DELETE_FREEZE THEN UnlockFrozen(place, t) ELSE cnt
     /\ dlock' = NoTask
     /\ ilock' = NoTask
     /\ reg' = [reg EXCEPT ![t].x = 0]
     /\ pc' = [pc EXCEPT ![t] = "next"]
-    /\ bad' = bad \cup Touch(t)
+    /\ bad' = bad \cup Touch(t) \cup (IF FIX_DELETE_FREEZE THEN UnlockWarn(place) ELSE {})
     /\ UNCHANGED <<d, own, hist>>
     /\ MemStep(t)
 
@@ -1111,15 +1318,368 @@ Afs3(t) ==
 \* d_unlock_frozen(): d_count_unfreeze() and spin_unlock(), one call for a
 \* busy dentry and one for the only user
 Afs4(t) ==
+    LET place == IF reg[t].x \in {0, 1} THEN "afs" ELSE "afs_busy" IN
     /\ pc[t] = "a4"
-    /\ cnt' = IF FIX_AFS_FREEZE
-              THEN Unfreeze(IF reg[t].x \in {0, 1} THEN "afs" ELSE "afs_busy", t)
-              ELSE cnt
+    /\ cnt' = IF FIX_AFS_FREEZE THEN UnlockFrozen(place, t) ELSE cnt
     /\ dlock' = NoTask
     /\ reg' = [reg EXCEPT ![t].x = 0]
     /\ pc' = [pc EXCEPT ![t] = "next"]
-    /\ bad' = bad \cup Touch(t)
+    /\ bad' = bad \cup Touch(t) \cup (IF FIX_AFS_FREEZE THEN UnlockWarn(place) ELSE {})
     /\ UNCHANGED <<ilock, d, own, hist>>
+    /\ MemStep(t)
+
+\* ---- afs_rename(), for its target ----
+
+\* how many references the caller of afs_rename() or nfs_rename() holds on
+\* the target, or the caller of nfs_unlink(): what the count is compared to
+Mine(t) == IF own[t].kind \in {"afsmv", "nfsmv"} THEN 2 ELSE 1
+
+\* d_lock_frozen(): spin_lock(&new_dentry->d_lock)
+Amv1(t) ==
+    /\ pc[t] = "am1"
+    /\ dlock = NoTask
+    /\ dlock' = t
+    /\ pc' = [pc EXCEPT ![t] = "am2"]
+    /\ bad' = bad \cup Touch(t)
+    /\ UNCHANGED <<cnt, ilock, d, reg, own, hist>>
+    /\ MemStep(t)
+
+\* d_lock_frozen(): d_count_freeze()
+Amv2(t) ==
+    /\ pc[t] = "am2"
+    /\ cnt' = IF FIX_AFSMV_FREEZE THEN Or(cnt) ELSE cnt
+    /\ reg' = [reg EXCEPT ![t].x = cnt]
+    /\ pc' = [pc EXCEPT ![t] = "am3"]
+    /\ bad' = bad \cup Touch(t)
+    /\ UNCHANGED <<dlock, ilock, d, own, hist>>
+    /\ MemStep(t)
+
+\* __d_drop(), whatever the count was.  More than the two references of the
+\* rename: the silly rename, later; else the rename goes on as the only user
+Amv3(t) ==
+    LET sole == reg[t].x <= Mine(t) IN
+    /\ pc[t] = "am3"
+    /\ d' = [d EXCEPT !.hashed = FALSE, !.seq = IF d.hashed THEN @ + 1 ELSE @,
+                      !.sseq = IF sole /\ d.hashed THEN d.seq + 1 ELSE @]
+    /\ pc' = [pc EXCEPT ![t] = "am4"]
+    /\ bad' = bad \cup Touch(t) \cup (IF sole /\ Others(t) THEN {"sole"} ELSE {})
+    /\ hist' = Hist(IF sole THEN {"afsmv_sole"} ELSE {"afsmv_busy"})
+    /\ UNCHANGED <<cnt, dlock, ilock, reg, own>>
+    /\ MemStep(t)
+
+\* d_unlock_frozen()
+Amv4(t) ==
+    /\ pc[t] = "am4"
+    /\ cnt' = IF FIX_AFSMV_FREEZE THEN UnlockFrozen("afsmv", t) ELSE cnt
+    /\ dlock' = NoTask
+    /\ reg' = [reg EXCEPT ![t].x = 0]
+    /\ pc' = [pc EXCEPT ![t] = "next"]
+    /\ bad' = bad \cup Touch(t) \cup (IF FIX_AFSMV_FREEZE THEN UnlockWarn("afsmv") ELSE {})
+    /\ UNCHANGED <<ilock, d, own, hist>>
+    /\ MemStep(t)
+
+\* ---- nfs_unlink(), and nfs_rename() for its target ----
+
+\* d_lock_frozen(): spin_lock(&dentry->d_lock)
+Nfs1(t) ==
+    /\ pc[t] = "nf1"
+    /\ dlock = NoTask
+    /\ dlock' = t
+    /\ pc' = [pc EXCEPT ![t] = "nf2"]
+    /\ bad' = bad \cup Touch(t)
+    /\ UNCHANGED <<cnt, ilock, d, reg, own, hist>>
+    /\ MemStep(t)
+
+\* d_lock_frozen(): d_count_freeze()
+Nfs2(t) ==
+    /\ pc[t] = "nf2"
+    /\ cnt' = IF FIX_NFS_FREEZE THEN Or(cnt) ELSE cnt
+    /\ reg' = [reg EXCEPT ![t].x = cnt]
+    /\ pc' = [pc EXCEPT ![t] = "nf3"]
+    /\ bad' = bad \cup Touch(t)
+    /\ UNCHANGED <<dlock, ilock, d, own, hist>>
+    /\ MemStep(t)
+
+\* more references than the caller's own: the silly rename; else
+\* block_revalidate(): DCACHE_NFSFS_BLOCKED, and the remove or the rename
+\* goes to the server as the only user
+Nfs3(t) ==
+    LET sole == reg[t].x <= Mine(t) IN
+    /\ pc[t] = "nf3"
+    /\ d' = IF sole THEN [d EXCEPT !.priv = TRUE, !.ulk = TRUE] ELSE d
+    /\ pc' = [pc EXCEPT ![t] = "nf4"]
+    /\ bad' = bad \cup Touch(t)
+    /\ hist' = Hist(IF sole THEN {"nfs_sole"} ELSE {"nfs_busy"})
+    /\ UNCHANGED <<cnt, dlock, ilock, reg, own>>
+    /\ MemStep(t)
+
+\* d_unlock_frozen(), one call for a busy dentry and one behind the block
+Nfs4(t) ==
+    LET sole == reg[t].x <= Mine(t)
+        place == IF sole THEN "nfs" ELSE "nfs_busy"
+    IN
+    /\ pc[t] = "nf4"
+    /\ cnt' = IF FIX_NFS_FREEZE THEN UnlockFrozen(place, t) ELSE cnt
+    /\ dlock' = NoTask
+    /\ reg' = [reg EXCEPT ![t].x = 0]
+    /\ pc' = [pc EXCEPT ![t] = IF sole THEN "nf5" ELSE "next"]
+    /\ bad' = bad \cup Touch(t) \cup (IF FIX_NFS_FREEZE THEN UnlockWarn(place) ELSE {})
+    /\ UNCHANGED <<ilock, d, own, hist>>
+    /\ MemStep(t)
+
+\* the server is done: unblock_revalidate(): spin_lock(),
+\* store_release_wake_up(), spin_unlock()
+Nfs5(t) ==
+    /\ pc[t] = "nf5"
+    /\ dlock = NoTask
+    /\ d' = [d EXCEPT !.priv = FALSE, !.ulk = FALSE]
+    /\ pc' = [pc EXCEPT ![t] = "next"]
+    /\ bad' = bad \cup Touch(t)
+    /\ UNCHANGED <<cnt, dlock, ilock, reg, own, hist>>
+    /\ MemStep(t)
+
+\* ---- ovl_lookup_positive_unlocked() ----
+\* entered at "ov1" with the reference of lookup_one_unlocked()
+
+\* d_flags_negative() and d_count(ret) == 1: a look without the lock
+Ovl1(t) ==
+    LET go == ~d.pos /\ Refs(cnt) = 1 IN
+    /\ pc[t] = "ov1"
+    /\ pc' = [pc EXCEPT ![t] = IF go THEN "ov2" ELSE "p"]
+    /\ bad' = bad \cup Touch(t)
+    /\ UNCHANGED <<cnt, dlock, ilock, d, reg, own, hist>>
+    /\ MemStep(t)
+
+\* d_lock_frozen(): spin_lock(&ret->d_lock)
+Ovl2(t) ==
+    /\ pc[t] = "ov2"
+    /\ dlock = NoTask
+    /\ dlock' = t
+    /\ pc' = [pc EXCEPT ![t] = "ov3"]
+    /\ bad' = bad \cup Touch(t)
+    /\ UNCHANGED <<cnt, ilock, d, reg, own, hist>>
+    /\ MemStep(t)
+
+\* d_lock_frozen(): d_count_freeze()
+Ovl3(t) ==
+    /\ pc[t] = "ov3"
+    /\ cnt' = IF FIX_OVL_FREEZE THEN Or(cnt) ELSE cnt
+    /\ reg' = [reg EXCEPT ![t].x = cnt]
+    /\ pc' = [pc EXCEPT ![t] = "ov4"]
+    /\ bad' = bad \cup Touch(t)
+    /\ UNCHANGED <<dlock, ilock, d, own, hist>>
+    /\ MemStep(t)
+
+\* the only user of a dentry that is still negative: __d_drop()
+Ovl4(t) ==
+    LET sole == reg[t].x = 1 /\ ~d.pos IN
+    /\ pc[t] = "ov4"
+    /\ d' = IF sole THEN [d EXCEPT !.hashed = FALSE, !.seq = IF d.hashed THEN @ + 1 ELSE @,
+                                   !.sseq = IF d.hashed THEN d.seq + 1 ELSE @]
+            ELSE d
+    /\ pc' = [pc EXCEPT ![t] = "ov5"]
+    /\ bad' = bad \cup Touch(t) \cup (IF sole /\ Others(t) THEN {"sole"} ELSE {})
+    /\ hist' = Hist(IF sole THEN {"ovl_drop"} ELSE {"ovl_busy"})
+    /\ UNCHANGED <<cnt, dlock, ilock, reg, own>>
+    /\ MemStep(t)
+
+\* d_unlock_frozen(); the dput() comes next
+Ovl5(t) ==
+    /\ pc[t] = "ov5"
+    /\ cnt' = IF FIX_OVL_FREEZE THEN UnlockFrozen("ovl", t) ELSE cnt
+    /\ dlock' = NoTask
+    /\ reg' = [reg EXCEPT ![t].x = 0]
+    /\ pc' = [pc EXCEPT ![t] = "p"]
+    /\ bad' = bad \cup Touch(t) \cup (IF FIX_OVL_FREEZE THEN UnlockWarn("ovl") ELSE {})
+    /\ UNCHANGED <<ilock, d, own, hist>>
+    /\ MemStep(t)
+
+\* ---- __cifs_unlink() ----
+
+\* spin_lock(), DCACHE_PRIVATE, spin_unlock(): from here on no open gets
+\* through cifs_d_revalidate()
+Cifs1(t) ==
+    /\ pc[t] = "cf1"
+    /\ dlock = NoTask
+    /\ d' = [d EXCEPT !.priv = TRUE]
+    /\ pc' = [pc EXCEPT ![t] = "cf2"]
+    /\ bad' = bad \cup Touch(t)
+    /\ UNCHANGED <<cnt, dlock, ilock, reg, own, hist>>
+    /\ MemStep(t)
+
+\* d_lock_frozen(): spin_lock(&dentry->d_lock)
+Cifs2(t) ==
+    /\ pc[t] = "cf2"
+    /\ dlock = NoTask
+    /\ dlock' = t
+    /\ pc' = [pc EXCEPT ![t] = "cf3"]
+    /\ bad' = bad \cup Touch(t)
+    /\ UNCHANGED <<cnt, ilock, d, reg, own, hist>>
+    /\ MemStep(t)
+
+\* d_lock_frozen(): d_count_freeze().  More than one reference: the silly
+\* rename; else the unlink goes to the server as the only user
+Cifs3(t) ==
+    LET sole == cnt <= 1 IN
+    /\ pc[t] = "cf3"
+    /\ cnt' = IF FIX_CIFS_FREEZE THEN Or(cnt) ELSE cnt
+    /\ d' = [d EXCEPT !.ulk = sole]
+    /\ reg' = [reg EXCEPT ![t].x = cnt]
+    /\ pc' = [pc EXCEPT ![t] = "cf4"]
+    /\ bad' = bad \cup Touch(t)
+    /\ hist' = Hist(IF sole THEN {"cifs_sole"} ELSE {"cifs_busy"})
+    /\ UNCHANGED <<dlock, ilock, own>>
+    /\ MemStep(t)
+
+\* d_unlock_frozen()
+Cifs4(t) ==
+    /\ pc[t] = "cf4"
+    /\ cnt' = IF FIX_CIFS_FREEZE THEN UnlockFrozen("cifs", t) ELSE cnt
+    /\ dlock' = NoTask
+    /\ reg' = [reg EXCEPT ![t].x = 0]
+    /\ pc' = [pc EXCEPT ![t] = IF CIFS_ORDER = "store" THEN "cf6" ELSE "cf5"]
+    /\ bad' = bad \cup Touch(t) \cup (IF FIX_CIFS_FREEZE THEN UnlockWarn("cifs") ELSE {})
+    /\ UNCHANGED <<ilock, d, own, hist>>
+    /\ MemStep(t)
+
+\* CIFS_ORDER = "look": the flag is only set now
+Cifs5(t) ==
+    /\ pc[t] = "cf5"
+    /\ dlock = NoTask
+    /\ d' = [d EXCEPT !.priv = TRUE]
+    /\ pc' = [pc EXCEPT ![t] = "cf6"]
+    /\ bad' = bad \cup Touch(t)
+    /\ UNCHANGED <<cnt, dlock, ilock, reg, own, hist>>
+    /\ MemStep(t)
+
+\* the server is done: store_release_wake_up()
+Cifs6(t) ==
+    /\ pc[t] = "cf6"
+    /\ d' = [d EXCEPT !.priv = FALSE, !.ulk = FALSE]
+    /\ pc' = [pc EXCEPT ![t] = "next"]
+    /\ bad' = bad \cup Touch(t)
+    /\ UNCHANGED <<cnt, dlock, ilock, reg, own, hist>>
+    /\ MemStep(t)
+
+\* ---- fuse_dentry_tree_work() ----
+\* by a task that holds no reference.  reg.p: the dentry went to its list
+
+\* spin_lock(&dentry_hash[i].lock)
+Fuse1(t) ==
+    /\ pc[t] = "f1"
+    /\ d.blk = NoTask
+    /\ d' = [d EXCEPT !.blk = t]
+    /\ own' = [own EXCEPT ![t].rd = @ + 1]
+    /\ pc' = [pc EXCEPT ![t] = "f2"]
+    /\ UNCHANGED <<cnt, dlock, ilock, reg, bad, hist>>
+    /\ MemStep(t)
+
+\* rb_first(): the node of the dentry, unless ->d_release() has taken it
+\* out; rb_erase(), RB_CLEAR_NODE().  No node: spin_unlock()
+Fuse2(t) ==
+    /\ pc[t] = "f2"
+    /\ d' = IF d.tree THEN [d EXCEPT !.tree = FALSE] ELSE [d EXCEPT !.blk = NoTask]
+    /\ own' = [own EXCEPT ![t].rd = IF d.tree THEN @ ELSE @ - 1]
+    /\ pc' = [pc EXCEPT ![t] = IF d.tree THEN "f3" ELSE "next"]
+    /\ UNCHANGED <<cnt, dlock, ilock, reg, bad, hist>>
+    /\ MemStep(t)
+
+\* d_lock_frozen(fd->dentry): spin_lock()
+Fuse3(t) ==
+    /\ pc[t] = "f3"
+    /\ dlock = NoTask
+    /\ dlock' = t
+    /\ pc' = [pc EXCEPT ![t] = "f4"]
+    /\ bad' = bad \cup Touch(t)
+    /\ UNCHANGED <<cnt, ilock, d, reg, own, hist>>
+    /\ MemStep(t)
+
+\* d_lock_frozen(): d_count_freeze(), which changes nothing if the dentry is
+\* dead
+Fuse4(t) ==
+    /\ pc[t] = "f4"
+    /\ cnt' = IF FIX_FUSE_FREEZE THEN Or(cnt) ELSE cnt
+    /\ pc' = [pc EXCEPT ![t] = "f5"]
+    /\ bad' = bad \cup Touch(t)
+    /\ hist' = Hist(IF IsDead(cnt) THEN {"fuse_dead"} ELSE {})
+    /\ UNCHANGED <<dlock, ilock, d, reg, own>>
+    /\ MemStep(t)
+
+\* DCACHE_OP_DELETE, then __move_to_shrink_list(): d_idle() and on no
+\* shrink list.  FUSE_ORDER = "look": the other way around
+FuseMove == Idle(cnt) /\ d.lru # "shrink"
+Fuse5(t) ==
+    LET flag == FUSE_ORDER = "store"
+        move == ~flag /\ FuseMove
+    IN
+    /\ pc[t] = "f5"
+    /\ d' = IF flag THEN [d EXCEPT !.nocache = TRUE]
+            ELSE IF move THEN [d EXCEPT !.lru = "shrink", !.shr = t]
+            ELSE d
+    /\ reg' = [reg EXCEPT ![t].p = move]
+    /\ pc' = [pc EXCEPT ![t] = "f6"]
+    /\ bad' = bad \cup Touch(t)
+    /\ hist' = Hist(IF flag THEN {} ELSE IF move THEN {"fuse_move"} ELSE {"fuse_busy"})
+    /\ UNCHANGED <<cnt, dlock, ilock, own>>
+    /\ MemStep(t)
+
+Fuse6(t) ==
+    LET flag == FUSE_ORDER # "store"
+        move == ~flag /\ FuseMove
+    IN
+    /\ pc[t] = "f6"
+    /\ d' = IF flag THEN [d EXCEPT !.nocache = TRUE]
+            ELSE IF move THEN [d EXCEPT !.lru = "shrink", !.shr = t]
+            ELSE d
+    /\ reg' = [reg EXCEPT ![t].p = @ \/ move]
+    /\ pc' = [pc EXCEPT ![t] = "f7"]
+    /\ bad' = bad \cup Touch(t)
+    /\ hist' = Hist(IF flag THEN {} ELSE IF move THEN {"fuse_move"} ELSE {"fuse_busy"})
+    /\ UNCHANGED <<cnt, dlock, ilock, own>>
+    /\ MemStep(t)
+
+\* d_unlock_frozen()
+Fuse7(t) ==
+    /\ pc[t] = "f7"
+    /\ cnt' = IF FIX_FUSE_FREEZE THEN UnlockFrozen("fuse", t) ELSE cnt
+    /\ dlock' = NoTask
+    /\ pc' = [pc EXCEPT ![t] = "f8"]
+    /\ bad' = bad \cup Touch(t) \cup (IF FIX_FUSE_FREEZE THEN UnlockWarn("fuse") ELSE {})
+    /\ UNCHANGED <<ilock, d, reg, own, hist>>
+    /\ MemStep(t)
+
+\* spin_unlock(&dentry_hash[i].lock), and shrink_dentry_list() for what went
+\* to the list
+Fuse8(t) ==
+    /\ pc[t] = "f8"
+    /\ d' = [d EXCEPT !.blk = NoTask]
+    /\ own' = [own EXCEPT ![t].rd = @ - 1]
+    /\ reg' = [reg EXCEPT ![t].p = FALSE]
+    /\ pc' = [pc EXCEPT ![t] = IF reg[t].p THEN "sl" ELSE "next"]
+    /\ UNCHANGED <<cnt, dlock, ilock, bad, hist>>
+    /\ MemStep(t)
+
+\* ---- a lookup that revalidates: cifs_d_revalidate(), __nfs_lookup_revalidate() ----
+\* entered at "rv2" with a reference, by the RCU walk that left RCU mode
+\* (reval) and by __d_lookup() (lreval)
+
+\* wait_var_event(): DCACHE_PRIVATE is clear, and the dentry is used
+RevalWait(t) ==
+    /\ pc[t] = "rv2"
+    /\ ~d.priv
+    /\ reg' = [reg EXCEPT ![t].rv = TRUE]
+    /\ pc' = [pc EXCEPT ![t] = "rv3"]
+    /\ bad' = bad \cup Touch(t)
+    /\ UNCHANGED <<cnt, dlock, ilock, d, own, hist>>
+    /\ MemStep(t)
+
+\* ... until here; the dput() comes next
+RevalUse(t) ==
+    /\ pc[t] = "rv3"
+    /\ reg' = [reg EXCEPT ![t].rv = FALSE]
+    /\ pc' = [pc EXCEPT ![t] = "p"]
+    /\ bad' = bad \cup Touch(t)
+    /\ UNCHANGED <<cnt, dlock, ilock, d, own, hist>>
     /\ MemStep(t)
 
 \* ---- the LRU walk: dentry_lru_isolate() ----
@@ -1174,7 +1734,7 @@ Lru5(t) ==
     /\ dlock' = IF busy THEN NoTask ELSE dlock
     /\ reg' = [reg EXCEPT ![t].x = 0]
     /\ pc' = [pc EXCEPT ![t] = IF busy THEN "next" ELSE "s6"]
-    /\ bad' = bad \cup Touch(t)
+    /\ bad' = bad \cup Touch(t) \cup (IF FIX_LRU_FREEZE THEN UnfWarn("lru") ELSE {})
     /\ UNCHANGED <<ilock, d, own, hist>>
     /\ MemStep(t)
 
@@ -1565,6 +2125,7 @@ Step(t) ==
     \/ Get(t) \/ GetSlow(t) \/ GetLock(t) \/ GetLocked(t) \/ GetOut(t)
     \/ GetNorcu(t) \/ NorcuLock(t) \/ NorcuLook(t) \/ NorcuInc(t)
     \/ GetPeek(t) \/ GetPeekS(t) \/ PutPeek(t) \/ PutDecQ(t)
+    \/ XputSkip(t) \/ PutCondLock(t) \/ PutCondLocked(t)
     \/ PutDec(t) \/ PutWarn(t) \/ PutFlags(t) \/ PutHashed(t) \/ PutBridge(t) \/ PutLocked(t)
     \/ PutIdle(t) \/ Retain(t)
     \/ Kill1(t) \/ KillBusy(t) \/ Kill3(t) \/ Kill4(t) \/ Kill5(t) \/ Kill6(t) \/ KillDead(t)
@@ -1580,6 +2141,13 @@ Step(t) ==
     \/ Prune1(t) \/ Prune2(t) \/ Prune3(t) \/ Stash1(t) \/ Stash2(t) \/ Parent1(t)
     \/ Lput1(t) \/ Lput3(t) \/ Discard1(t) \/ Discard2(t) \/ Discard3(t)
     \/ Par1(t) \/ Par2(t) \/ IAlias1(t) \/ IAlias2(t)
+    \/ KillRelease(t) \/ KillBucket(t)
+    \/ Amv1(t) \/ Amv2(t) \/ Amv3(t) \/ Amv4(t)
+    \/ Nfs1(t) \/ Nfs2(t) \/ Nfs3(t) \/ Nfs4(t) \/ Nfs5(t)
+    \/ Ovl1(t) \/ Ovl2(t) \/ Ovl3(t) \/ Ovl4(t) \/ Ovl5(t)
+    \/ Cifs1(t) \/ Cifs2(t) \/ Cifs3(t) \/ Cifs4(t) \/ Cifs5(t) \/ Cifs6(t)
+    \/ Fuse1(t) \/ Fuse2(t) \/ Fuse3(t) \/ Fuse4(t) \/ Fuse5(t) \/ Fuse6(t) \/ Fuse7(t) \/ Fuse8(t)
+    \/ RevalWait(t) \/ RevalUse(t)
     \/ Free(t)
 
 AllDone == \A t \in Tasks : pc[t] = "done"
@@ -1609,23 +2177,27 @@ Labels == {"next", "done", "sleep", "g", "gs", "gl", "gk", "gx", "gn", "n1", "n2
            "a1", "a2", "a3", "a4", "s1", "s2", "s3", "s4", "s5", "s6",
            "c1", "c2", "cm", "c3", "c4", "cn", "c5", "c6", "c7", "i1", "i3", "i4", "j1", "j2", "j3",
            "q1", "q2", "q3", "t1", "t2", "y1", "u1", "u3", "v1", "v2", "v3", "ap1", "ap2", "e1",
-           "e2"}
+           "e2"} \cup XLabels
 \* where a task holds ->d_lock
 DLocked == {"gk", "n2", "n3", "pm", "pi", "pr", "k1", "ku", "k3", "k6", "kd", "kx", "kz", "sm",
             "l3", "x3", "x4", "x5", "a2", "a3", "a4", "s2", "s3", "s4", "s5", "s6",
-            "c2", "cm", "c4", "cn", "c6", "j3", "q3", "u3", "v2", "v3"}
+            "c2", "cm", "c4", "cn", "c6", "j3", "q3", "u3", "v2", "v3"} \cup XDLocked
 
 TotalRefs == BaseRefs + own["T1"].refs + own["T2"].refs + own["T3"].refs + own["T4"].refs
+                      + own["T5"].refs + own["T6"].refs
 TotalPend == own["T1"].pend + own["T2"].pend + own["T3"].pend + own["T4"].pend
+             + own["T5"].pend + own["T6"].pend
 
 TypeOK ==
     /\ cnt \in MIN..MAX
     /\ dlock \in Tasks \cup {NoTask}
     /\ ilock \in Tasks \cup {NoTask}
-    /\ d.lru \in {"none", "lru", "shrink"} /\ d.shr \in Tasks \cup {NoTask} /\ d.seq \in 0..3
+    /\ d.lru \in {"none", "lru", "shrink"} /\ d.shr \in Tasks \cup {NoTask} /\ d.seq \in 0..6
+    /\ d.blk \in Tasks \cup {NoTask}
     /\ mem.st \in {"live", "rcu", "freed"} /\ mem.gpw \subseteq Tasks /\ pk \subseteq Tasks
     /\ \A t \in Tasks : /\ pc[t] \in Labels
                         /\ own[t].refs \in 0..8 /\ own[t].pend \in 0..1 /\ own[t].rd \in 0..2
+                        /\ own[t].owe \in 0..1
 
 \* the model itself: locks are held where the steps say, a shrink list has
 \* an owner, and at the end nobody holds or waits for anything
@@ -1633,7 +2205,7 @@ ModelOK ==
     /\ \A t \in Tasks : (pc[t] \in DLocked) <=> (dlock = t)
     /\ (d.lru = "shrink") <=> (d.shr # NoTask)
     /\ dlock = NoTask \/ ~SB => fm = View(d)
-    /\ AllDone => /\ dlock = NoTask /\ ilock = NoTask
+    /\ AllDone => /\ dlock = NoTask /\ ilock = NoTask /\ d.blk = NoTask /\ ~d.priv /\ ~d.ulk
                   /\ \A t \in Tasks : own[t].rd = 0 /\ own[t].pend = 0
 
 \* nobody touches the memory of the dentry after it was freed, unless it was
@@ -1688,18 +2260,34 @@ FreedDead == mem.st # "live" => IsDead(cnt) /\ d.lru = "none" /\ d.killed /\ ~d.
 
 \* none of the warnings fires: the one of the locked part of fast_dput(), the
 \* one for a frozen count seen with ->d_lock held, D_FLAG_VERIFY() in
-\* d_shrink_del() and the three of dentry_free()
+\* d_shrink_del(), the three of dentry_free() and the one of
+\* d_count_unfreeze() for a count that isn't frozen
 NoWarn == bad \cap {"warn_put", "warn_frozen", "warn_flags", "warn_free_alive",
-                    "warn_free_positive", "warn_free_listed"} = {}
+                    "warn_free_positive", "warn_free_listed", "warn_unfreeze"} = {}
 
 \* every task gets through
 Terminates == <>AllDone
+
+\* a dput() for a reference that nobody holds (xput, put2), with no
+\* reference in the count either: it is warned about, and when everything
+\* is quiet the count is the number of references again
+ImbWarned == AllDone /\ "imb" \in bad => "warn_put" \in bad
+ImbRestored == AllDone => IsDead(cnt) \/ cnt = TotalRefs
+\* and until then: a task that holds a reference is in the count, and no dput()
+\* of a reference that is held is warned about and taken back
+HeldCounted == TotalRefs > 0 => IsDead(cnt) \/ Refs(cnt) > 0
+NoBalancedWarn == "warn_balanced" \notin bad
+
+\* nobody who waits for DCACHE_PRIVATE before it uses the dentry uses it
+\* while an unlink or a rename acts as the only user
+BlockHolds == d.ulk => \A t \in Tasks : ~reg[t].rv
 
 (* ---- end of shared ------------------------------------------------------ *)
 
 \* a count is only frozen by whoever holds ->d_lock, and unfrozen before the
 \* lock is dropped
-FrozenAt == {"kd", "k3", "ku", "x4", "x5", "a3", "a4", "s4", "s5"}
+FrozenAt == {"kd", "k3", "ku", "x4", "x5", "a3", "a4", "s4", "s5",
+             "am3", "am4", "nf3", "nf4", "ov4", "ov5", "cf4", "f5", "f6", "f7"}
 FreezeHeld == IsFrozen(cnt) => dlock # NoTask /\ pc[dlock] \in FrozenAt
 
 \* witnesses (TRACK_HIST): violated when the case is reached
@@ -1720,6 +2308,18 @@ NoPutPendAfs == "put_pend_afs" \notin hist
 NoPendRef == "pend_ref" \notin hist
 NoPendAdd == "pend_add" \notin hist
 NoPendKill == "pend_kill" \notin hist
+NoAfsmvSole == "afsmv_sole" \notin hist
+NoAfsmvBusy == "afsmv_busy" \notin hist
+NoNfsSole == "nfs_sole" \notin hist
+NoNfsBusy == "nfs_busy" \notin hist
+NoOvlDrop == "ovl_drop" \notin hist
+NoOvlBusy == "ovl_busy" \notin hist
+NoCifsSole == "cifs_sole" \notin hist
+NoCifsBusy == "cifs_busy" \notin hist
+NoFuseMove == "fuse_move" \notin hist
+NoFuseBusy == "fuse_busy" \notin hist
+NoFuseDead == "fuse_dead" \notin hist
+NoRevalBlocked == "reval_blocked" \notin hist
 NoRetainLockless == "retain_lockless" \notin hist
 NoRetainAdd == "retain_add" \notin hist
 NoDance == "dance" \notin hist

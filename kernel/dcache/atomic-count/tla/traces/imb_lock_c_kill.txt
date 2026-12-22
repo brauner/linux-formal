@@ -1,0 +1,20 @@
+Invariant NoRefOnDead is violated.
+tasks: T1 xput, T2 walk, T3 collect
+  1 Initial        cnt=0    dl=-  il=-  HP lru R-- seq=0       live       T1=next(0) T2=next(0) T3=next(0)
+  2 Dispatch    T1 cnt=0    dl=-  il=-  HP lru R-- seq=0       live       T1=p(0) T2=next(0) T3=next(0)
+  3 PutDec      T1 cnt=0    dl=-  il=-  HP lru R-- seq=0       live       T1=pg(0)* T2=next(0) T3=next(0)  bad={"imb"}
+  4 PutCondLock T1 cnt=0    dl=T1 il=-  HP lru R-- seq=0       live       T1=po(0) T2=next(0) T3=next(0)  bad={"imb"}
+  5 Dispatch    T2 cnt=0    dl=T1 il=-  HP lru R-- seq=0       live       T1=po(0) T2=w1(0) T3=next(0)  bad={"imb"}
+  6 Walk1       T2 cnt=0    dl=T1 il=-  HP lru R-- seq=0       live       T1=po(0) T2=g(0)* T3=next(0)  bad={"imb"}
+  7 Get         T2 cnt=1    dl=T1 il=-  HP lru R-- seq=0       live       T1=po(0) T2=w2(1)* T3=next(0)  bad={"imb"}
+  8 PutCondLocked T1 cnt=0    dl=T1 il=-  HP lru R-- seq=0       live       T1=pi(0) T2=w2(1)* T3=next(0)  bad={"imb", "theft"}
+  9 PutIdle     T1 cnt=0    dl=T1 il=-  HP lru R-- seq=0       live       T1=pr(0) T2=w2(1)* T3=next(0)  bad={"imb", "theft"}
+ 10 Retain      T1 cnt=0    dl=-  il=-  HP lru R-- seq=0       live       T1=next(0) T2=w2(1)* T3=next(0)  bad={"imb", "theft"}
+ 11 Dispatch    T3 cnt=0    dl=-  il=-  HP lru R-- seq=0       live       T1=next(0) T2=w2(1)* T3=c1(0)  bad={"imb", "theft"}
+ 12 Col1        T3 cnt=0    dl=T3 il=-  HP lru R-- seq=0       live       T1=next(0) T2=w2(1)* T3=c2(0)  bad={"imb", "theft"}
+ 13 Col2        T3 cnt=0    dl=T3 il=-  HP lru R-- seq=0       live       T1=next(0) T2=w2(1)* T3=cm(0)  bad={"imb", "theft"}
+ 14 ColMove     T3 cnt=0    dl=-  il=-  HP shrink:T3 R-- seq=0 live       T1=next(0) T2=w2(1)* T3=sl(0)  bad={"imb", "theft"}
+ 15 ListLock    T3 cnt=0    dl=T3 il=-  HP shrink:T3 R-- seq=0 live       T1=next(0) T2=w2(1)* T3=sm(0)  bad={"imb", "theft"}
+ 16 ListDel     T3 cnt=0    dl=T3 il=-  HP - R-- seq=0         live       T1=next(0) T2=w2(1)* T3=k1(0)  bad={"imb", "theft"}
+ 17 Kill1       T3 cnt=-32  dl=T3 il=T3 HP - R-- seq=0         live       T1=next(0) T2=w2(1)* T3=kd(0)  bad={"imb", "theft"}
+ 18 KillDead    T3 cnt=-12  dl=T3 il=T3 HP - R-- seq=0         live       T1=next(0) T2=w2(1)* T3=kx(0)  bad={"imb", "theft", "kill_busy"}

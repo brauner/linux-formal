@@ -2,15 +2,15 @@ Invariant NoPutBusy is violated.
 tasks: T1 pa, T2 wpa
   1 Initial       A[1 P/P a hashed seq=0 lru R own] B[0 Q/Q b hashed seq=0 lru R own] C[0 R/R c hashed seq=0 lru R own] P[1 R/R p hashed seq=0 lru R own] Q[1 R/R q hashed seq=0 lru R own] R[2 R/- / unhashed seq=0 - own] | T1=dp(A) T2=w0()
   2 Walk0      T2  | T1=dp(A) T2=w1()*
-  3 PutDec     T1 A[0 P/P a hashed seq=0 lru R own] | T1=dr()* T2=w1()*
-  4 PutLook    T1  | T1=dl()* T2=w1()*
-  5 Walk1      T2  | T1=dl()* T2=w2()*
-  6 Walk2      T2  | T1=dl()* T2=w3()*
-  7 Walk3      T2  | T1=dl()* T2=w4()*
-  8 Walk4      T2  | T1=dl()* T2=w6()*
-  9 Walk6      T2  | T1=dl()* T2=g()*
- 10 Get        T2 P[2 R/R p hashed seq=0 lru R own] | T1=dl()* T2=w8(P)*
- 11 Walk8      T2  | T1=dl()* T2=g(P)*
- 12 Get        T2 A[1 P/P a hashed seq=0 lru R own] | T1=dl()* T2=w9(AP)*
+  3 Walk1      T2  | T1=dp(A) T2=w2()*
+  4 Walk2      T2  | T1=dp(A) T2=w3()*
+  5 Walk3      T2  | T1=dp(A) T2=w4()*
+  6 Walk4      T2  | T1=dp(A) T2=w6()*
+  7 PutDec     T1 A[0 P/P a hashed seq=0 lru R own] | T1=dr()* T2=w6()*
+  8 Walk6      T2  | T1=dr()* T2=g()*
+  9 Get        T2 P[2 R/R p hashed seq=0 lru R own] | T1=dr()* T2=w8(P)*
+ 10 Walk8      T2  | T1=dr()* T2=g(P)*
+ 11 Get        T2 A[1 P/P a hashed seq=0 lru R own] | T1=dr()* T2=w9(AP)*
+ 12 PutLook    T1  | T1=dl()* T2=w9(AP)*
  13 PutLock    T1 A[1 L=T1 P/P a hashed seq=0 lru R own] | T1=dk() T2=w9(AP)*
  14 PutLocked  T1 A[1 P/P a hashed seq=0 lru R own] | T1=done() T2=w9(AP)*

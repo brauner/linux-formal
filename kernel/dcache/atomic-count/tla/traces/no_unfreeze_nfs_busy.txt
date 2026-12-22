@@ -1,0 +1,9 @@
+Invariant FreezeHeld is violated.
+tasks: T1 put, T2 nfsul, T3 reval
+  1 Initial        cnt=2    dl=-  il=-  HP lru R-- seq=0       live       T1=next(1)v T2=next(1)v T3=next(0)
+  2 Dispatch    T1 cnt=2    dl=-  il=-  HP lru R-- seq=0       live       T1=p(1)v T2=next(1)v T3=next(0)
+  3 Dispatch    T2 cnt=2    dl=-  il=-  HP lru R-- seq=0       live       T1=p(1)v T2=nf1(1)v T3=next(0)
+  4 Nfs1        T2 cnt=2    dl=T2 il=-  HP lru R-- seq=0       live       T1=p(1)v T2=nf2(1)v T3=next(0)
+  5 Nfs2        T2 cnt=-30  dl=T2 il=-  HP lru R-- seq=0       live       T1=p(1)v T2=nf3(1)v T3=next(0)
+  6 Nfs3        T2 cnt=-30  dl=T2 il=-  HP lru R-- seq=0       live       T1=p(1)v T2=nf4(1)v T3=next(0)
+  7 Nfs4        T2 cnt=-30  dl=-  il=-  HP lru R-- seq=0       live       T1=p(1)v T2=next(1)v T3=next(0)

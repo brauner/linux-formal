@@ -1,0 +1,17 @@
+Invariant NoRefOnDead is violated.
+tasks: T1 xput, T2 lookup, T3 collect
+  1 Initial        cnt=0    dl=-  il=-  HP lru R-- seq=0       live       T1=next(0) T2=next(0) T3=next(0)
+  2 Dispatch    T1 cnt=0    dl=-  il=-  HP lru R-- seq=0       live       T1=p(0) T2=next(0) T3=next(0)
+  3 PutDec      T1 cnt=-1   dl=-  il=-  HP lru R-- seq=0       live       T1=pw(0)*! T2=next(0) T3=next(0)  bad={"imb"}
+  4 Dispatch    T2 cnt=-1   dl=-  il=-  HP lru R-- seq=0       live       T1=pw(0)*! T2=l1(0) T3=next(0)  bad={"imb"}
+  5 Dispatch    T3 cnt=-1   dl=-  il=-  HP lru R-- seq=0       live       T1=pw(0)*! T2=l1(0) T3=c1(0)  bad={"imb"}
+  6 Lookup1     T2 cnt=-1   dl=-  il=-  HP lru R-- seq=0       live       T1=pw(0)*! T2=l2(0)* T3=c1(0)  bad={"imb"}
+  7 Lookup2     T2 cnt=-1   dl=T2 il=-  HP lru R-- seq=0       live       T1=pw(0)*! T2=l3(0)* T3=c1(0)  bad={"imb"}
+  8 Lookup3     T2 cnt=0    dl=-  il=-  HP lru R-- seq=0       live       T1=pw(0)*! T2=p(1)v T3=c1(0)  bad={"imb"}
+  9 Col1        T3 cnt=0    dl=T3 il=-  HP lru R-- seq=0       live       T1=pw(0)*! T2=p(1)v T3=c2(0)  bad={"imb"}
+ 10 Col2        T3 cnt=0    dl=T3 il=-  HP lru R-- seq=0       live       T1=pw(0)*! T2=p(1)v T3=cm(0)  bad={"imb"}
+ 11 ColMove     T3 cnt=0    dl=-  il=-  HP shrink:T3 R-- seq=0 live       T1=pw(0)*! T2=p(1)v T3=sl(0)  bad={"imb"}
+ 12 ListLock    T3 cnt=0    dl=T3 il=-  HP shrink:T3 R-- seq=0 live       T1=pw(0)*! T2=p(1)v T3=sm(0)  bad={"imb"}
+ 13 ListDel     T3 cnt=0    dl=T3 il=-  HP - R-- seq=0         live       T1=pw(0)*! T2=p(1)v T3=k1(0)  bad={"imb"}
+ 14 Kill1       T3 cnt=-32  dl=T3 il=T3 HP - R-- seq=0         live       T1=pw(0)*! T2=p(1)v T3=kd(0)  bad={"imb"}
+ 15 KillDead    T3 cnt=-12  dl=T3 il=T3 HP - R-- seq=0         live       T1=pw(0)*! T2=p(1)v T3=kx(0)  bad={"imb", "kill_busy"}

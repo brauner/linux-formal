@@ -1,11 +1,11 @@
 Invariant SoleUser is violated.
 tasks: T1 walk, T2 del
   1 Initial        cnt=1    dl=-  il=-  HP lru R-- seq=0       live       T1=next(0) T2=next(1)v
-  2 Dispatch    T2 cnt=1    dl=-  il=-  HP lru R-- seq=0       live       T1=next(0) T2=x1(1)v
-  3 Dispatch    T1 cnt=1    dl=-  il=-  HP lru R-- seq=0       live       T1=w1(0) T2=x1(1)v
-  4 Walk1       T1 cnt=1    dl=-  il=-  HP lru R-- seq=0       live       T1=g(0)* T2=x1(1)v
-  5 Del1        T2 cnt=1    dl=-  il=T2 HP lru R-- seq=0       live       T1=g(0)* T2=x2(1)v
-  6 Del2        T2 cnt=1    dl=T2 il=T2 HP lru R-- seq=0       live       T1=g(0)* T2=x3(1)v
-  7 Del3        T2 cnt=-31  dl=T2 il=T2 HP lru R-- seq=0       live       T1=g(0)* T2=x4(1)v
+  2 Dispatch    T1 cnt=1    dl=-  il=-  HP lru R-- seq=0       live       T1=w1(0) T2=next(1)v
+  3 Dispatch    T2 cnt=1    dl=-  il=-  HP lru R-- seq=0       live       T1=w1(0) T2=x1(1)v
+  4 Del1        T2 cnt=1    dl=-  il=T2 HP lru R-- seq=0       live       T1=w1(0) T2=x2(1)v
+  5 Del2        T2 cnt=1    dl=T2 il=T2 HP lru R-- seq=0       live       T1=w1(0) T2=x3(1)v
+  6 Del3        T2 cnt=-31  dl=T2 il=T2 HP lru R-- seq=0       live       T1=w1(0) T2=x4(1)v
+  7 Walk1       T1 cnt=-31  dl=T2 il=T2 HP lru R-- seq=0       live       T1=g(0)* T2=x4(1)v
   8 Get         T1 cnt=-30  dl=T2 il=T2 HP lru R-- seq=0       live       T1=w2(1)* T2=x4(1)v
   9 Del4        T2 cnt=-30  dl=T2 il=T2 H- lru R-- seq=1       live       T1=w2(1)* T2=x5(1)  bad={"sole"}

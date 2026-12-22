@@ -24,7 +24,7 @@ C DREF-W3-tree-work-waiter
  * The work holds no reference.  The other callers of d_lock_frozen()
  * do so a dput() under their freeze always leaves a reference.
  *
- * Code (fs/fuse/dir.c at 9939985545d4):
+ * Code (fs/fuse/dir.c at 92389007fe2d):
  *     177   d_lock_frozen(fd->dentry);
  *     179   fd->dentry->d_flags |= DCACHE_OP_DELETE;
  *     180   __move_to_shrink_list(fd->dentry, &dispose);

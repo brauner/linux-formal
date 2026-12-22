@@ -9,12 +9,12 @@ tasks: T1 sp, T2 wpa
   7 Splice4    T1 P[2 R/R p hashed seq=0 lru R own] rl=T1 | T1=sp5(ABPQ) T2=w0()
   8 Splice5    T1  rl=T1 | T1=m1(ABPQ) T2=w0()
   9 Move1      T1 Q[2 L=T1 R/R q hashed seq=0 lru R own] rl=T1 | T1=m2(ABPQ) T2=w0()
- 10 Move2      T1 P[2 L=T1 R/R p hashed seq=0 lru R own] rl=T1 | T1=m3(ABPQ) T2=w0()
- 11 Move3      T1 A[1 L=T1 P/P a hashed seq=0 lru R I] rl=T1 | T1=m4(ABPQ) T2=w0()
- 12 Walk0      T2  rl=T1 | T1=m4(ABPQ) T2=w1()*
- 13 Walk1      T2  rl=T1 | T1=m4(ABPQ) T2=w2()*
- 14 Walk2      T2  rl=T1 | T1=m4(ABPQ) T2=w3()*
- 15 Walk3      T2  rl=T1 | T1=m4(ABPQ) T2=w4()*
+ 10 Walk0      T2  rl=T1 | T1=m2(ABPQ) T2=w1()*
+ 11 Walk1      T2  rl=T1 | T1=m2(ABPQ) T2=w2()*
+ 12 Walk2      T2  rl=T1 | T1=m2(ABPQ) T2=w3()*
+ 13 Walk3      T2  rl=T1 | T1=m2(ABPQ) T2=w4()*
+ 14 Move2      T1 P[2 L=T1 R/R p hashed seq=0 lru R own] rl=T1 | T1=m3(ABPQ) T2=w4()*
+ 15 Move3      T1 A[1 L=T1 P/P a hashed seq=0 lru R I] rl=T1 | T1=m4(ABPQ) T2=w4()*
  16 Walk4      T2  rl=T1 | T1=m4(ABPQ) T2=w6()*
  17 Walk6      T2  rl=T1 | T1=m4(ABPQ) T2=g()*
  18 Get        T2 P[3 L=T1 R/R p hashed seq=0 lru R own] rl=T1 | T1=m4(ABPQ) T2=w8(P)*

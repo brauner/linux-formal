@@ -13,11 +13,11 @@ would lose with a weaker one:
 | C | fully ordered, as it is | atomic_long_fetch_andnot_release() |
 | D | atomic_long_fetch_or_acquire() | fully ordered, as it is |
 
-Everything else is as the series has it at 9939985545d4: the relaxed
+Everything else is as the series has it at 92389007fe2d: the relaxed
 get, the release put, the smp_rmb() of retain_dentry() and the one of
-read_seqcount_retry(). Note that 9939985545d4 isn't part of the series
-as it was sent and will be folded into the patch that switches to the
-atomic count so its id will change.
+read_seqcount_retry(). Note that 9939985545d4 and 92389007fe2d aren't
+part of the series as it was sent and will be folded into it so their
+ids will change.
 
 ## The files
 

@@ -22,7 +22,7 @@ C DREF-F2-delete-busy-dput
  * unfreeze plays no part: a decrement that reads the count that the
  * unfreeze wrote isn't the last one (DREF-F2m).
  *
- * Code (fs/dcache.c at 9939985545d4):
+ * Code (fs/dcache.c at 92389007fe2d):
  *    3114   if (d_lock_frozen(dentry) == 1) {
  *    3123   __d_drop(dentry);
  *    3124   d_unlock_frozen(dentry);

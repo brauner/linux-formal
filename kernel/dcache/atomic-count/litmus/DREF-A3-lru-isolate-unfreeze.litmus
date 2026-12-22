@@ -24,7 +24,7 @@ C DREF-A3-lru-isolate-unfreeze
  * the read of the count, which saw it unfrozen, before the read of
  * ->d_flags.
  *
- * Code (fs/dcache.c at 9939985545d4):
+ * Code (fs/dcache.c at 92389007fe2d):
  *    1582   if (d_count_freeze(dentry)) {
  *    1583   d_lru_isolate(lru, dentry);
  *    1584   d_count_unfreeze(dentry);

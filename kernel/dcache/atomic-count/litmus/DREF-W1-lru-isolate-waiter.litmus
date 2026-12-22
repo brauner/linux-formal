@@ -37,7 +37,7 @@ C DREF-W1-lru-isolate-waiter
  * it.  P2's decrement can't land on the frozen count: P2 only gets
  * past dget_not_dead_slowpath() once the count is unfrozen.
  *
- * Code (fs/dcache.c at 9939985545d4):
+ * Code (fs/dcache.c at 92389007fe2d):
  *    1149   if (count & ~D_COUNT_FROZEN) {
  *    1582   if (d_count_freeze(dentry)) {
  *    1583   d_lru_isolate(lru, dentry);

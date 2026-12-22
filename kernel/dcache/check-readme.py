@@ -48,8 +48,8 @@ UNFREEZES = {"mb": "atomic_fetch_andnot(", "rel": "atomic_fetch_andnot_release("
              "rlx": "atomic_fetch_andnot_relaxed("}
 # the columns A, B, C and D of freeze-order/README.md
 PAIRS = (("acq", "rel"), ("rlx", "rel"), ("mb", "rel"), ("acq", "mb"))
-CFG_NAME = re.compile(r"^((fixed|cas|live|prio|sb|full|no|witness|wrap|zone|small)_[a-z0-9_*]+"
-                      r"|mix[0-9*][a-z0-9_*]*|limit)$")
+CFG_NAME = re.compile(r"^((fixed|cas|live|prio|sb|full|no|witness|wrap|zone|small|imb|range)_[a-z0-9_*]+"
+                      r"|mix[0-9c*][a-z0-9_*]*|limit)$")
 problems = []
 
 
@@ -385,7 +385,8 @@ def check_prose(res, lit):
 
 
 # what a layout sets, and what is no protection
-NEUTRAL = {"K1", "K2", "K3", "K4", "Kinds", "START", "BITS", "BaseRefs", "TRACK_HIST", "GET", "NEG_POLICY"}
+NEUTRAL = {"K1", "K2", "K3", "K4", "K5", "K6", "Kinds", "START", "BITS", "BaseRefs", "TRACK_HIST", "GET",
+           "NEG_POLICY"}
 
 
 def constants(model, cfg):
@@ -406,6 +407,10 @@ def check_shared(res):
     known = set()
     for m in MODELS:
         known |= invariants(m, "mix3") | {"Terminates"}
+        # and the properties that only some configurations check
+        for cfg in res[m]:
+            if "INVARIANTS" in open(os.path.join(HERE, m, "tla", cfg + ".cfg")).read():
+                known |= {i for i in invariants(m, cfg) if not i.startswith("No") or i in ("NoBalancedWarn",)}
     for col, m in enumerate(MODELS):
         named = set()
         for cells in table(path, "## Properties shared by the models\n", "Property"):

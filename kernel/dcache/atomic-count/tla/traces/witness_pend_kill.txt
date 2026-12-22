@@ -1,30 +1,30 @@
 Invariant NoPendKill is violated.
 tasks: T1 walk, T2 walk, T3 walk, T4 put
-  1 Initial        cnt=1    dl=-  il=-  HP - --- seq=0         live       T1=next(0) T2=next(0) T3=next(0) T4=next(1)v
-  2 Dispatch    T1 cnt=1    dl=-  il=-  HP - --- seq=0         live       T1=w1(0) T2=next(0) T3=next(0) T4=next(1)v
-  3 Dispatch    T3 cnt=1    dl=-  il=-  HP - --- seq=0         live       T1=w1(0) T2=next(0) T3=w1(0) T4=next(1)v
-  4 Walk1       T1 cnt=1    dl=-  il=-  HP - --- seq=0         live       T1=g(0)* T2=next(0) T3=w1(0) T4=next(1)v
-  5 Dispatch    T4 cnt=1    dl=-  il=-  HP - --- seq=0         live       T1=g(0)* T2=next(0) T3=w1(0) T4=p(1)v
-  6 Walk1       T3 cnt=1    dl=-  il=-  HP - --- seq=0         live       T1=g(0)* T2=next(0) T3=g(0)* T4=p(1)v
-  7 PutDec      T4 cnt=0    dl=-  il=-  HP - --- seq=0         live       T1=g(0)* T2=next(0) T3=g(0)* T4=pf(0)*
-  8 PutFlags    T4 cnt=0    dl=-  il=-  HP - --- seq=0         live       T1=g(0)* T2=next(0) T3=g(0)* T4=ph(0)*
-  9 PutHashed   T4 cnt=0    dl=-  il=-  HP - --- seq=0         live       T1=g(0)* T2=next(0) T3=g(0)* T4=pl(0)*
- 10 PutLocked   T4 cnt=0    dl=T4 il=-  HP - --- seq=0         live       T1=g(0)* T2=next(0) T3=g(0)* T4=pi(0)
- 11 PutIdle     T4 cnt=0    dl=T4 il=-  HP - --- seq=0         live       T1=g(0)* T2=next(0) T3=g(0)* T4=pr(0)
- 12 Get         T1 cnt=1    dl=T4 il=-  HP - --- seq=0         live       T1=w2(1)* T2=next(0) T3=g(0)* T4=pr(0)
- 13 Walk2       T1 cnt=1    dl=T4 il=-  HP - --- seq=0         live       T1=p(1)v T2=next(0) T3=g(0)* T4=pr(0)
- 14 Retain      T4 cnt=1    dl=T4 il=-  HP - --- seq=0         live       T1=p(1)v T2=next(0) T3=g(0)* T4=k1(0)
- 15 Kill1       T4 cnt=-31  dl=T4 il=-  HP - --- seq=0         live       T1=p(1)v T2=next(0) T3=g(0)* T4=ku(0)
- 16 Get         T3 cnt=-30  dl=T4 il=-  HP - --- seq=0         live       T1=p(1)v T2=next(0) T3=gs(0)*+ T4=ku(0)
- 17 PutDec      T1 cnt=-31  dl=T4 il=-  HP - --- seq=0         live       T1=next(0) T2=next(0) T3=gs(0)*+ T4=ku(0)
- 18 KillBusy    T4 cnt=1    dl=-  il=-  HP - --- seq=0         live       T1=next(0) T2=next(0) T3=gs(0)*+ T4=next(0)
- 19 GetSlow     T3 cnt=1    dl=-  il=-  HP - --- seq=0         live       T1=next(0) T2=next(0) T3=w2(1)* T4=next(0)
- 20 Walk2       T3 cnt=1    dl=-  il=-  HP - --- seq=0         live       T1=next(0) T2=next(0) T3=p(1)v T4=next(0)
- 21 PutPeek     T3 cnt=1    dl=-  il=-  HP - --- seq=0         live       T1=next(0) T2=next(0) T3=pq(1)*v T4=next(0)
- 22 PutDecQ     T3 cnt=0    dl=-  il=-  HP - --- seq=0         live       T1=next(0) T2=next(0) T3=ph(0)* T4=next(0)
- 23 PutHashed   T3 cnt=0    dl=-  il=-  HP - --- seq=0         live       T1=next(0) T2=next(0) T3=pl(0)* T4=next(0)
- 24 PutLocked   T3 cnt=0    dl=T3 il=-  HP - --- seq=0         live       T1=next(0) T2=next(0) T3=pi(0) T4=next(0)
- 25 PutIdle     T3 cnt=0    dl=T3 il=-  HP - --- seq=0         live       T1=next(0) T2=next(0) T3=pr(0) T4=next(0)
- 26 Retain      T3 cnt=0    dl=T3 il=-  HP - --- seq=0         live       T1=next(0) T2=next(0) T3=k1(0) T4=next(0)
- 27 Kill1       T3 cnt=-32  dl=T3 il=T3 HP - --- seq=0         live       T1=next(0) T2=next(0) T3=kd(0) T4=next(0)
- 28 KillDead    T3 cnt=-12  dl=T3 il=T3 HP - --- seq=0         live       T1=next(0) T2=next(0) T3=kx(0) T4=next(0)
+  1 Initial        cnt=1    dl=-  il=-  HP - --- seq=0 D       live       T1=next(0) T2=next(0) T3=next(0) T4=next(1)v
+  2 Dispatch    T2 cnt=1    dl=-  il=-  HP - --- seq=0 D       live       T1=next(0) T2=w1(0) T3=next(0) T4=next(1)v
+  3 Dispatch    T1 cnt=1    dl=-  il=-  HP - --- seq=0 D       live       T1=w1(0) T2=w1(0) T3=next(0) T4=next(1)v
+  4 Walk1       T1 cnt=1    dl=-  il=-  HP - --- seq=0 D       live       T1=g(0)* T2=w1(0) T3=next(0) T4=next(1)v
+  5 Walk1       T2 cnt=1    dl=-  il=-  HP - --- seq=0 D       live       T1=g(0)* T2=g(0)* T3=next(0) T4=next(1)v
+  6 Dispatch    T4 cnt=1    dl=-  il=-  HP - --- seq=0 D       live       T1=g(0)* T2=g(0)* T3=next(0) T4=p(1)v
+  7 PutPeek     T4 cnt=1    dl=-  il=-  HP - --- seq=0 D       live       T1=g(0)* T2=g(0)* T3=next(0) T4=pq(1)*v
+  8 PutDecQ     T4 cnt=0    dl=-  il=-  HP - --- seq=0 D       live       T1=g(0)* T2=g(0)* T3=next(0) T4=ph(0)*
+  9 PutHashed   T4 cnt=0    dl=-  il=-  HP - --- seq=0 D       live       T1=g(0)* T2=g(0)* T3=next(0) T4=pl(0)*
+ 10 PutLocked   T4 cnt=0    dl=T4 il=-  HP - --- seq=0 D       live       T1=g(0)* T2=g(0)* T3=next(0) T4=pi(0)
+ 11 PutIdle     T4 cnt=0    dl=T4 il=-  HP - --- seq=0 D       live       T1=g(0)* T2=g(0)* T3=next(0) T4=pr(0)
+ 12 Get         T1 cnt=1    dl=T4 il=-  HP - --- seq=0 D       live       T1=w2(1)* T2=g(0)* T3=next(0) T4=pr(0)
+ 13 Walk2       T1 cnt=1    dl=T4 il=-  HP - --- seq=0 D       live       T1=p(1)v T2=g(0)* T3=next(0) T4=pr(0)
+ 14 Retain      T4 cnt=1    dl=T4 il=-  HP - --- seq=0 D       live       T1=p(1)v T2=g(0)* T3=next(0) T4=k1(0)
+ 15 Kill1       T4 cnt=-31  dl=T4 il=-  HP - --- seq=0 D       live       T1=p(1)v T2=g(0)* T3=next(0) T4=ku(0)
+ 16 Get         T2 cnt=-30  dl=T4 il=-  HP - --- seq=0 D       live       T1=p(1)v T2=gs(0)*+ T3=next(0) T4=ku(0)
+ 17 PutDec      T1 cnt=-31  dl=T4 il=-  HP - --- seq=0 D       live       T1=next(0) T2=gs(0)*+ T3=next(0) T4=ku(0)
+ 18 KillBusy    T4 cnt=1    dl=-  il=-  HP - --- seq=0 D       live       T1=next(0) T2=gs(0)*+ T3=next(0) T4=next(0)
+ 19 GetSlow     T2 cnt=1    dl=-  il=-  HP - --- seq=0 D       live       T1=next(0) T2=w2(1)* T3=next(0) T4=next(0)
+ 20 Walk2       T2 cnt=1    dl=-  il=-  HP - --- seq=0 D       live       T1=next(0) T2=p(1)v T3=next(0) T4=next(0)
+ 21 PutPeek     T2 cnt=1    dl=-  il=-  HP - --- seq=0 D       live       T1=next(0) T2=pq(1)*v T3=next(0) T4=next(0)
+ 22 PutDecQ     T2 cnt=0    dl=-  il=-  HP - --- seq=0 D       live       T1=next(0) T2=ph(0)* T3=next(0) T4=next(0)
+ 23 PutHashed   T2 cnt=0    dl=-  il=-  HP - --- seq=0 D       live       T1=next(0) T2=pl(0)* T3=next(0) T4=next(0)
+ 24 PutLocked   T2 cnt=0    dl=T2 il=-  HP - --- seq=0 D       live       T1=next(0) T2=pi(0) T3=next(0) T4=next(0)
+ 25 PutIdle     T2 cnt=0    dl=T2 il=-  HP - --- seq=0 D       live       T1=next(0) T2=pr(0) T3=next(0) T4=next(0)
+ 26 Retain      T2 cnt=0    dl=T2 il=-  HP - --- seq=0 D       live       T1=next(0) T2=k1(0) T3=next(0) T4=next(0)
+ 27 Kill1       T2 cnt=-32  dl=T2 il=T2 HP - --- seq=0 D       live       T1=next(0) T2=kd(0) T3=next(0) T4=next(0)
+ 28 KillDead    T2 cnt=-12  dl=T2 il=T2 HP - --- seq=0 D       live       T1=next(0) T2=kx(0) T3=next(0) T4=next(0)

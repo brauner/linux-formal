@@ -1,0 +1,16 @@
+Invariant ImbRestored is violated.
+tasks: T1 xput, T2 fuse
+  1 Initial        cnt=0    dl=-  il=-  HP lru R-- seq=0 T     live       T1=next(0) T2=next(0)
+  2 Dispatch    T1 cnt=0    dl=-  il=-  HP lru R-- seq=0 T     live       T1=p(0) T2=next(0)
+  3 Dispatch    T2 cnt=0    dl=-  il=-  HP lru R-- seq=0 T     live       T1=p(0) T2=f1(0)
+  4 Fuse1       T2 cnt=0    dl=-  il=-  HP lru R-- seq=0 T tl=T2 live       T1=p(0) T2=f2(0)*
+  5 Fuse2       T2 cnt=0    dl=-  il=-  HP lru R-- seq=0 tl=T2 live       T1=p(0) T2=f3(0)*
+  6 Fuse3       T2 cnt=0    dl=T2 il=-  HP lru R-- seq=0 tl=T2 live       T1=p(0) T2=f4(0)*
+  7 Fuse4       T2 cnt=-32  dl=T2 il=-  HP lru R-- seq=0 tl=T2 live       T1=p(0) T2=f5(0)*
+  8 PutDec      T1 cnt=31   dl=T2 il=-  HP lru R-- seq=0 tl=T2 live       T1=next(0)! T2=f5(0)*  bad={"imb"}
+  9 Dispatch    T1 cnt=31   dl=T2 il=-  HP lru R-- seq=0 tl=T2 live       T1=done(0)! T2=f5(0)*  bad={"imb"}
+ 10 Fuse5       T2 cnt=31   dl=T2 il=-  HP lru R-- seq=0 D tl=T2 live       T1=done(0)! T2=f6(0)*  bad={"imb"}
+ 11 Fuse6       T2 cnt=31   dl=T2 il=-  HP lru R-- seq=0 D tl=T2 live       T1=done(0)! T2=f7(0)*  bad={"imb"}
+ 12 Fuse7       T2 cnt=31   dl=-  il=-  HP lru R-- seq=0 D tl=T2 live       T1=done(0)! T2=f8(0)*  bad={"imb", "warn_unfreeze"}
+ 13 Fuse8       T2 cnt=31   dl=-  il=-  HP lru R-- seq=0 D     live       T1=done(0)! T2=next(0)  bad={"imb", "warn_unfreeze"}
+ 14 Dispatch    T2 cnt=31   dl=-  il=-  HP lru R-- seq=0 D     live       T1=done(0)! T2=done(0)  bad={"imb", "warn_unfreeze"}

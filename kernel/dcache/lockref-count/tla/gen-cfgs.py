@@ -111,10 +111,21 @@ LIVE = ["walk_kill", "stash_kill", "alias_dance", "delete", "afs", "lru", "lru_w
 SBL = ["walk_collect", "lru", "lru_two", "walk_kill", "list_kill", "prune", "kill_race", "discard_put"]
 
 # name: (layout, constants that differ, invariants, properties, expectation, the invariant that fails)
+# a dput() for a reference that nobody holds (xput), and who it meets (not
+# shared: ../../atomic-count/tla/gen-cfgs.py has its own, with the freezers)
+IMB = {
+    "xput_lru":     (["xput", "shrink"], ["cached", "cold"]),
+    "xput_walk":    (["xput", "walk"], ["cached"]),
+    "xput_lookup":  (["xput", "lookup"], ["cached"]),
+    "xput_walk_kill": (["xput", "walk", "collect"], ["cached", "cold"]),
+    "xput_dead":    (["xput", "put"], ["nocache"]),
+    "xput_put":     (["xput", "put"], ["cached"]),
+    "put2_lru":     (["put2", "shrink"], ["cached"]),
+}
 CONFIGS = {}
 
 def add(name, layout, over, invs, props=(), expect="pass"):
-    kinds, inits, *pool = {**LAYOUTS, **OFF_LAYOUTS, **MIXES}[layout]
+    kinds, inits, *pool = {**LAYOUTS, **OFF_LAYOUTS, **MIXES, **IMB}[layout]
     CONFIGS[name] = (kinds, inits, pool[0] if pool else [], dict(over), list(invs), list(props), expect)
 
 for l in LAYOUTS:
@@ -229,8 +240,29 @@ WITNESSES = {
 for name, (l, inv) in WITNESSES.items():
     add(name, l, {"TRACK_HIST": "TRUE"}, [inv], (), "violation")
 
+# ---- a dput() for a reference that nobody holds ----
+# lockref_put_return() refuses a count that isn't above zero, and
+# fast_dput() then takes ->d_lock, warns and leaves the count alone.  So
+# the count is never off.  What is left is the time between the cmpxchg
+# that was refused and the lock: a reference that another task takes then is
+# dropped without a warning, as if the dput() had been his
+IMBCOUNT = ["TypeOK", "ModelOK", "NoUAF", "NoRefOnDead", "KillOnce", "FailUnhashed", "RetainAlive",
+            "DeadFreed", "FreedDead", "ImbWarned", "ImbRestored", "HeldCounted", "NoBalancedWarn"]
+IMBLISTS = ["NotLost", "Reaped", "ListsEmpty"]
+AT = lambda a: {"XPUT_AT": f'"{a}"'}
+add("imb_lru", "xput_lru", AT("idle"), IMBCOUNT + IMBLISTS)
+add("imb_lru_twice", "put2_lru", AT("idle"), IMBCOUNT + IMBLISTS)
+add("imb_dead", "xput_dead", AT("dead"), IMBCOUNT + IMBLISTS)
+no("imb_c_walk", "xput_walk", AT("idle"), "HeldCounted")
+no("imb_c_lookup", "xput_lookup", AT("idle"), "HeldCounted")
+no("imb_c_kill", "xput_walk_kill", AT("idle"), "NoRefOnDead")
+no("imb_d_walk", "xput_walk", AT("idle"), "NoBalancedWarn")
+add("imb_d_count", "xput_walk", AT("idle"), ["ImbRestored", "ImbWarned"])
+no("imb_theft", "xput_put", {"THEFT": "TRUE"}, "HeldCounted")
+
 DEFAULTS = {"Kinds": "{}", "BITS": 6, "BaseRefs": 0, "NEG_POLICY": "FALSE",
-            "NORCU_ALIAS": '"locked"', **{f: "TRUE" for f in FIXES}, "GET_ORDER": '"rmb"', "PUT_ORDER": '"rmb"', "PRIO": '"none"', "SB": "FALSE",
+            "NORCU_ALIAS": '"locked"', **{f: "TRUE" for f in FIXES}, "GET_ORDER": '"rmb"', "PUT_ORDER": '"rmb"',
+            "XPUT_AT": '"any"', "THEFT": "FALSE", "PRIO": '"none"', "SB": "FALSE",
             "TRACK_HIST": "FALSE"}
 
 def tla_set(xs):
@@ -248,7 +280,7 @@ for name, (kinds, inits, pool, over, invs, props, expect) in CONFIGS.items():
         lines.append(f"\\* violated: {(invs or props)[0]}")
     spec = "PrioSpec" if c["PRIO"] != '"none"' else "FairSpec" if props else "Spec"
     lines += [f"SPECIFICATION {spec}", "CONSTANTS"]
-    for i in range(4):
+    for i in range(6):
         lines.append(f'  K{i + 1} = "{kinds[i] if i < len(kinds) else "none"}"')
     lines.append(f"  START = {tla_set(inits)}")
     for k, v in c.items():

@@ -19,13 +19,13 @@ of the series had a loop around atomic_long_try_cmpxchg_relaxed() in
 dget_not_dead(). The tests of group K and U keep it as a second shape of
 the get (K2, U4).
 
-Tree: the series at 9939985545d4. Thirty-four tests quote the code they
+Tree: the series at 92389007fe2d. Thirty-four tests quote the code they
 encode with the line numbers of that commit, and `check-quotes.py`
 compares the quoted lines with the tree. `S1`, `S2`, `A4m` and `U6m` are
 code as it is without the series and quote it at 64d0b2eb8742. The other
 tests are variants and name the test they vary. Note that 9939985545d4
-isn't part of the series as it was sent and will be folded into the
-patch that switches to the atomic count so its id will change.
+and 92389007fe2d aren't part of the series as it was sent and will be
+folded into it so their ids will change.
 
 ## Running
 

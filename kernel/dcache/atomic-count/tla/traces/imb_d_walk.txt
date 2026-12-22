@@ -1,0 +1,11 @@
+Invariant NoBalancedWarn is violated.
+tasks: T1 xput, T2 walk
+  1 Initial        cnt=0    dl=-  il=-  HP lru R-- seq=0       live       T1=next(0) T2=next(0)
+  2 Dispatch    T1 cnt=0    dl=-  il=-  HP lru R-- seq=0       live       T1=p(0) T2=next(0)
+  3 PutDec      T1 cnt=-1   dl=-  il=-  HP lru R-- seq=0       live       T1=pw(0)*! T2=next(0)  bad={"imb"}
+  4 Dispatch    T2 cnt=-1   dl=-  il=-  HP lru R-- seq=0       live       T1=pw(0)*! T2=w1(0)  bad={"imb"}
+  5 Walk1       T2 cnt=-1   dl=-  il=-  HP lru R-- seq=0       live       T1=pw(0)*! T2=g(0)*  bad={"imb"}
+  6 Get         T2 cnt=0    dl=-  il=-  HP lru R-- seq=0       live       T1=pw(0)*! T2=w2(1)*  bad={"imb"}
+  7 Walk2       T2 cnt=0    dl=-  il=-  HP lru R-- seq=0       live       T1=pw(0)*! T2=p(1)v  bad={"imb"}
+  8 PutDec      T2 cnt=-1   dl=-  il=-  HP lru R-- seq=0       live       T1=pw(0)*! T2=pw(0)*  bad={"imb"}
+  9 PutWarn     T2 cnt=0    dl=-  il=-  HP lru R-- seq=0       live       T1=pw(0)*! T2=next(0)  bad={"imb", "warn_put", "warn_balanced"}

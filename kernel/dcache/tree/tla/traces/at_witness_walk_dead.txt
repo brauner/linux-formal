@@ -7,18 +7,18 @@ tasks: T1 pa, T2 wpa
   5 PutLocked  T1  | T1=k1() T2=w0()
   6 Kill1      T1 A[0F L=T1 P/P a hashed seq=0 lru R own] | T1=k2() T2=w0()
   7 Walk0      T2  | T1=k2() T2=w1()*
-  8 Walk1      T2  | T1=k2() T2=w2()*
-  9 Walk2      T2  | T1=k2() T2=w3()*
- 10 Walk3      T2  | T1=k2() T2=w4()*
- 11 Kill2      T1  | T1=k3() T2=w4()*
+  8 Kill2      T1  | T1=k3() T2=w1()*
+  9 Walk1      T2  | T1=k3() T2=w2()*
+ 10 Walk2      T2  | T1=k3() T2=w3()*
+ 11 Walk3      T2  | T1=k3() T2=w4()*
  12 Walk4      T2  | T1=k3() T2=w6()*
- 13 Kill3      T1 A[DEAD L=T1 P/P a unhashed seq=2 - R own] | T1=k4() T2=w6()*
- 14 Walk6      T2  | T1=k4() T2=g()*
- 15 Get        T2 P[2 R/R p hashed seq=0 lru R own] | T1=k4() T2=w8(P)*
- 16 Kill4      T1 A[DEAD P/P a unhashed seq=4 - R neg] | T1=k5() T2=w8(P)*
- 17 Walk8      T2  | T1=k5() T2=g(P)*
- 18 Get        T2  | T1=k5() T2=gs(P)*
- 19 GetSlow    T2  | T1=k5() T2=gl(P)*
+ 13 Walk6      T2  | T1=k3() T2=g()*
+ 14 Get        T2 P[2 R/R p hashed seq=0 lru R own] | T1=k3() T2=w8(P)*
+ 15 Kill3      T1 A[DEAD L=T1 P/P a unhashed seq=2 - R own] | T1=k4() T2=w8(P)*
+ 16 Walk8      T2  | T1=k4() T2=g(P)*
+ 17 Get        T2  | T1=k4() T2=gs(P)*
+ 18 GetSlow    T2  | T1=k4() T2=gl(P)*
+ 19 Kill4      T1 A[DEAD P/P a unhashed seq=4 - R neg] | T1=k5() T2=gl(P)*
  20 GetLock    T2 A[DEAD L=T2 P/P a unhashed seq=4 - R neg] | T1=k5() T2=gk(P)*
  21 GetLocked  T2 A[DEAD P/P a unhashed seq=4 - R neg] | T1=k5() T2=wb(P)*
  22 WalkOut    T2  | T1=k5() T2=dp(P)

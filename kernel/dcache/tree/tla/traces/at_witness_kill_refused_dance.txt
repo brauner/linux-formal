@@ -1,9 +1,9 @@
 Invariant NoKillRefused is violated.
 tasks: T1 sp, T2 ra
   1 Initial       A[0 P/P a hashed seq=0 lru I] B[1 Q/Q b unhashed seq=0 - R neg] C[0 R/R c hashed seq=0 lru R own] P[1 R/R p hashed seq=0 lru R own] Q[2 R/R q hashed seq=0 lru R own] R[2 R/- / unhashed seq=0 - own] | T1=sp0(BQ) T2=s1()
-  2 Splice0    T1  ilock=T1 | T1=sp1(BQ) T2=s1()
-  3 Splice1    T1  ilock=T1 | T1=g(BQ) T2=s1()
-  4 Lru1       T2 A[0 L=T2 P/P a hashed seq=0 lru I] ilock=T1 | T1=g(BQ) T2=s2()
+  2 Lru1       T2 A[0 L=T2 P/P a hashed seq=0 lru I] | T1=sp0(BQ) T2=s2()
+  3 Splice0    T1  ilock=T1 | T1=sp1(BQ) T2=s2()
+  4 Splice1    T1  ilock=T1 | T1=g(BQ) T2=s2()
   5 Lru2       T2  ilock=T1 | T1=g(BQ) T2=s4()
   6 Get        T1 A[1 L=T2 P/P a hashed seq=0 lru I] ilock=T1 | T1=sp2(ABQ) T2=s4()
   7 Lru4       T2 A[1 P/P a hashed seq=0 shrink:T2 I] ilock=T1 | T1=sp2(ABQ) T2=s5()

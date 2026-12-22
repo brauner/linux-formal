@@ -21,7 +21,7 @@ C DREF-R2-dontcache-dput
  * the decrement orders the store before it, as the lockref did with the
  * word.  With a relaxed decrement it can happen (DREF-R2x).
  *
- * Code (fs/dcache.c at 9939985545d4):
+ * Code (fs/dcache.c at 92389007fe2d):
  *    1113   de->d_flags |= DCACHE_DONTCACHE;
  *    1201   count = atomic_long_dec_return_release(&dentry->__d_count);
  *    1066   smp_rmb();

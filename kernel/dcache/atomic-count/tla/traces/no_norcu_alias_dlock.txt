@@ -8,11 +8,11 @@ tasks: T1 put, T2 alias
   6 NorcuLock   T2 cnt=1    dl=T2 il=T2 -P - --- seq=0         live       T1=pq(1)*v T2=n2(0)
   7 NorcuLook   T2 cnt=1    dl=T2 il=T2 -P - --- seq=0         live       T1=pq(1)*v T2=n3(0)
   8 PutDecQ     T1 cnt=0    dl=T2 il=T2 -P - --- seq=0         live       T1=ph(0)* T2=n3(0)
-  9 NorcuInc    T2 cnt=1    dl=-  il=T2 -P - --- seq=0         live       T1=ph(0)* T2=i3(1)
- 10 Alias3      T2 cnt=1    dl=-  il=-  -P - --- seq=0         live       T1=ph(0)* T2=p(1)v
- 11 PutHashed   T1 cnt=1    dl=-  il=-  -P - --- seq=0         live       T1=pl(0)* T2=p(1)v
- 12 PutLocked   T1 cnt=1    dl=T1 il=-  -P - --- seq=0         live       T1=pi(0) T2=p(1)v
- 13 PutDec      T2 cnt=0    dl=T1 il=-  -P - --- seq=0         live       T1=pi(0) T2=pf(0)*
+  9 PutHashed   T1 cnt=0    dl=T2 il=T2 -P - --- seq=0         live       T1=pl(0)* T2=n3(0)
+ 10 NorcuInc    T2 cnt=1    dl=-  il=T2 -P - --- seq=0         live       T1=pl(0)* T2=i3(1)
+ 11 Alias3      T2 cnt=1    dl=-  il=-  -P - --- seq=0         live       T1=pl(0)* T2=p(1)v
+ 12 PutDec      T2 cnt=0    dl=-  il=-  -P - --- seq=0         live       T1=pl(0)* T2=pf(0)*
+ 13 PutLocked   T1 cnt=0    dl=T1 il=-  -P - --- seq=0         live       T1=pi(0) T2=pf(0)*
  14 PutIdle     T1 cnt=0    dl=T1 il=-  -P - --- seq=0         live       T1=pr(0) T2=pf(0)*
  15 Retain      T1 cnt=0    dl=T1 il=-  -P - --- seq=0         live       T1=k1(0) T2=pf(0)*
  16 Kill1       T1 cnt=-32  dl=T1 il=T1 -P - --- seq=0         live       T1=kd(0) T2=pf(0)*

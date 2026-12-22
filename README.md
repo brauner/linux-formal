@@ -86,7 +86,7 @@ The dcache, [`kernel/dcache/`](kernel/dcache/):
 | Model | What it models | Methods | Status |
 |---|---|---|---|
 | [`lockref-count/`](kernel/dcache/lockref-count/) | the reference count of a dentry in a lockref next to d_lock, with every way a reference is taken and dropped, the kill, the LRU and the shrink lists, d_delete(), afs_unlink(), the alias list and DCACHE_NORCU; and the count that wraps | TLA+ | mainline, at 64d0b2eb8742 |
-| [`atomic-count/`](kernel/dcache/atomic-count/) | the same with the count as an atomic_long_t and a bit that freezes it, over the same world and with the same properties, and the ordering its lockless users need | TLA+, LKMM litmus | proposed |
+| [`atomic-count/`](kernel/dcache/atomic-count/) | the same with the count as an atomic_long_t and a bit that freezes it, over the same world and with the same properties, the ten functions that freeze it, a dput() for a reference that nobody holds, and the ordering its lockless users need | TLA+, LKMM litmus | proposed |
 | [`tree/`](kernel/dcache/tree/) | both counts in a tree of dentries: rename and d_splice_alias() next to the path walk, dget_parent(), the lookups, dput() with the kill going up through the parents, and the LRU walk | TLA+ | proposed |
 
 libfs, [`kernel/libfs/`](kernel/libfs/):

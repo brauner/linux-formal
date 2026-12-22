@@ -1,5 +1,5 @@
 # codemap.tsv: the C code behind each step and operator of the model, see README.md (The code map).
-# atomic: 9939985545d4
+# atomic: 92389007fe2d
 # lockref: 64d0b2eb8742
 step	model	file	function	part	lines	hash
 Init	atomic	-	-	the dentries at the start (Lays, De0) and who holds what	-	-
@@ -18,7 +18,7 @@ Cnt	atomic	include/linux/dcache.h	d_count		438-447	5096ede7a55b43d2
 Keep	atomic	fs/dcache.c	retain_dentry	d_unhashed() and DCACHE_DONTCACHE	1071-1086	13a1be0957ea45f2
 Retained	atomic	fs/dcache.c	retain_dentry	d_lru_add() or DCACHE_REFERENCED	1094-1103	13a1be0957ea45f2
 InMove	atomic	-	-	->d_lock of the dentry is held by __d_move()	-	-
-Get	atomic	include/linux/dcache.h	dget_not_dead	atomic_long_add_negative_relaxed(1)	635-636	c7f992ff8d06efea
+Get	atomic	include/linux/dcache.h	dget_not_dead	atomic_long_add_negative_relaxed(1)	632-633	c7f992ff8d06efea
 GetSlow	atomic	fs/dcache.c	dget_not_dead_slowpath	unfrozen in the meantime	515-516	087c05cda259403e
 GetLock	atomic	fs/dcache.c	dget_not_dead_slowpath	spin_lock()	518-518	087c05cda259403e
 GetLocked	atomic	fs/dcache.c	dget_not_dead_slowpath	the count with the lock held, spin_unlock()	519-537	087c05cda259403e
@@ -70,13 +70,13 @@ MoveUnlock	atomic	fs/dcache.c	d_exchange	write_sequnlock(&rename_lock)	3680-3680
 Splice0	atomic	fs/dcache.c	d_splice_alias_ops	spin_lock(&inode->i_lock)	3757-3757	9b780624b543b249
 Splice1	atomic	fs/dcache.c	d_splice_alias_ops	__d_find_dir_alias()	3759-3759	9b780624b543b249
 Splice1	atomic	fs/dcache.c	__d_find_dir_alias		1399-1409	c04f41a55595d4ad
-Splice1	atomic	include/linux/dcache.h	dget_alias_ilocked		641-658	0fd61962e9ea8b6c
+Splice1	atomic	include/linux/dcache.h	dget_alias_ilocked		638-655	0fd61962e9ea8b6c
 SpliceFail	atomic	fs/dcache.c	__d_find_dir_alias	dget_alias_ilocked() failed	1406-1407	c04f41a55595d4ad
 Splice2	atomic	fs/dcache.c	d_splice_alias_ops	spin_unlock(&inode->i_lock)	3762-3762	9b780624b543b249
 Splice3	atomic	fs/dcache.c	d_splice_alias_ops	write_seqlock(&rename_lock)	3763-3763	9b780624b543b249
 Splice4	atomic	fs/dcache.c	d_splice_alias_ops	dget(new->d_parent)	3774-3775	9b780624b543b249
 Splice4	atomic	fs/dcache.c	d_splice_alias_ops	a root is moved as it is	3790-3790	9b780624b543b249
-Splice4	atomic	include/linux/dcache.h	dget		598-603	d60c187e9662a81d
+Splice4	atomic	include/linux/dcache.h	dget		595-600	d60c187e9662a81d
 Splice5	atomic	fs/dcache.c	d_splice_alias_ops		3776-3776	9b780624b543b249
 Splice5	atomic	fs/dcache.c	__d_unalias		3712-3743	8a9c4da86cfd9e61
 Splice7	atomic	fs/dcache.c	d_splice_alias_ops	write_sequnlock(), dput(new) after an error, dput(old_parent)	3777-3782	9b780624b543b249

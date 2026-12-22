@@ -1,0 +1,12 @@
+Invariant BlockHolds is violated.
+tasks: T1 reval, T2 cifs
+  1 Initial        cnt=1    dl=-  il=-  HP lru R-- seq=0       live       T1=next(0) T2=next(1)v
+  2 Dispatch    T1 cnt=1    dl=-  il=-  HP lru R-- seq=0       live       T1=w1(0) T2=next(1)v
+  3 Walk1       T1 cnt=1    dl=-  il=-  HP lru R-- seq=0       live       T1=g(0)* T2=next(1)v
+  4 Dispatch    T2 cnt=1    dl=-  il=-  HP lru R-- seq=0       live       T1=g(0)* T2=cf2(1)v
+  5 Cifs2       T2 cnt=1    dl=T2 il=-  HP lru R-- seq=0       live       T1=g(0)* T2=cf3(1)v
+  6 Cifs3       T2 cnt=-31  dl=T2 il=-  HP lru R-- seq=0 U     live       T1=g(0)* T2=cf4(1)v
+  7 Cifs4       T2 cnt=1    dl=-  il=-  HP lru R-- seq=0 U     live       T1=g(0)* T2=cf5(1)v
+  8 Get         T1 cnt=2    dl=-  il=-  HP lru R-- seq=0 U     live       T1=w2(1)* T2=cf5(1)v
+  9 Walk2       T1 cnt=2    dl=-  il=-  HP lru R-- seq=0 U     live       T1=rv2(1)v T2=cf5(1)v
+ 10 RevalWait   T1 cnt=2    dl=-  il=-  HP lru R-- seq=0 U     live       T1=rv3(1)v T2=cf5(1)v

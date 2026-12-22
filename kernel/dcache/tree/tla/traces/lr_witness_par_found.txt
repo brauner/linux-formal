@@ -19,8 +19,8 @@ tasks: T1 sp, T2 aqb
  17 Move11     T1  rl=T1 | T1=m12(ABPQ) T2=p1(Q)
  18 Move12     T1 A[1 L=T1 Q/Q b hashed seq=2 lru R I] B[1 L=T1 Q/Q b unhashed seq=2 - R neg] rl=T1 | T1=m13(ABPQ) T2=p1(Q)
  19 Par1       T2  rl=T1 | T1=m13(ABPQ) T2=p2(Q)*
- 20 Move13     T1 A[1 Q/Q b hashed seq=2 lru R I] B[1 Q/Q b unhashed seq=2 - R neg] P[1 R/R p hashed seq=0 lru R own] Q[3 R/R q hashed seq=0 lru R own] rl=T1 | T1=sp7(ABPQ) T2=p2(Q)*
- 21 Par2       T2  rl=T1 | T1=sp7(ABPQ) T2=p3(Q)*
+ 20 Par2       T2  rl=T1 | T1=m13(ABPQ) T2=p3(Q)*
+ 21 Move13     T1 A[1 Q/Q b hashed seq=2 lru R I] B[1 Q/Q b unhashed seq=2 - R neg] P[1 R/R p hashed seq=0 lru R own] Q[3 R/R q hashed seq=0 lru R own] rl=T1 | T1=sp7(ABPQ) T2=p3(Q)*
  22 Par3       T2  rl=T1 | T1=sp7(ABPQ) T2=g(Q)*
  23 Get        T2 A[2 Q/Q b hashed seq=2 lru R I] rl=T1 | T1=sp7(ABPQ) T2=p4(AQ)*
  24 Par4       T2  rl=T1 | T1=sp7(ABPQ) T2=dp(AQ)

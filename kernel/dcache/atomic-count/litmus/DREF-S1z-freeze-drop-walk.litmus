@@ -21,7 +21,7 @@ C DREF-S1z-freeze-drop-walk
  * the unfreeze, before the store that unfreezes the count (DREF-S1zm is
  * with a relaxed unfreeze).  The ordering of the freeze plays no part.
  *
- * Code (fs/afs/dir.c at 9939985545d4):
+ * Code (fs/afs/dir.c at 92389007fe2d):
  *    2162   count = d_lock_frozen(new_dentry);
  *    2164   __d_drop(new_dentry);
  *    2167   d_unlock_frozen(new_dentry);

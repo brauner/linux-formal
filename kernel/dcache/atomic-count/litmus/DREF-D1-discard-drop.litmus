@@ -33,7 +33,7 @@ C DREF-D1-discard-drop
  * flags: 1 is DCACHE_LRU_LIST, 2 is DCACHE_REFERENCED, 4 is
  * DCACHE_PERSISTENT.
  *
- * Code (fs/dcache.c at 9939985545d4):
+ * Code (fs/dcache.c at 92389007fe2d):
  *     724   dentry->d_hash.pprev = NULL;
  *     725   write_seqcount_invalidate(&dentry->d_seq);
  *    1290   dentry->d_flags &= ~DCACHE_PERSISTENT;

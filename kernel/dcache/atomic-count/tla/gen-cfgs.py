@@ -18,7 +18,8 @@ FIXES = ["FIX_KILL_RECHECK", "FIX_FREEZE_DEAD", "FIX_UNLINK_DEAD", "FIX_LRU_FREE
          "FIX_DEAD_RESET", "FIX_PUT_FROZEN", "FIX_PUT_IDLE", "FIX_UNFREEZE_ATOMIC",
          "FIX_FREE_LIST", "FIX_LOOKUP_HASHED", "FIX_RETAIN_LRU", "FIX_WALK_SEQ",
          "FIX_KILL_BRIDGE", "FIX_VICTIM_RCU", "FIX_PUT_GUARD", "FIX_PUT_BRIDGE", "FIX_NORCU_CALLERS",
-         "FIX_ILOCK_CALLERS", "FIX_DISCARD_CLEAN"]
+         "FIX_ILOCK_CALLERS", "FIX_DISCARD_CLEAN", "FIX_AFSMV_FREEZE", "FIX_NFS_FREEZE",
+         "FIX_OVL_FREEZE", "FIX_CIFS_FREEZE", "FIX_FUSE_FREEZE"]
 SAFETY = ["TypeOK", "ModelOK", "NoUAF", "NoRefOnDead", "KillOnce", "Ledger", "SoleUser",
           "PositiveStays", "WalkSees", "AliasGet", "FailUnhashed", "RetainAlive", "NotLost", "Reaped",
           "ListsEmpty",
@@ -115,11 +116,77 @@ LIVE = ["walk_kill", "stash_kill", "alias_dance", "delete", "afs", "lru", "lru_w
         "parallel_loop", "discard_put"]
 SBL = ["walk_collect", "lru", "lru_two", "walk_kill", "list_kill", "prune", "kill_race", "discard_put"]
 
+# what only this model has (not shared): the other callers of d_lock_frozen()
+# as tasks, the lookups that wait for their flag, a dput() for a reference
+# that nobody holds, and scenes of five and six tasks
+XLAYOUTS = {
+    # afs_rename() of its target against a walk, and with another holder
+    "afsmv":        (["walk", "afsmv"], ["cached"]),
+    "afsmv_put":    (["put", "afsmv", "walk"], ["cached"]),
+    # nfs_unlink() and nfs_rename() against a lookup that revalidates: one
+    # that leaves RCU mode, one that comes through __d_lookup()
+    "nfsul":        (["reval", "nfsul"], ["cached"]),
+    "nfsul_look":   (["lreval", "nfsul"], ["cached"]),
+    "nfsul_put":    (["put", "nfsul", "reval"], ["cached"]),
+    "nfsmv":        (["reval", "nfsmv"], ["cached"]),
+    # ovl_lookup_positive_unlocked() of a negative dentry against a walk,
+    # and against another one of its kind
+    "ovl":          (["ovl", "walk"], ["negative"]),
+    "ovl_two":      (["ovl", "ovl", "walk"], ["negative"]),
+    # __cifs_unlink() against the same lookups
+    "cifs":         (["reval", "cifs"], ["cached"]),
+    "cifs_look":    (["lreval", "cifs"], ["cached"]),
+    "cifs_put":     (["put", "cifs", "reval"], ["cached"]),
+    # fuse_dentry_tree_work() against the last dput(), against a walk,
+    # against a holder and a walk whose get waits, against a kill, and
+    # against the LRU walk, the other freezer that holds no reference
+    "fuse_put":     (["put", "fuse"], ["fuse"]),
+    "fuse_walk":    (["walk", "fuse"], ["fuse", "fusecold"]),
+    "fuse_two":     (["put", "walk", "fuse"], ["fuse"]),
+    "fuse_kill":    (["fuse", "collect", "walk"], ["fuse", "fusecold"]),
+    "fuse_lru":     (["fuse", "shrink", "walk"], ["fusecold"]),
+    # five: two freezers that hold no reference, a get that waits, two holders
+    "five_freezers": (["shrink", "collect", "walk", "put", "put"], ["cached", "cold"]),
+    # five: d_delete(), the LRU walk, a walk and two holders
+    "five_delete":  (["del", "shrink", "walk", "put", "put"], ["cached"]),
+    # five: fuse's work, the LRU walk, a walk and two holders
+    "five_fuse":    (["fuse", "shrink", "walk", "put", "put"], ["fuse", "fusecold"]),
+    # six: the first of the five with a second walk
+    "six_freezers": (["shrink", "collect", "walk", "walk", "put", "put"], ["cached"]),
+}
+XALL = ["afsmv", "nfsul", "nfsmv", "ovl", "cifs", "fuse", "reval", "lreval"]
+XSTARTS = STARTS + ["fuse", "fusecold"]
+XMIXES = {
+    # every mix of two of all kinds, and of three with one of the new kinds
+    "mixc2":        (["any", "any"], XSTARTS, ALL + XALL),
+    **{f"mixc3_{k}": ([k, "any", "any"], XSTARTS, ALL + XALL) for k in XALL},
+    # five of four kinds
+    "mix5":         (["any", "any", "any", "any", "any"], ["cached", "cold"], ["walk", "put", "shrink", "collect"]),
+}
+# four gets and a kill: with six bits the dead zone has room for three gets
+# that find the count dead, as the real one has for 2^60
+WIDE = {"five_gets": (["walk", "walk", "walk", "walk", "collect"], ["cold"])}
+# a dput() for a reference that nobody holds (xput), or a second dput() of
+# a holder (put2), and who it meets
+IMB = {
+    "xput_fuse":    (["xput", "fuse"], ["fuse"]),
+    "put2_lru":     (["put2", "shrink"], ["cached"]),
+    "xput_fuse_lookup": (["xput", "fuse", "lookup"], ["fuse"]),
+    "xput_fuse_walk": (["xput", "fuse", "walk"], ["fuse"]),
+    "xput_walk":    (["xput", "walk"], ["cached"]),
+    "xput_lookup":  (["xput", "lookup"], ["cached"]),
+    "xput_walk_kill": (["xput", "walk", "collect"], ["cached", "cold"]),
+    "xput_lookup_kill": (["xput", "lookup", "collect"], ["cached"]),
+    "xput_dead":    (["xput", "put"], ["nocache"]),
+    "xput_put":     (["xput", "put"], ["cached"]),
+    "xmix2":        (["xput", "any"], XSTARTS, ALL + XALL),
+}
+
 # name: (layout, constants that differ, invariants, properties, expectation, the invariant that fails)
 CONFIGS = {}
 
 def add(name, layout, over, invs, props=(), expect="pass"):
-    kinds, inits, *pool = {**LAYOUTS, **OFF_LAYOUTS, **MIXES}[layout]
+    kinds, inits, *pool = {**LAYOUTS, **OFF_LAYOUTS, **MIXES, **XLAYOUTS, **XMIXES, **IMB, **WIDE}[layout]
     CONFIGS[name] = (kinds, inits, pool[0] if pool else [], dict(over), list(invs), list(props), expect)
 
 for l in LAYOUTS:
@@ -367,9 +434,156 @@ NEVER_REACHED = {
 for name, (l, inv) in NEVER_REACHED.items():
     add(name, l, {"TRACK_HIST": "TRUE"}, [inv], (), "pass")
 
+# ---- the other callers of d_lock_frozen() ----
+SAFETYX = SAFETY + ["BlockHolds"]
+for l in XLAYOUTS:
+    add(f"fixed_{l}", l, {}, SAFETYX)
+    if not l.startswith(("five_", "six_")):
+        add(f"cas_{l}", l, {"GET": '"cas"'}, SAFETYX)
+for l in ("afsmv", "nfsul", "nfsul_look", "nfsmv", "ovl", "cifs", "fuse_put", "fuse_walk", "fuse_kill"):
+    add(f"live_{l}", l, {}, [], ["Terminates"])
+for l in ("fuse_put", "fuse_two"):
+    add(f"sb_{l}", l, {"SB": "TRUE"}, SAFETYX)
+# a mix of five can have four walks.  Four gets that find the count dead
+# take it out of the dead zone if the count has six bits (zone_escape_five:
+# the dentry is freed with a count that doesn't say dead), so the mix of
+# five has seven
+for l in XMIXES:
+    add(l, l, {"BITS": 7} if l == "mix5" else {}, SAFETYX)
+no("zone_escape_five", "five_gets", {}, "FreedDead")
+add("fixed_five_gets", "five_gets", {"BITS": 7}, SAFETYX)
+# without the freeze.  afs_rename(), nfs_unlink(), nfs_rename() and
+# ovl_lookup_positive_unlocked() look at the count and then change the
+# dentry: a get that needs no lock lands in between.  __d_lookup() takes
+# ->d_lock for its reference, so the lock alone is enough against it
+no("no_afsmv_freeze", "afsmv", OFF("FIX_AFSMV_FREEZE"), "SoleUser")
+no("no_nfs_freeze", "nfsul", OFF("FIX_NFS_FREEZE"), "BlockHolds")
+no("no_nfs_freeze_rename", "nfsmv", OFF("FIX_NFS_FREEZE"), "BlockHolds")
+add("no_nfs_freeze_look", "nfsul_look", OFF("FIX_NFS_FREEZE"), SAFETYX)
+no("no_ovl_freeze", "ovl", OFF("FIX_OVL_FREEZE"), "SoleUser")
+# __cifs_unlink() stores its flag first and looks at the count afterwards,
+# and a lookup reads the flag after it took its reference.  As long as
+# every step is seen by everybody at once that is enough without the freeze
+# (../litmus/DREF-S2 is where it isn't).  What fails is the look in front
+# of the store, with the freeze as well: the flag isn't set yet when the
+# count is unfrozen
+add("no_cifs_freeze", "cifs", OFF("FIX_CIFS_FREEZE"), SAFETYX)
+add("no_cifs_freeze_look", "cifs_look", OFF("FIX_CIFS_FREEZE"), SAFETYX)
+no("no_cifs_order", "cifs", {"CIFS_ORDER": '"look"'}, "BlockHolds")
+# fuse_dentry_tree_work() stores its flag first as well, but who reads it is
+# the last dput(), whose look at ->d_flags isn't ordered after the write of
+# its decrement: it can come first as long as nothing else writes the count
+# in between.  The freeze is such a write.  Without it the dput() keeps a
+# dentry that the work has marked; with fully ordered puts it doesn't; and
+# with the freeze the order of the store and the look doesn't matter,
+# because a dput() that drops the last reference waits for ->d_lock
+no("no_fuse_freeze", "fuse_put", OFF("FIX_FUSE_FREEZE"), "Reaped")
+add("full_no_fuse_freeze", "fuse_put", {**FULL, **OFF("FIX_FUSE_FREEZE")}, SAFETYX)
+add("no_fuse_order", "fuse_put", {"FUSE_ORDER": '"look"'}, SAFETYX)
+no("no_fuse_freeze_order", "fuse_put", {"FUSE_ORDER": '"look"', **FULL, **OFF("FIX_FUSE_FREEZE")}, "Reaped")
+# every d_unlock_frozen() of the six
+for place, l in (("afsmv", "afsmv"), ("nfs", "nfsul"), ("nfs_busy", "nfsul_put"), ("ovl", "ovl"),
+                 ("cifs", "cifs"), ("fuse", "fuse_put")):
+    no(f"no_unfreeze_{place}", l, {"NO_UNFREEZE": f'"{place}"'}, "FreezeHeld")
+XWITNESSES = {
+    "witness_afsmv_sole":     ("afsmv", "NoAfsmvSole"),
+    "witness_afsmv_busy":     ("afsmv", "NoAfsmvBusy"),
+    "witness_nfs_sole":       ("nfsul", "NoNfsSole"),
+    "witness_nfs_busy":       ("nfsul", "NoNfsBusy"),
+    "witness_ovl_drop":       ("ovl", "NoOvlDrop"),
+    "witness_ovl_busy":       ("ovl_two", "NoOvlBusy"),
+    "witness_cifs_sole":      ("cifs", "NoCifsSole"),
+    "witness_cifs_busy":      ("cifs", "NoCifsBusy"),
+    "witness_fuse_move":      ("fuse_walk", "NoFuseMove"),
+    "witness_fuse_busy":      ("fuse_put", "NoFuseBusy"),
+    "witness_fuse_dead":      ("fuse_kill", "NoFuseDead"),
+    "witness_reval_blocked":  ("nfsul", "NoRevalBlocked"),
+}
+for name, (l, inv) in XWITNESSES.items():
+    add(name, l, {"TRACK_HIST": "TRUE"}, [inv], (), "violation")
+
+# ---- a dput() for a reference that nobody holds ----
+# What is asked of it.  IMBCOUNT: what an imbalanced dput() may not do to
+# the count and to a task that holds the dentry.  IMBLISTS: an idle dentry is
+# still on the LRU or was killed.  Ledger and NoWarn aren't asked: the
+# count is off until the decrement is taken back, and a warning is what
+# such a dput() gets
+IMBCOUNT = ["TypeOK", "ModelOK", "NoUAF", "NoRefOnDead", "KillOnce", "FailUnhashed", "RetainAlive",
+            "DeadFreed", "FreedDead", "FreezeHeld", "ImbWarned", "ImbRestored", "HeldCounted",
+            "NoBalancedWarn"]
+IMBLISTS = ["NotLost", "Reaped", "ListsEmpty"]
+AT = lambda a: {"XPUT_AT": f'"{a}"'}
+# the code as it is.  (a) the decrement first: the work, or the LRU walk,
+# unfreezes a count of -1 and the late increment leaves it frozen at zero
+# with nobody holding ->d_lock
+no("imb_a_fuse", "xput_fuse", AT("idle"), "FreezeHeld")
+no("imb_a_lru", "put2_lru", AT("idle"), "FreezeHeld")
+# ... and when the increment comes in time the count is right at the end,
+# but the work or the LRU walk has looked at it in between and taken an
+# idle dentry for busy: the work leaves it to a last dput() that never
+# comes, and the LRU walk takes it off the LRU and nothing puts it back
+no("imb_a_fuse_busy", "xput_fuse", AT("idle"), "Reaped")
+no("imb_a_lru_busy", "put2_lru", AT("idle"), "NotLost")
+# (b) the freeze first: no warning, the count is MAX afterwards, and the
+# dget_dlock() of the next __d_lookup() leaves it frozen at zero
+no("imb_b_fuse", "xput_fuse", AT("frozen"), "ImbWarned")
+no("imb_b_fuse_count", "xput_fuse", AT("frozen"), "ImbRestored")
+no("imb_b_lookup", "xput_fuse_lookup", AT("frozen"), "FreezeHeld")
+# (c) a get between the decrement and the increment that takes it back
+# holds a dentry whose count is zero; with a kill next to it the dentry
+# dies under that reference, also under the one of __d_lookup()
+no("imb_c_walk", "xput_walk", AT("idle"), "HeldCounted")
+no("imb_c_lookup", "xput_lookup", AT("idle"), "HeldCounted")
+no("imb_c_kill", "xput_walk_kill", AT("idle"), "NoRefOnDead")
+no("imb_c_lookup_kill", "xput_lookup_kill", AT("idle"), "NoRefOnDead")
+# (d) the dput() of that get is taken for the imbalanced one, and the count
+# ends one too high
+no("imb_d_walk", "xput_walk", AT("idle"), "NoBalancedWarn")
+no("imb_d_count", "xput_walk", AT("idle"), "ImbRestored")
+# a dead count: warned about, taken back, nothing else
+add("imb_dead", "xput_dead", AT("dead"), IMBCOUNT + IMBLISTS)
+# what nothing can tell from a balanced dput(): it comes while another task
+# holds a reference and takes that
+no("imb_theft", "xput_put", {"THEFT": "TRUE"}, "HeldCounted")
+# the test for a frozen count with something left in it first: nothing is
+# warned about
+no("imb_slow_order", "xput_fuse", {**AT("idle"), "SLOW_ORDER": '"left"'}, "ImbWarned")
+# the decrement as a cmpxchg loop that leaves a count alone that shows no
+# reference.  With the warning at once nothing of (a) to (d) is left, and
+# the count is never off: Ledger is asked again ...
+IMBALL = [i for i in SAFETYX if i != "NoWarn"] + ["ImbWarned", "ImbRestored", "HeldCounted", "NoBalancedWarn"]
+COND = {"PUT_COND": '"warn"'}
+CELLS = (("a_fuse", "xput_fuse", "idle"), ("a_lru", "put2_lru", "idle"), ("b_fuse", "xput_fuse", "frozen"),
+         ("b_lookup", "xput_fuse_lookup", "frozen"), ("b_walk", "xput_fuse_walk", "frozen"),
+         ("c_walk", "xput_walk", "idle"), ("c_lookup", "xput_lookup", "idle"), ("c_kill", "xput_walk_kill", "idle"),
+         ("c_lookup_kill", "xput_lookup_kill", "idle"), ("dead", "xput_dead", "dead"), ("mix2", "xmix2", "any"))
+for nm, l, at in CELLS:
+    add(f"imb_cond_{nm}", l, {**AT(at), **COND}, [i for i in IMBALL if nm != "mix2" or i not in IMBLISTS])
+# ... but for the dput() that takes a reference that another task holds
+no("imb_cond_theft", "xput_put", {**COND, "THEFT": "TRUE"}, "HeldCounted")
+# what the base does behind lockref_put_return(): the dput() that was
+# refused takes ->d_lock and looks again.  Alone with a freezer it warns ...
+LOCK = {"PUT_COND": '"lock"'}
+for nm, l, at in CELLS[:3] + CELLS[9:10]:
+    add(f"imb_lock_{nm}", l, {**AT(at), **LOCK}, IMBALL)
+# ... but a reference that another task took between the refusal and the lock
+# is in the count by then, and the dput() takes it without a word: the
+# base's own window
+no("imb_lock_c_walk", "xput_walk", {**AT("idle"), **LOCK}, "HeldCounted")
+no("imb_lock_c_lookup", "xput_lookup", {**AT("idle"), **LOCK}, "HeldCounted")
+no("imb_lock_c_kill", "xput_walk_kill", {**AT("idle"), **LOCK}, "NoRefOnDead")
+no("imb_lock_d_walk", "xput_walk", {**AT("idle"), **LOCK}, "NoBalancedWarn")
+add("imb_lock_d_count", "xput_walk", {**AT("idle"), **LOCK}, ["ImbRestored", "ImbWarned"])
+# with balanced dput()s both are the plain decrement: the same states
+for v in ("cond", "lock"):
+    for l in ("mix2", "mix3"):
+        add(f"{l}_{v}", l, COND if v == "cond" else LOCK, SAFETY)
+
 DEFAULTS = {"Kinds": "{}", "BITS": 6, "BaseRefs": 0, "NEG_POLICY": "FALSE", "GET": '"xadd"',
             "KILL": '"freeze"', "NORCU_ALIAS": '"nonzero"', "NO_UNFREEZE": '"none"', "DISCARD": '"release"',
             **{f: "TRUE" for f in FIXES}, "GET_ORDER": '"rmb"', "PUT_ORDER": '"rmb"', "PUT_WAIT": '"last"',
+            "SLOW_ORDER": '"warn"', "XPUT_AT": '"any"', "THEFT": "FALSE", "PUT_COND": '"off"',
+            "CIFS_ORDER": '"store"', "FUSE_ORDER": '"store"',
             "PRIO": '"none"', "SB": "FALSE",
             "TRACK_HIST": "FALSE"}
 
@@ -388,7 +602,7 @@ for name, (kinds, inits, pool, over, invs, props, expect) in CONFIGS.items():
         lines.append(f"\\* violated: {(invs or props)[0]}")
     spec = "PrioSpec" if c["PRIO"] != '"none"' else "FairSpec" if props else "Spec"
     lines += [f"SPECIFICATION {spec}", "CONSTANTS"]
-    for i in range(4):
+    for i in range(6):
         lines.append(f'  K{i + 1} = "{kinds[i] if i < len(kinds) else "none"}"')
     lines.append(f"  START = {tla_set(inits)}")
     for k, v in c.items():

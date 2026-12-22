@@ -17,7 +17,7 @@ C DREF-M3-move-target-dput
  * (1:r0=1) and still found the target hashed (0:r1=1): it would keep a
  * dentry that nobody can look up.
  *
- * Code (fs/dcache.c at 9939985545d4):
+ * Code (fs/dcache.c at 92389007fe2d):
  *    3601   write_seqcount_begin_nested(&target->d_seq, DENTRY_D_LOCK_NESTED);
  *    3613   target->d_hash.pprev = NULL;
  *    3632   write_seqcount_end(&target->d_seq);

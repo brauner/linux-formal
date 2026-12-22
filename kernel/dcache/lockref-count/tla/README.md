@@ -3,7 +3,7 @@
 `DentryLockref.tla` is one dentry with its count in a lockref, the code
 of fs/dcache.c, include/linux/dcache.h, lib/lockref.c, fs/namei.c,
 fs/libfs.c, fs/afs/dir.c and fs/ceph/mds_client.c at 64d0b2eb8742 that
-takes and drops references to it, and up to four tasks that run it.
+takes and drops references to it, and up to six tasks that run it.
 
 A step is one access to something that another task can see, or a
 stretch under d_lock that nobody can look into. The lockless steps on
@@ -27,7 +27,7 @@ properties, is the same text as in
 ## Tasks and steps
 
 A task has a kind, and a kind is a program of operations
-(`Program`). `K1` to `K4` name the kinds of the four tasks. A kind of
+(`Program`). `K1` to `K6` name the kinds of the six tasks. A kind of
 `"any"` stands for every kind in `Kinds`, so that one run goes through
 every mix. `START` names the initial states of the dentry (`Inits`):
 `cached` (hashed, positive, on the LRU, referenced), `cold` (the same,
@@ -42,6 +42,7 @@ idle), `anon` (unhashed, with the stashed pointer on it) and `norcu`
 | `GetPeek` | the second read of d_seq of a lookup taken first: the gets of lib/lockref.c are relaxed cmpxchgs, and the smp_rmb() of read_seqcount_retry() orders that read after the read half of the cmpxchg and not after its write half. The look stands in for the read of `Walk2` and `Par2` if nothing wrote the word with the count and the lock before the get (`pk`) |
 | `GetNorcu` | dget_alias_ilocked() for DCACHE_NORCU: d_lock and only a count above zero |
 | `PutDec`, `PutWait`, `PutUnder` | fast_dput(): rcu_read_lock(), lockref_put_return(); when that gives up spin_lock(), the WARN_ON_ONCE() for a count that is zero or dead, and the decrement under the lock |
+| `XputSkip` | the dput() of a task that holds no reference (`xput`, and the second one of `put2`) is `PutDec` like every other. It only comes while the count is what `XPUT_AT` says, and this step is the task that never finds it so |
 | `PutFlags`, `PutHashed` | retain_dentry(dentry, false): READ_ONCE() of d_flags, then d_unhashed() and what the flags said |
 | `PutPeek`, `PutDecQ` | the same with the look at d_flags taken first: lockref_put_return() is a relaxed cmpxchg, and the smp_rmb() of retain_dentry() orders the look after its read half and not after its write half. The look stands in for `PutFlags` if nothing wrote the word with the count and the lock before the cmpxchg (`pk`), else `PutFlags` looks again |
 | `PutLocked`, `PutIdle`, `Retain` | the locked part of fast_dput(): spin_lock(), the count again, retain_dentry(dentry, true) with d_lru_add() or DCACHE_REFERENCED; or on to the kill |
@@ -96,6 +97,8 @@ sections. `bad` collects what went wrong and the properties read it.
 | `SB` | the stores to DCACHE_LRU_LIST and DCACHE_REFERENCED of whoever holds d_lock reach memory when the lock is dropped, or earlier (`Flush`); the lockless retain_dentry() reads memory | every store is seen at once |
 | `PRIO` | a task that sleeps until `Wake` and from then on runs whenever it can: the others only take a step while it can't | `"none"` |
 | `TRACK_HIST` | record the witnesses | |
+| `XPUT_AT` | | the count that a dput() for a reference nobody holds finds: `"idle"` (zero), `"dead"`, or `"any"` of those |
+| `THEFT` | | such a dput() also comes while another task holds a reference |
 
 ## Properties
 
@@ -104,7 +107,9 @@ The properties and what they mean are in
 fairness of every task (`FairSpec`). With `PRIO` it is checked under
 `PrioSpec`, in which a task without priority only has a step while the
 one with priority sleeps or has none. TLC checks for deadlock in every
-run.
+run. `ImbWarned`, `ImbRestored`, `HeldCounted` and `NoBalancedWarn` are
+for a dput() that nobody holds a reference for and are only asked of
+the `imb_*` configurations.
 
 The witnesses (`witness_*`, with `TRACK_HIST`) are invariants that must
 be violated: they say that a case the green runs claim to cover is
@@ -130,7 +135,7 @@ plain dget() under i_lock takes an idle dentry (`NoIAliasIdle`).
 
 ## Configurations
 
-`gen-cfgs.py` writes them, 141 in all. The first line of a `.cfg` says
+`gen-cfgs.py` writes them, 150 in all. The first line of a `.cfg` says
 what is expected of it, and `check.sh` compares.
 
 | Configurations | What they are |
@@ -143,6 +148,7 @@ what is expected of it, and `check.sh` compares.
 | `full_<layout>`, `full_mix2`, `full_mix3` | with a fully ordered get and put, which the lockref never had |
 | `no_<protection>` | one protection off; the second line of the `.cfg` names the property that must fail |
 | `wrap_count`, `wrap_dead`, `wrap_kill` | `BITS = 3`, a holder that takes seven more references and the LRU walk |
+| `imb_*` | a dput() for a reference that nobody holds |
 | `witness_*` | the witnesses |
 
 ## The code map
@@ -225,4 +231,10 @@ the table with `RESULTS.txt`.
 | `no_kill_bridge`, `no_victim_rcu` | `NoUAF` | | somebody else kills and frees the dentry while lock_for_kill() waits for i_lock, or before shrink_dcache_tree() has d_lock of the victim |
 | `no_norcu_callers`, `no_ilock_callers` | pass | 591, 378 | see Switches |
 | `wrap_count`, `wrap_dead`, `wrap_kill` | `Ledger`, `NoRefOnDead`, `KillOnce` | | the fourth reference makes the count negative, the sixth makes it the dead value, the eighth zero, and the LRU walk kills the dentry |
+| `imb_lru`, `imb_lru_twice`, `imb_dead` | pass | 246, 394, 112 | a dput() for a reference that nobody holds, next to the LRU walk, as the second dput() of a holder, and for a dead dentry: lockref_put_return() refuses, the dput() takes d_lock, finds the count still zero or dead, warns and changes nothing |
+| `imb_c_walk`, `imb_c_lookup` | `HeldCounted` | | a walk or `__d_lookup()` takes a reference between the refusal and the lock. The dput() finds a count of one with the lock held and takes it without a warning, and the task that took the reference holds a dentry with a count of zero |
+| `imb_c_kill` | `NoRefOnDead` | | and a d_walk() kills the dentry under that reference |
+| `imb_d_walk` | `NoBalancedWarn` | | the dput() of the walk finds a count of zero: it is the one that is warned about |
+| `imb_d_count` | pass | 119 | and the count is right at the end: a warning was given and nobody put anything back |
+| `imb_theft` | `HeldCounted` | | such a dput() while another task holds a reference takes that reference, and nothing can tell it from a balanced one |
 | `witness_*` (30) | violated | | every case is reached |
