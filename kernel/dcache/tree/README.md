@@ -1,14 +1,10 @@
 # The reference count in a tree of dentries
 
 Status: proposed. With `COUNT = "atomic"` the model follows the series
-"dcache: scale the reference count", 64d0b2eb8742..751c20aab986, whose
-last 19 patches are the count, with 9939985545d4 ("dcache: only wait in
-dput() for the last reference") and 92389007fe2d ("dcache: don't warn
-about DCACHE_NORCU in d_lock_frozen()") on top of it. With `COUNT =
+"dcache: scale the reference count", 64d0b2eb8742..8892f3dccc93, whose
+last 18 patches are the count. With `COUNT =
 "lockref"` it follows Linus' tree at 64d0b2eb8742 (v7.4-769), which the
-series is based on and where the count is in a lockref. Note that
-9939985545d4 and 92389007fe2d aren't part of the series as it was sent
-and will be folded into it so their ids will change.
+series is based on and where the count is in a lockref.
 
 [`../lockref-count/`](../lockref-count/) and
 [`../atomic-count/`](../atomic-count/) have one dentry. This model has a
@@ -62,11 +58,11 @@ case isn't reached there), `no_*` take the check away.
 | dget_parent(), second half | starts when the rename is over: the dput() of the first half waited for d_lock of the old parent | starts in the middle: it reads d_parent before `__d_move()` changed it and then waits for the lock of the old parent | d_parent again, with the parent's d_lock held | the second look under the lock. See below | `witness_parent_stale`; `no_parent_recheck*` |
 | dput() of the dentry, the target or a directory by somebody else; the dput() of a walk or of dget_parent() that failed its check | lockref_put_return() doesn't go through while d_lock is held: the put waits | the decrement lands in the middle | nothing: it isn't the last reference, whoever moves holds all four dentries | nothing is needed, because of those references. d_splice_alias() takes the one to the old parent for that | `witness_put_mid*`; `MoveHeld`; `no_move_pin*` |
 | d_del_child() of `__d_move()` and of dentry_kill(): the parent's count drops with d_lock of the parent held | nothing else changes the count meanwhile | gets and puts of the parent go on | dentry_kill(): the count of the parent, to see whether it is idle now | the look is behind the decrement, so of two decrements one sees zero (`DREF-L1`). `__d_move()` only warns, and the reference of its caller keeps the count above zero | `no_parent_look*`: `NotLost`, `Reaped` with the atomic count, passes with the lockref |
-| a parent that dentry_kill() handed up, until lock_for_kill() or retain_dentry() | its count can't change: d_lock is held from the look to the kill | a walk takes a reference in between | - | d_count_freeze_if_zero() in lock_for_kill(), as for any dentry | `no_kill_freeze_up`: `NoRefOnDead` |
+| a parent that dentry_kill() handed up, until lock_for_kill() or retain_dentry() | its count can't change: d_lock is held from the look to the kill | a walk takes a reference in between | - | d_set_need_lock_if_idle() in lock_for_kill(), as for any dentry | `no_kill_freeze_up`: `NoRefOnDead` |
 | d_splice_alias(): the reference to the alias under i_lock | lockref_get() waits for d_lock of the alias | dget_alias_ilocked() goes through while somebody holds that lock | d_parent of the alias, with rename_lock held for writing | rename_lock: whatever moves the alias holds it. A frozen count makes the get wait for d_lock, and i_lock keeps the alias from being killed (`AliasGet`) | `fixed_splice_lru`, `witness_kill_refused_dance`; `no_splice_ref*` |
 | d_splice_alias(): dget() of the old parent | lockref_get() waits for d_lock of the parent | goes through | nothing | nothing is needed: the alias is held and on that parent's list, so the parent is alive (`ParentAlive`) | `fixed_splice_*` |
-| a walk that leaves RCU mode with the target of afs_rename(), which takes the target off the hash and has to know whether somebody else holds it | lockref_get_not_dead() only goes through while d_lock is free. So afs_rename() can call d_drop() and then look at d_count() without d_lock: a reference taken in front of d_drop() is counted by the look, and behind it the walk sees the new d_seq | dget_not_dead() goes through at any time. A look behind d_drop() and the walk's check could both miss the other | d_seq of the target | afs_rename() freezes: it takes d_lock with d_lock_frozen(), which returns the count, unhashes, and unfreezes and unlocks with d_unlock_frozen(). An increment in front of the freeze is counted, and one that lands on the frozen count or comes behind the unfreeze sees the new d_seq (`DREF-S1z`; the plain look is `DREF-S1`) | none: the plain look is store buffering, and under sequential consistency it is exact. It is in the litmus tests of [`../atomic-count/litmus/`](../atomic-count/litmus/) |
-| a lookup that leaves RCU mode with the target of nfs_rename(), which blocks revalidation of the target if nobody else holds it | lockref_get_not_dead() only goes through while d_lock is free. So nfs_rename() can look at d_count() and then block revalidation under one d_lock: a reference is taken in front of the look and counted, or behind the unlock, where the lookup finds the block | dget_not_dead() goes through at any time, also between the look and the block | d_flags of the target, in ->d_revalidate() | nfs_rename() freezes: d_lock_frozen() is its look, and d_unlock_frozen() comes behind block_revalidate(). An increment in front of the freeze is counted, and one that lands on the frozen count or comes behind the unfreeze reads the block (`DREF-U6`; the plain look is `DREF-U6m`) | none: no model has the block. The plain look fails in an interleaving, the one of afs_unlink() without its freeze in [`../atomic-count/`](../atomic-count/) |
+| a walk that leaves RCU mode with the target of afs_rename(), which takes the target off the hash and has to know whether somebody else holds it | lockref_get_not_dead() only goes through while d_lock is free. So afs_rename() can call d_drop() and then look at d_count() without d_lock: a reference taken in front of d_drop() is counted by the look, and behind it the walk sees the new d_seq | dget_not_dead() goes through at any time. A look behind d_drop() and the walk's check could both miss the other | d_seq of the target | afs_rename() freezes: it takes d_lock with d_lock_users(), which returns the count, unhashes, and unfreezes and unlocks with d_unlock_users(). An increment in front of the freeze is counted, and one that lands on the frozen count or comes behind the unfreeze sees the new d_seq (`DREF-S1z`; the plain look is `DREF-S1`) | none: the plain look is store buffering, and under sequential consistency it is exact. It is in the litmus tests of [`../atomic-count/litmus/`](../atomic-count/litmus/) |
+| a lookup that leaves RCU mode with the target of nfs_rename(), which blocks revalidation of the target if nobody else holds it | lockref_get_not_dead() only goes through while d_lock is free. So nfs_rename() can look at d_count() and then block revalidation under one d_lock: a reference is taken in front of the look and counted, or behind the unlock, where the lookup finds the block | dget_not_dead() goes through at any time, also between the look and the block | d_flags of the target, in ->d_revalidate() | nfs_rename() freezes: d_lock_users() is its look, and d_unlock_users() comes behind block_revalidate(). An increment in front of the freeze is counted, and one that lands on the frozen count or comes behind the unfreeze reads the block (`DREF-U6`; the plain look is `DREF-U6m`) | none: no model has the block. The plain look fails in an interleaving, the one of afs_unlink() without its freeze in [`../atomic-count/`](../atomic-count/) |
 
 The last two rows aren't `__d_move()`. They are what afs_rename() and
 nfs_rename() do with their target before anything is moved, and they
@@ -178,8 +174,8 @@ goes through while d_lock is free and that otherwise waits for the lock,
 and every count that is read or changed with d_lock held as it is.
 `"atomic"` has dget_not_dead() with its slowpath, the release decrement
 of fast_dput() with fast_dput_slowpath(), which only takes d_lock for a
-frozen count that the decrement took to zero, d_count_freeze_if_zero()
-in lock_for_kill(), d_count_freeze() in dentry_lru_isolate(), and the
+frozen count that the decrement took to zero, d_set_need_lock_if_idle()
+in lock_for_kill(), d_set_need_lock() in dentry_lru_isolate(), and the
 plain increments and decrements of dget(), dget_dlock(), d_add_child()
 and d_del_child().
 
@@ -281,7 +277,7 @@ when that was the last child.
 | `ParentAlive` | the parent of a dentry that is on its list of children is neither dead nor freed | the reference a parent holds for its children: dentry_kill() locks the parent of a dead dentry, the second half of dget_parent() takes a reference to the parent with dget_dlock() |
 | `Attached` | a dentry is on the list of the dentry that d_parent points to, but in the middle of `__d_move()` | the d_lock of both parents in `__d_move()` |
 | `MoveHeld` | a dentry whose d_lock `__d_move()` holds is held by somebody | the references of whoever renames, and the dget() of the old parent in d_splice_alias(): no last dput() lands in a move |
-| `FreezeHeld` | a count is only frozen by whoever holds d_lock, and unfrozen before the lock is dropped | d_count_freeze_if_zero(), d_count_freeze() |
+| `FreezeHeld` | a count is only frozen by whoever holds d_lock, and unfrozen before the lock is dropped | d_set_need_lock_if_idle(), d_set_need_lock() |
 | `WalkRight` | a walk that leaves RCU mode with a dentry, and a lookup that returns one, hold the dentry that is in the hash under the directory and the name they looked for | read_seqcount_retry() behind the gets, the second look of `__d_alloc_parallel()` |
 | `ParentRight` | dget_parent() returns the parent, and its BUG_ON() doesn't fire | its check of d_seq, its second look under the lock |
 | `AliasGet` | i_lock keeps an alias alive: dget_alias_ilocked() doesn't fail | `__d_find_dir_alias()`, which takes "no reference" for "no alias" |

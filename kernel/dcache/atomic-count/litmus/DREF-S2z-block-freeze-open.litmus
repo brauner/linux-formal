@@ -3,9 +3,9 @@ C DREF-S2z-block-freeze-open
 (*
  * Expected: Never
  *
- * __cifs_unlink() as the series has it: d_lock_frozen() in place of
- * spin_lock() for the look, and d_unlock_frozen() right behind it.
- * 1:r0 is what d_lock_frozen() returned.  The flag is stored in front
+ * __cifs_unlink() as the series has it: d_lock_users() in place of
+ * spin_lock() for the look, and d_unlock_users() right behind it.
+ * 1:r0 is what d_lock_users() returned.  The flag is stored in front
  * of the freeze, which is the order of DREF-S1y.  P0 has the slowpath
  * of dget_not_dead().
  *
@@ -16,13 +16,13 @@ C DREF-S2z-block-freeze-open
  * other one read the count after the unfreeze wrote it, or has
  * ->d_lock, and the flag was stored before that.
  *
- * Code (fs/smb/client/inode.c at 92389007fe2d):
+ * Code (fs/smb/client/inode.c at 8892f3dccc93):
  *    2000   dentry->d_flags |= DCACHE_PRIVATE;
- *    2052   if (d_lock_frozen(dentry) > 1)
- *    2054   d_unlock_frozen(dentry);
+ *    2052   if (d_lock_users(dentry) > 1)
+ *    2054   d_unlock_users(dentry);
  * include/linux/dcache.h:
- *     527   count = d_count_freeze(dentry);
- *     543   d_count_unfreeze(dentry);
+ *     479   count = d_set_need_lock(dentry);
+ *     494   d_clear_need_lock(dentry);
  *)
 
 {

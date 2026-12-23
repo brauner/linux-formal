@@ -4,10 +4,10 @@ C DREF-K1-kill-get
  * Expected: Never
  *
  * The kill against dget_not_dead() and its slowpath, as the series has
- * them from f8d7e3c77121 on.
+ * them from c91f0b5b7b9f on.
  *
  * P1 is lock_for_kill() and dentry_kill() with ->d_lock held:
- * d_count_freeze_if_zero() is atomic_long_fetch_or() of D_COUNT_FROZEN; if
+ * d_set_need_lock_if_idle() is atomic_long_fetch_or() of D_COUNT_NEED_LOCK; if
  * that returns zero d_mark_dead() stores D_COUNT_DEAD with a plain
  * atomic_long_set(), else the count is unfrozen.
  *
@@ -30,16 +30,16 @@ C DREF-K1-kill-get
  * be older than its own increment, and what the waiter reads under
  * ->d_lock is ordered after that store by the lock.
  *
- * Code (fs/dcache.c at 92389007fe2d):
- *     475   count = atomic_long_fetch_or(D_COUNT_FROZEN, &dentry->__d_count);
- *     491   atomic_long_set(&dentry->__d_count, D_COUNT_DEAD);
- *     515   if (atomic_long_read(&dentry->__d_count) >= 0)
- *     518   spin_lock(&dentry->d_lock);
- *     519   count = atomic_long_read(&dentry->__d_count);
- *     528   atomic_long_set(&dentry->__d_count, D_COUNT_DEAD);
- *     537   return count >= 0;
+ * Code (fs/dcache.c at 8892f3dccc93):
+ *     474   count = atomic_long_fetch_or(D_COUNT_NEED_LOCK, &dentry->__d_count);
+ *     492   atomic_long_set(&dentry->__d_count, D_COUNT_DEAD);
+ *     510   if (atomic_long_read(&dentry->__d_count) >= 0)
+ *     513   spin_lock(&dentry->d_lock);
+ *     514   count = atomic_long_read(&dentry->__d_count);
+ *     522   atomic_long_set(&dentry->__d_count, D_COUNT_DEAD);
+ *     528   return count >= 0;
  * include/linux/dcache.h:
- *     632   if (likely(!atomic_long_add_negative_relaxed(1, &dentry->__d_count)))
+ *     586   if (likely(!atomic_long_add_negative_relaxed(1, &dentry->__d_count)))
  *)
 
 {

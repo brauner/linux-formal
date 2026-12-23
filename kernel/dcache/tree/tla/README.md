@@ -4,10 +4,8 @@
 that moves them, looks them up, takes and drops references to them and
 kills them, and up to six tasks that run it. `COUNT` picks the count:
 `"lockref"` is the code at 64d0b2eb8742, `"atomic"` the series at
-92389007fe2d. [`../README.md`](../README.md) says what the model is for
-and what it found. Note that 9939985545d4 and 92389007fe2d aren't part
-of the series as it was sent and will be folded into it so their ids
-will change.
+8892f3dccc93. [`../README.md`](../README.md) says what the model is for
+and what it found.
 
 A step is one access to something that another task can see, or a
 stretch under locks that nobody can look into. A get and a put are one
@@ -34,7 +32,7 @@ has to try again does.
 |---|---|
 | dget_not_dead(); lockref_get_not_dead(), lockref_get_not_zero() | `Get`, and for the atomic count dget_not_dead_slowpath(): `GetSlow` (unfrozen in the meantime), `GetLock`, `GetLocked` |
 | fast_dput(), fast_dput_slowpath() | `PutDec`, `PutLook` (retain_dentry(dentry, false)), `PutLock`, `PutLocked` |
-| finish_dput(), dentry_kill(), shrink_kill() | `Kill1` (lock_for_kill(): d_count_freeze_if_zero(), or the look at the lockref), `Kill1u` (unfreeze of a busy dentry), `Kill2`, `Kill2a`, `Kill2b` (i_lock by trylock, or the two locks in order under rcu_read_lock()), `Kill3` (d_mark_dead(), off the LRU, `__d_drop()`), `Kill4` (dentry_unlink_inode()), `Kill5`, `Kill6` (d_lock of the parent and of the dentry), `Kill7` (dentry_unlist() with d_del_child(), dentry_free()), `Kill8` (the look at the parent), `KillUp` (retain_dentry(parent, true) in finish_dput()) |
+| finish_dput(), dentry_kill(), shrink_kill() | `Kill1` (lock_for_kill(): d_set_need_lock_if_idle(), or the look at the lockref), `Kill1u` (unfreeze of a busy dentry), `Kill2`, `Kill2a`, `Kill2b` (i_lock by trylock, or the two locks in order under rcu_read_lock()), `Kill3` (d_mark_dead(), off the LRU, `__d_drop()`), `Kill4` (dentry_unlink_inode()), `Kill5`, `Kill6` (d_lock of the parent and of the dentry), `Kill7` (dentry_unlist() with d_del_child(), dentry_free()), `Kill8` (the look at the parent), `KillUp` (retain_dentry(parent, true) in finish_dput()) |
 | d_move(), d_exchange(), `__d_move()` | `MoveLock`, `Move1` to `Move13`, `MoveUnlock` |
 | d_splice_alias() | `Splice0` to `Splice5`, `Splice7`, `SpliceFail`; `__d_add()`: `Add1`, `Add2` |
 | the RCU walk: `__d_lookup_rcu()`, lookup_fast(), try_to_unlazy_next(), `__legitimize_path()`, try_to_unlazy() | `Walk0` to `Walk4`, `Walk6`, `Walk8`, `Walk9`, `WalkOut`, `WalkNone` |
@@ -51,7 +49,7 @@ What TLC finds without each is in Results.
 
 | Switch | The protection |
 |---|---|
-| `KILL` | `"freeze"`: lock_for_kill() freezes an idle count with d_count_freeze_if_zero(). `"look"`: it looks at the count, as it does with the lockref |
+| `KILL` | `"freeze"`: lock_for_kill() freezes an idle count with d_set_need_lock_if_idle(). `"look"`: it looks at the count, as it does with the lockref |
 | `LOOK_PARENT` | `"after"`: dentry_kill() looks at the count of the parent after d_del_child(). `"before"`: the look comes first |
 | `PUT_WAIT` | `"last"`: fast_dput_slowpath() takes d_lock for a frozen count only if the decrement left no reference in it, and with one left the put is done. `"always"`: it takes d_lock for every frozen count, as the first version of the series had it. `"never"`: it is done for every frozen count |
 | `FIX_CHILD_REF` | a parent holds a reference while it has children |
@@ -129,7 +127,7 @@ DCACHE_REFERENCED or off the LRU.
 `codemap.tsv` names the C code behind every step of `DentryTree.tla` and
 behind the operators the steps share: the file, the function, the part
 of it that the step does and its lines. A step has two sets of rows:
-those of model `atomic` are the series at 92389007fe2d, those of model
+those of model `atomic` are the series at 8892f3dccc93, those of model
 `lockref` the code at 64d0b2eb8742. Six steps are in the first set only,
 because only the atomic count has them: `GetSlow`, `GetLock`,
 `GetLocked`, `Kill1u`, `Lru3` and `SpliceFail`. Every row has a hash of
@@ -145,7 +143,7 @@ Run it on every new state of the code:
 It prints every function that changed, is gone or was renamed, with the
 steps that model it, and exits with 1 then. Check those steps against
 their code and change the model or the map where it has to. Then
-`--update <new state>` moves the rows there. Against 998ad22a8d41, where
+`--update <new state>` moves the rows there. Against 648cd7569a5f, where
 the patches for the count start, the rows of `lockref` flag nothing.
 
 ## Running

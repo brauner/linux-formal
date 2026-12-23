@@ -116,7 +116,7 @@ LIVE = ["walk_kill", "stash_kill", "alias_dance", "delete", "afs", "lru", "lru_w
         "parallel_loop", "discard_put"]
 SBL = ["walk_collect", "lru", "lru_two", "walk_kill", "list_kill", "prune", "kill_race", "discard_put"]
 
-# what only this model has (not shared): the other callers of d_lock_frozen()
+# what only this model has (not shared): the other callers of d_lock_users()
 # as tasks, the lookups that wait for their flag, a dput() for a reference
 # that nobody holds, and scenes of five and six tasks
 XLAYOUTS = {
@@ -298,7 +298,7 @@ no("no_unfreeze_atomic_lru", "lru_two", OFF("FIX_UNFREEZE_ATOMIC"), "Ledger")
 no("no_unfreeze_atomic_get", "delete", OFF("FIX_UNFREEZE_ATOMIC"), "Ledger")
 no("no_norcu_alias_dlock", "norcu", {"NORCU_ALIAS": '"dlock"'}, "NoUAF")
 no("no_norcu_alias_plain", "norcu", {"NORCU_ALIAS": '"plain"'}, "NoUAF")
-# d_count_freeze() of a dentry that is freed without an RCU delay and that
+# d_set_need_lock() of a dentry that is freed without an RCU delay and that
 # others hold.  Whoever drops a reference meanwhile leaves the one of
 # d_delete()'s caller in the count and is done so nothing breaks.  With
 # the put of the first version it goes for ->d_lock without a reference
@@ -434,7 +434,7 @@ NEVER_REACHED = {
 for name, (l, inv) in NEVER_REACHED.items():
     add(name, l, {"TRACK_HIST": "TRUE"}, [inv], (), "pass")
 
-# ---- the other callers of d_lock_frozen() ----
+# ---- the other callers of d_lock_users() ----
 SAFETYX = SAFETY + ["BlockHolds"]
 for l in XLAYOUTS:
     add(f"fixed_{l}", l, {}, SAFETYX)
@@ -481,7 +481,7 @@ no("no_fuse_freeze", "fuse_put", OFF("FIX_FUSE_FREEZE"), "Reaped")
 add("full_no_fuse_freeze", "fuse_put", {**FULL, **OFF("FIX_FUSE_FREEZE")}, SAFETYX)
 add("no_fuse_order", "fuse_put", {"FUSE_ORDER": '"look"'}, SAFETYX)
 no("no_fuse_freeze_order", "fuse_put", {"FUSE_ORDER": '"look"', **FULL, **OFF("FIX_FUSE_FREEZE")}, "Reaped")
-# every d_unlock_frozen() of the six
+# every d_unlock_users() of the six
 for place, l in (("afsmv", "afsmv"), ("nfs", "nfsul"), ("nfs_busy", "nfsul_put"), ("ovl", "ovl"),
                  ("cifs", "cifs"), ("fuse", "fuse_put")):
     no(f"no_unfreeze_{place}", l, {"NO_UNFREEZE": f'"{place}"'}, "FreezeHeld")

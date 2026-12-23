@@ -1425,7 +1425,7 @@ FreedDead == mem.st # "live" => IsDead(cnt) /\ d.lru = "none" /\ d.killed /\ ~d.
 \* none of the warnings fires: the one of the locked part of fast_dput(), the
 \* one for a frozen count seen with ->d_lock held, D_FLAG_VERIFY() in
 \* d_shrink_del(), the three of dentry_free() and the one of
-\* d_count_unfreeze() for a count that isn't frozen
+\* d_clear_need_lock() for a count that isn't frozen
 NoWarn == bad \cap {"warn_put", "warn_frozen", "warn_flags", "warn_free_alive",
                     "warn_free_positive", "warn_free_listed", "warn_unfreeze"} = {}
 

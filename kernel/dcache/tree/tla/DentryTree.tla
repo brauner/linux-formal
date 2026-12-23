@@ -7,7 +7,7 @@
 (* COUNT picks the count.  "lockref" is the code as it is at 64d0b2eb8742: *)
 (* an int that shares a word with ->d_lock, changed by a cmpxchg that only *)
 (* goes through while the lock is free.  "atomic" is the series "dcache:   *)
-(* scale the reference count" at 92389007fe2d: an atomic_long_t next to    *)
+(* scale the reference count" at 8892f3dccc93: an atomic_long_t next to    *)
 (* the lock, with a bit that freezes it.  Everything else is the same      *)
 (* text for both.                                                          *)
 (*                                                                         *)
@@ -56,7 +56,7 @@ CONSTANTS
     COLD,               \* the dentries that start without DCACHE_REFERENCED
     NOLRU,              \* the dentries that start off the LRU
     PIN,                \* the dentries that somebody else holds for good
-    KILL,               \* lock_for_kill(): "freeze": d_count_freeze_if_zero(); "look": a look at
+    KILL,               \* lock_for_kill(): "freeze": d_set_need_lock_if_idle(); "look": a look at
                         \* the count, as the lockref has it
     LOOK_PARENT,        \* dentry_kill(): "after": d_idle(parent) after d_del_child();
                         \* "before": the look comes first
@@ -537,7 +537,7 @@ PutLocked(t) ==
 (* entered at "k1" with ->d_lock of reg.x held; reg.sh: this is              *)
 (* shrink_kill(), which doesn't ask whether a parent is worth keeping        *)
 
-\* lock_for_kill(): d_count_freeze_if_zero().  lockref, or KILL = "look": a
+\* lock_for_kill(): d_set_need_lock_if_idle().  lockref, or KILL = "look": a
 \* look at the count
 Kill1(t) ==
     LET x == reg[t].x
@@ -558,7 +558,7 @@ Kill1(t) ==
     /\ UNCHANGED <<de, rl, bad>>
     /\ MemStep({})
 
-\* d_count_freeze_if_zero() found references: d_count_unfreeze(), spin_unlock()
+\* d_set_need_lock_if_idle() found references: d_clear_need_lock(), spin_unlock()
 Kill1u(t) ==
     LET x == reg[t].x IN
     /\ pc[t] = "k1u"
@@ -601,7 +601,7 @@ Kill2a(t) ==
     /\ MemStep({})
 
 \* spin_lock(&dentry->d_lock), the inode may be gone, rcu_read_unlock(); then
-\* d_count_freeze_if_zero() again
+\* d_set_need_lock_if_idle() again
 Kill2b(t) ==
     LET x == reg[t].x IN
     /\ pc[t] = "k2b"
@@ -1482,7 +1482,7 @@ Lru1(t) ==
     /\ UNCHANGED <<cnt, de, ilock, rl, bad, hist>>
     /\ MemStep({})
 
-\* atomic: d_count(), and d_count_freeze() if it isn't zero.  lockref: a
+\* atomic: d_count(), and d_set_need_lock() if it isn't zero.  lockref: a
 \* dentry that is in use is taken off the LRU
 Lru2(t) ==
     LET x == reg[t].x
@@ -1503,7 +1503,7 @@ Lru2(t) ==
     /\ UNCHANGED <<ilock, rl, bad, hist>>
     /\ MemStep({})
 
-\* the frozen count: d_lru_isolate() if it isn't zero, d_count_unfreeze()
+\* the frozen count: d_lru_isolate() if it isn't zero, d_clear_need_lock()
 Lru3(t) ==
     LET x == reg[t].x
         c == cnt[x]

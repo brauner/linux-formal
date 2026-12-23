@@ -6,10 +6,10 @@ C DREF-A4-tree-work-freeze
  * The last dput() against fuse_dentry_tree_work(), as the series has
  * it.
  *
- * P1 is the work that evicts stale dentries: d_lock_frozen() takes
+ * P1 is the work that evicts stale dentries: d_lock_users() takes
  * ->d_lock and freezes the count, DCACHE_OP_DELETE is set in
  * ->d_flags, __move_to_shrink_list() looks at the count with d_idle(),
- * which masks the frozen bit, and d_unlock_frozen() unfreezes and
+ * which masks the frozen bit, and d_unlock_users() unfreezes and
  * unlocks.  A dentry that somebody holds is left to the dput() that
  * drops the last reference: with DCACHE_OP_DELETE set the lockless
  * retain_dentry() doesn't keep it.
@@ -30,15 +30,15 @@ C DREF-A4-tree-work-freeze
  * wrote and sees the flag, as in DREF-A3.  Without the freeze nothing
  * orders the store before the look (DREF-A4m).
  *
- * Code (fs/fuse/dir.c at 92389007fe2d):
- *     177   d_lock_frozen(fd->dentry);
+ * Code (fs/fuse/dir.c at 8892f3dccc93):
+ *     177   d_lock_users(fd->dentry);
  *     179   fd->dentry->d_flags |= DCACHE_OP_DELETE;
  *     180   __move_to_shrink_list(fd->dentry, &dispose);
- *     181   d_unlock_frozen(fd->dentry);
+ *     181   d_unlock_users(fd->dentry);
  * fs/dcache.c:
- *    1324   if (likely(d_idle(dentry) &&
- *     457   return !(atomic_long_read(&dentry->__d_count) & ~D_COUNT_FROZEN);
- *    1080   if (unlikely(d_flags & DCACHE_OP_DELETE)) {
+ *    1311   if (likely(d_idle(dentry) &&
+ *     455   return !(atomic_long_read(&dentry->__d_count) & ~D_COUNT_NEED_LOCK);
+ *    1070   if (unlikely(d_flags & DCACHE_OP_DELETE)) {
  *)
 
 {

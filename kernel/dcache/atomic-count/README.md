@@ -1,24 +1,20 @@
 # The reference count of a dentry as an atomic count
 
 Status: proposed. The model follows the series "dcache: scale the
-reference count", 64d0b2eb8742..751c20aab986, on top of Linus' tree,
-with 9939985545d4 ("dcache: only wait in dput() for the last reference")
-and 92389007fe2d ("dcache: don't warn about DCACHE_NORCU in
-d_lock_frozen()") on top of it. The series has 30 patches: the first 11
-remove d_time, and the other 19, 998ad22a8d41..751c20aab986, are the
-count. Note that 9939985545d4 and 92389007fe2d aren't part of the series
-as it was sent and will be folded into it so their ids will change.
+reference count", 64d0b2eb8742..8892f3dccc93, on top of Linus' tree.
+The series has 29 patches: the first 11 remove d_time, and the other
+18, 648cd7569a5f..8892f3dccc93, are the count.
 
 The series takes the count of a dentry out of the lockref. It becomes an
 atomic_long_t next to d_lock, `->__d_count`:
 
     0 ...                 the number of references; 0 is idle
-    D_COUNT_FROZEN | n    n references, and the count is frozen
+    D_COUNT_NEED_LOCK | n    n references, and the count is frozen
     D_COUNT_DEAD          dead, and everything around it is dead as well
     up to -1              only seen when a reference is dropped that
                           nobody held
 
-`D_COUNT_FROZEN` is the sign bit. The frozen counts are the negative
+`D_COUNT_NEED_LOCK` is the sign bit. The frozen counts are the negative
 numbers below `D_COUNT_DEAD_MIN`, which is LONG_MIN / 2. The dead ones
 are those from `D_COUNT_DEAD_MIN` to `D_COUNT_DEAD_MAX`, which is just
 below LONG_MIN / 4, with `D_COUNT_DEAD` in the middle. The fastpaths
@@ -34,12 +30,12 @@ anymore. What it still does:
   left frozen when the lock is dropped.
 
 Ten functions freeze the count. d_delete() and the seven outside
-fs/dcache.c take d_lock for it with d_lock_frozen(), which freezes the
+fs/dcache.c take d_lock for it with d_lock_users(), which freezes the
 count and returns the number of references, and drop it with
-d_unlock_frozen(), which unfreezes the count first. So none of them can
+d_unlock_users(), which unfreezes the count first. So none of them can
 leave the count frozen when the lock is dropped. lock_for_kill() and
 dentry_lru_isolate() hold d_lock already and use
-d_count_freeze_if_zero(), d_count_freeze() and d_count_unfreeze(),
+d_set_need_lock_if_idle(), d_set_need_lock() and d_clear_need_lock(),
 which are for fs/dcache.c only.
 
 Seven of the ten look at the count and then change the dentry in a way
@@ -55,8 +51,8 @@ fuse_dentry_tree_work() sets a flag that the last dput() of a dentry
 that is in use reads without d_lock and then looks at the count with
 d_idle(), which leaves the frozen bit out, both with the count frozen
 (`DREF-A4`). It holds no reference, so it can find a dentry that is
-dead already. d_lock_frozen() returns zero for one and
-d_unlock_frozen() leaves its count alone.
+dead already. d_lock_users() returns zero for one and
+d_unlock_users() leaves its count alone.
 
 While the count is
 frozen dget_not_dead() still adds to it and then waits for d_lock in
@@ -70,13 +66,13 @@ dentry can't be marked dead then, because its count wasn't frozen at
 zero. A holder can still clone its reference with dget().
 
 dget_not_dead() is an unconditional increment, from the patch that
-switches to the atomic count on (f8d7e3c77121). An earlier version of
+switches to the atomic count on (c91f0b5b7b9f). An earlier version of
 that patch had a cmpxchg loop that only adds to a count that isn't
 negative. The series doesn't have it anymore, and the model keeps it as
 a second shape of the get. In both the slowpath takes d_lock for a dead
 count as well: a dentry is unhashed under the d_lock it is marked dead
 under, so when dget_not_dead() fails the dentry is off the hash. The
-last patch (751c20aab986) runs fast_dput() with preemption disabled
+last patch (8892f3dccc93) runs fast_dput() with preemption disabled
 instead of under rcu_read_lock().
 
 A reference is taken with a relaxed atomic, as it was with the lockref:
@@ -92,7 +88,7 @@ access to the count and what they read next: the one in
 read_seqcount_retry() and the one in retain_dentry().
 
 ceph's d_find_primary() took a plain dget() under i_lock of an alias
-that it held no reference to. From 3462551857ad on it uses
+that it held no reference to. From faa96dbe9ba7 on it uses
 dget_alias_ilocked(), so that nothing in the tree does that anymore.
 
 [`../lockref-count/`](../lockref-count/) is the code as it is, over the
@@ -261,17 +257,17 @@ holds. What differs is every step on the count:
   write of the decrement, and fast_dput_slowpath(), which is done for a
   frozen count that has a reference left in it and else takes d_lock,
   with rcu_read_lock() taken before preempt_enable().
-- d_count_freeze_if_zero() in lock_for_kill(), before the trylock of
+- d_set_need_lock_if_idle() in lock_for_kill(), before the trylock of
   i_lock and again after the dance, and d_mark_dead().
-- d_count_freeze() and d_count_unfreeze() in dentry_lru_isolate(), and
-  d_lock_frozen() and d_unlock_frozen() in d_delete() and afs_unlink().
+- d_set_need_lock() and d_clear_need_lock() in dentry_lru_isolate(), and
+  d_lock_users() and d_unlock_users() in d_delete() and afs_unlink().
   The lock and the freeze are two steps, the unfreeze and the unlock
   are one. d_delete() unfreezes by itself: for the only user behind
   `__dentry_unlink_inode()`, which turns the dentry negative, and for a
   busy dentry behind `__d_drop()`. The kill has no unfreeze:
   dentry_unlink_inode() is the kill's alone, around
   `__dentry_unlink_inode()` and dentry_iput().
-- The six other callers of d_lock_frozen(), each as a kind of task with
+- The six other callers of d_lock_users(), each as a kind of task with
   the steps of its code. afs_rename() freezes, takes its target off the
   hash whatever the count is and unfreezes (`afsmv`). nfs_unlink() and
   nfs_rename() freeze, block revalidation as the only user and
@@ -292,13 +288,13 @@ holds. What differs is every step on the count:
   still frozen at every unfreeze: a task only drops a reference that it
   holds (`Ledger`), and nothing but the unfreeze and d_mark_dead() of
   the task that froze it takes the bit away. An unfreeze of a dead
-  count is what the warning of d_count_unfreeze() would catch as well,
+  count is what the warning of d_clear_need_lock() would catch as well,
   and with every dput() balanced the model only has it with a
-  protection off: a d_count_freeze_if_zero() that unfreezes a count
+  protection off: a d_set_need_lock_if_idle() that unfreezes a count
   that was dead already (`no_freeze_dead`), and a kill that unfreezes,
   which is what the series would have if d_delete()'s unfreeze was in
   the half that the kill shares with it (`no_unlink_dead`).
-  d_unlock_frozen() leaves a dead count alone for the same reason.
+  d_unlock_users() leaves a dead count alone for the same reason.
   fuse_dentry_tree_work() is the one task that gets there because it
   holds no reference (`witness_fuse_dead`). In [`../tree/`](../tree/)
   the frozen bit is kept apart from the number of references, so there
@@ -442,12 +438,12 @@ tables in [`../README.md`](../README.md). In short:
   a lock_for_kill() that finds the dentry busy, and
   fuse_dentry_tree_work() (`witness_fuse_busy`, and `DREF-W3` in
   `litmus/`).
-  Every other caller of d_lock_frozen() holds a reference so a put
+  Every other caller of d_lock_users() holds a reference so a put
   under their freeze always leaves one (`witness_put_pend_delete` and
   `witness_put_pend_afs` for the two that the model has). The put that
   takes a frozen count to zero has to wait. One that doesn't leaves the
   dentry idle on no list (`no_put_wait`: `NotLost`).
-- d_lock_frozen() doesn't warn about a DCACHE_NORCU dentry anymore. As
+- d_lock_users() doesn't warn about a DCACHE_NORCU dentry anymore. As
   long as every put that saw a frozen count went for d_lock, d_delete()
   called for one that others hold was a use-after-free: a put that
   wasn't the last one waited for d_lock, found the dentry idle once the

@@ -13,8 +13,8 @@ C DREF-A1-shrink-list-freeze
  *
  * P1 is shrink_dentry_list() with ->d_lock held: d_shrink_del() clears
  * DCACHE_LRU_LIST and DCACHE_SHRINK_LIST, then dentry_kill() calls
- * lock_for_kill(), whose d_count_freeze_if_zero() is
- * atomic_long_fetch_or() of D_COUNT_FROZEN.  A count above zero means
+ * lock_for_kill(), whose d_set_need_lock_if_idle() is
+ * atomic_long_fetch_or() of D_COUNT_NEED_LOCK.  A count above zero means
  * busy: the count is unfrozen and the dentry is left alone, on no list,
  * for the dput() that drops the last reference to put back on the LRU.
  *
@@ -34,19 +34,19 @@ C DREF-A1-shrink-list-freeze
  * count and the read of ->d_flags.
  *
  * Encoding (all tests): the count is an atomic_t laid out like the TLA+
- * model's with 8 bits: D_COUNT_FROZEN is -128, a frozen count is -128
+ * model's with 8 bits: D_COUNT_NEED_LOCK is -128, a frozen count is -128
  * plus the references, the dead counts are -64 to -33 with D_COUNT_DEAD
  * -48.  flags: 1 is DCACHE_LRU_LIST, 2 is DCACHE_REFERENCED.  Registers
  * that are only assigned on a branch start at -9.
  *
- * Code (fs/dcache.c at 92389007fe2d):
- *    1201   count = atomic_long_dec_return_release(&dentry->__d_count);
- *    1225   if (retain_dentry(dentry, false)) {
- *    1066   smp_rmb();
- *    1067   d_flags = READ_ONCE(dentry->d_flags);
- *    1546   d_shrink_del(dentry);
- *     475   count = atomic_long_fetch_or(D_COUNT_FROZEN, &dentry->__d_count);
- *     479   d_count_unfreeze(dentry);
+ * Code (fs/dcache.c at 8892f3dccc93):
+ *    1188   count = atomic_long_dec_return_release(&dentry->__d_count);
+ *    1212   if (retain_dentry(dentry, false)) {
+ *    1056   smp_rmb();
+ *    1057   d_flags = READ_ONCE(dentry->d_flags);
+ *    1533   d_shrink_del(dentry);
+ *     474   count = atomic_long_fetch_or(D_COUNT_NEED_LOCK, &dentry->__d_count);
+ *     478   d_clear_need_lock(dentry);
  *)
 
 {

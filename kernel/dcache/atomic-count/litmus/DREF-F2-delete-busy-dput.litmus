@@ -6,10 +6,10 @@ C DREF-F2-delete-busy-dput
  * d_delete() of a dentry that somebody else holds, against the last
  * dput() of that somebody.
  *
- * P1 is d_delete() by a holder: d_lock_frozen() takes ->d_lock,
+ * P1 is d_delete() by a holder: d_lock_users() takes ->d_lock,
  * freezes the count and returns two (1:r0=2), so the dentry is only
  * taken off the hash: __d_drop() under the frozen count, and
- * d_unlock_frozen() unfreezes and unlocks.  Later P1 drops its own
+ * d_unlock_users() unfreezes and unlocks.  Later P1 drops its own
  * reference.  P0 is the dput() of the other holder.
  *
  * Bad outcome: P0's decrement is the last one (0:r0=0) and it still
@@ -22,10 +22,10 @@ C DREF-F2-delete-busy-dput
  * unfreeze plays no part: a decrement that reads the count that the
  * unfreeze wrote isn't the last one (DREF-F2m).
  *
- * Code (fs/dcache.c at 92389007fe2d):
- *    3114   if (d_lock_frozen(dentry) == 1) {
- *    3123   __d_drop(dentry);
- *    3124   d_unlock_frozen(dentry);
+ * Code (fs/dcache.c at 8892f3dccc93):
+ *    3103   if (d_lock_users(dentry) == 1) {
+ *    3112   __d_drop(dentry);
+ *    3113   d_unlock_users(dentry);
  *)
 
 {

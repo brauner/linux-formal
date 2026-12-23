@@ -9,13 +9,13 @@ C DREF-L2-locked-dec-freeze
  * by what its decrement returns (DREF-D1), and it is what follows
  * DREF-L1 when the look finds the count at zero.
  *
- * Bad again: P0's decrement returns one and d_count_freeze_if_zero() finds
+ * Bad again: P0's decrement returns one and d_set_need_lock_if_idle() finds
  * the dentry busy (1:r0=1).  The fetch_or is a read-modify-write of the
  * word that both decrement.
  *
- * Code (fs/dcache.c at 92389007fe2d):
- *     475   count = atomic_long_fetch_or(D_COUNT_FROZEN, &dentry->__d_count);
- *    1201   count = atomic_long_dec_return_release(&dentry->__d_count);
+ * Code (fs/dcache.c at 8892f3dccc93):
+ *     474   count = atomic_long_fetch_or(D_COUNT_NEED_LOCK, &dentry->__d_count);
+ *    1188   count = atomic_long_dec_return_release(&dentry->__d_count);
  *)
 
 {

@@ -24,10 +24,10 @@ C DREF-B1-put-load-buffering
  * others before the earlier loads of its CPU are done.  Mainline has
  * that shape with the relaxed cmpxchg of lockref_put_return().
  *
- * Code (fs/dcache.c at 92389007fe2d):
- *    1201   count = atomic_long_dec_return_release(&dentry->__d_count);
- *    3114   if (d_lock_frozen(dentry) == 1) {
- *     584   __d_clear_type_and_inode(dentry);
+ * Code (fs/dcache.c at 8892f3dccc93):
+ *    1188   count = atomic_long_dec_return_release(&dentry->__d_count);
+ *    3103   if (d_lock_users(dentry) == 1) {
+ *     575   __d_clear_type_and_inode(dentry);
  *)
 
 {

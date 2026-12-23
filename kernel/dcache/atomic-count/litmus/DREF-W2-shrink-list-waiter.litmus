@@ -5,7 +5,7 @@ C DREF-W2-shrink-list-waiter
  *
  * DREF-W1 against shrink_dentry_list(): d_shrink_del() clears
  * DCACHE_LRU_LIST and DCACHE_SHRINK_LIST, lock_for_kill() freezes the
- * count with d_count_freeze_if_zero(), finds a reference (1:r0=1) and
+ * count with d_set_need_lock_if_idle(), finds a reference (1:r0=1) and
  * unfreezes.  The dentry is left alone, on no list.
  *
  * P0 drops that reference between the freeze and the unfreeze, with
@@ -18,12 +18,12 @@ C DREF-W2-shrink-list-waiter
  * Here the store to ->d_flags comes before the freeze, as in
  * DREF-A1.  P2's decrement read the count that the unfreeze wrote.
  *
- * Code (fs/dcache.c at 92389007fe2d):
- *    1149   if (count & ~D_COUNT_FROZEN) {
- *    1546   d_shrink_del(dentry);
- *     475   count = atomic_long_fetch_or(D_COUNT_FROZEN, &dentry->__d_count);
- *     478   if (count > 0)
- *     479   d_count_unfreeze(dentry);
+ * Code (fs/dcache.c at 8892f3dccc93):
+ *    1136   if (count & ~D_COUNT_NEED_LOCK) {
+ *    1533   d_shrink_del(dentry);
+ *     474   count = atomic_long_fetch_or(D_COUNT_NEED_LOCK, &dentry->__d_count);
+ *     477   if (count > 0)
+ *     478   d_clear_need_lock(dentry);
  *)
 
 {

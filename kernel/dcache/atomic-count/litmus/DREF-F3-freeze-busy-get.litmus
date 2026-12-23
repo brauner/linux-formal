@@ -5,7 +5,7 @@ C DREF-F3-freeze-busy-get
  *
  * lock_for_kill() finds the dentry busy and unfreezes, against a get.
  *
- * P1 has ->d_lock: d_count_freeze_if_zero() freezes the count, finds a
+ * P1 has ->d_lock: d_set_need_lock_if_idle() freezes the count, finds a
  * reference, unfreezes and says no.  P0 is dget_not_dead() of a walk:
  * the relaxed increment, and for a negative result the second look of
  * dget_not_dead_slowpath() and then ->d_lock.
@@ -16,16 +16,16 @@ C DREF-F3-freeze-busy-get
  *
  * No ordering is involved.  The freeze, the unfreeze and the increment
  * are read-modify-writes of one word, and P0 only takes the lock
- * because of what its increment read.  d_lock_frozen() and
- * d_unlock_frozen() of a dentry that somebody else holds are the same
+ * because of what its increment read.  d_lock_users() and
+ * d_unlock_users() of a dentry that somebody else holds are the same
  * with one reference more.
  *
- * Code (fs/dcache.c at 92389007fe2d):
- *     918   if (unlikely(!d_count_freeze_if_zero(dentry))) {
- *     475   count = atomic_long_fetch_or(D_COUNT_FROZEN, &dentry->__d_count);
- *     478   if (count > 0)
- *     479   d_count_unfreeze(dentry);
- *     515   if (atomic_long_read(&dentry->__d_count) >= 0)
+ * Code (fs/dcache.c at 8892f3dccc93):
+ *     909   if (unlikely(!d_set_need_lock_if_idle(dentry))) {
+ *     474   count = atomic_long_fetch_or(D_COUNT_NEED_LOCK, &dentry->__d_count);
+ *     477   if (count > 0)
+ *     478   d_clear_need_lock(dentry);
+ *     510   if (atomic_long_read(&dentry->__d_count) >= 0)
  *)
 
 {

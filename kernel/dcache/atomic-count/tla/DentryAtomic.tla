@@ -3,7 +3,7 @@
 (* The reference count of a dentry as an atomic_long_t next to ->d_lock,   *)
 (* with a bit that freezes it: fs/dcache.c, include/linux/dcache.h,        *)
 (* fs/namei.c, fs/libfs.c, fs/afs/dir.c and fs/ceph/mds_client.c at        *)
-(* 92389007fe2d, the series "dcache: scale the reference count".           *)
+(* 8892f3dccc93, the series "dcache: scale the reference count".           *)
 (*                                                                         *)
 (* The count (->__d_count), scaled from 64 bits to BITS bits:              *)
 (*                                                                         *)
@@ -23,8 +23,8 @@
 (* else freezes is in ../README.md.                                        *)
 (*                                                                         *)
 (* GET is how dget_not_dead() takes its reference: "xadd" is the increment *)
-(* of f8d7e3c77121, "cas" the cmpxchg loop that an earlier version of that *)
-(* patch had.  751c20aab986 replaces rcu_read_lock() in fast_dput() by a   *)
+(* of c91f0b5b7b9f, "cas" the cmpxchg loop that an earlier version of that *)
+(* patch had.  8892f3dccc93 replaces rcu_read_lock() in fast_dput() by a   *)
 (* region with preemption disabled.  The model has one kind of read-side   *)
 (* section, so that commit is the same model; what it adds is the          *)
 (* hand-over in fast_dput_slowpath(), FIX_PUT_BRIDGE.                      *)
@@ -67,14 +67,14 @@ CONSTANTS
                         \* "cas": reads the count, the kill is cmpxchg(0, D_COUNT_DEAD)
     NORCU_ALIAS,        \* dget_alias_ilocked() for DCACHE_NORCU: "nonzero"; "dlock": ->d_lock,
                         \* count > 0, count++; "plain": dget_not_dead()
-    NO_UNFREEZE,        \* "none", or the d_count_unfreeze() that is missing: "kill_busy",
+    NO_UNFREEZE,        \* "none", or the d_clear_need_lock() that is missing: "kill_busy",
                         \* "kill_dance", "lru", "delete", "delete_busy", "afs", "afs_busy"
     FIX_KILL_RECHECK,   \* lock_for_kill() freezes again after it dropped ->d_lock for ->i_lock
-    FIX_FREEZE_DEAD,    \* d_count_freeze_if_zero() leaves a count alone that was negative already
+    FIX_FREEZE_DEAD,    \* d_set_need_lock_if_idle() leaves a count alone that was negative already
     FIX_UNLINK_DEAD,    \* the kill has no unfreeze (d_delete() unfreezes by itself); off: it has one
     FIX_LRU_FREEZE,     \* dentry_lru_isolate() freezes before it takes a busy dentry off the LRU
-    FIX_DELETE_FREEZE,  \* d_delete() freezes: d_lock_frozen(), not spin_lock()
-    FIX_AFS_FREEZE,     \* afs_unlink() freezes: d_lock_frozen(), not spin_lock()
+    FIX_DELETE_FREEZE,  \* d_delete() freezes: d_lock_users(), not spin_lock()
+    FIX_AFS_FREEZE,     \* afs_unlink() freezes: d_lock_users(), not spin_lock()
     FIX_GET_FROZEN,     \* dget_not_dead() waits for ->d_lock when the count is frozen
     FIX_SLOW_LOCK,      \* dget_not_dead_slowpath() takes ->d_lock before it says that a count is dead
     FIX_SLOW_DEAD,      \* dget_not_dead_slowpath() fails for a dead count
@@ -97,7 +97,7 @@ CONSTANTS
     XPUT_AT,            \* the count that a dput() for a reference nobody holds finds: "idle"
                         \* (zero), "frozen" (frozen at zero), "dead", or "any" of those
     THEFT,              \* such a dput() also comes while another task holds a reference
-    FIX_AFSMV_FREEZE,   \* afs_rename() freezes: d_lock_frozen(), not spin_lock()
+    FIX_AFSMV_FREEZE,   \* afs_rename() freezes: d_lock_users(), not spin_lock()
     FIX_NFS_FREEZE,     \* nfs_unlink() and nfs_rename() freeze
     FIX_OVL_FREEZE,     \* ovl_lookup_positive_unlocked() freezes
     FIX_CIFS_FREEZE,    \* __cifs_unlink() freezes
@@ -114,7 +114,7 @@ CONSTANTS
                         \* of retain_dentry(), which is also what a relaxed decrement with the
                         \* smp_rmb() is here; "full": atomic_long_dec_return(); "none": no smp_rmb()
     FIX_PUT_IDLE,       \* fast_dput_slowpath() tests d_idle(), not !d_count()
-    FIX_UNFREEZE_ATOMIC, \* d_count_unfreeze() clears the bit; off: stores the count read at the freeze
+    FIX_UNFREEZE_ATOMIC, \* d_clear_need_lock() clears the bit; off: stores the count read at the freeze
     FIX_FREE_LIST,      \* dentry_kill() leaves a dentry on a shrink list to the list's owner
     FIX_LOOKUP_HASHED,  \* __d_lookup() checks d_unhashed() under ->d_lock
     FIX_RETAIN_LRU,     \* the lockless retain_dentry() looks at DCACHE_LRU_LIST
@@ -141,10 +141,10 @@ CONSTANTS
     TRACK_HIST          \* record the witnesses
 
 \* the labels at which the holder of ->d_lock does a read-modify-write that
-\* orders its stores before it: the fully ordered d_count_freeze_if_zero(),
-\* d_count_freeze(), d_count_unfreeze(), with KILL = "cas" the cmpxchg (if
+\* orders its stores before it: the fully ordered d_set_need_lock_if_idle(),
+\* d_set_need_lock(), d_clear_need_lock(), with KILL = "cas" the cmpxchg (if
 \* it fails the unlock follows), and with DISCARD = "release" or "full" the
-\* decrement of d_make_discardable().  The unfreeze of d_unlock_frozen()
+\* decrement of d_make_discardable().  The unfreeze of d_unlock_users()
 \* isn't here: the unlock is in the same step
 Flushing == (IF KILL = "freeze" THEN {"k1", "k6"} ELSE IF KILL = "cas" THEN {"kd"} ELSE {})
             \cup (IF FIX_DELETE_FREEZE THEN {"x3"} ELSE {})
@@ -162,7 +162,7 @@ Flushing == (IF KILL = "freeze" THEN {"k1", "k6"} ELSE IF KILL = "cas" THEN {"kd
 WordWritten(c0, c1, l0, l1, lab) == c0 # c1
 
 \* the kinds, labels and initial states that only this model has: the other
-\* callers of d_lock_frozen(), and the lookups that wait for the flag that
+\* callers of d_lock_users(), and the lookups that wait for the flag that
 \* three of them set.  The directory's ->i_rwsem lets one unlink or rename
 \* at a time set that flag
 XProgram == [
@@ -385,31 +385,31 @@ M == 2^BITS
 Half == 2^(BITS - 1)
 MIN == -Half                            \* LONG_MIN
 MAX == Half - 1                         \* LONG_MAX
-FROZEN == MIN                           \* D_COUNT_FROZEN
+FROZEN == MIN                           \* D_COUNT_NEED_LOCK
 DeadLo == -(2^(BITS - 2))               \* D_COUNT_DEAD_MIN, LONG_MIN / 2
 DeadHi == -(2^(BITS - 3))               \* D_COUNT_DEAD_MAX + 1, LONG_MIN / 4
 DEAD == DeadLo + 2^(BITS - 4)           \* D_COUNT_DEAD
 Wrap(c) == ((c + Half + M) % M) - Half
-IsFrozen(c) == c < DeadLo               \* __d_count_frozen()
+IsFrozen(c) == c < DeadLo               \* __d_need_lock()
 IsDead(c) == c >= DeadLo /\ c < DeadHi  \* __d_count_dead()
 \* d_count()
 Refs(c) == IF c >= 0 THEN c ELSE IF IsFrozen(c) THEN c - FROZEN ELSE 0
-\* d_idle(): no references and not dead.  It masks D_COUNT_FROZEN, so a
+\* d_idle(): no references and not dead.  It masks D_COUNT_NEED_LOCK, so a
 \* count that is frozen at zero is idle as well
 Idle(c) == c = 0 \/ c = FROZEN
-Or(c) == IF c >= 0 THEN c + FROZEN ELSE c       \* | D_COUNT_FROZEN
-AndNot(c) == IF c < 0 THEN c - FROZEN ELSE c    \* & ~D_COUNT_FROZEN
+Or(c) == IF c >= 0 THEN c + FROZEN ELSE c       \* | D_COUNT_NEED_LOCK
+AndNot(c) == IF c < 0 THEN c - FROZEN ELSE c    \* & ~D_COUNT_NEED_LOCK
 ASSUME /\ SLOW_ORDER \in {"warn", "left"} /\ PUT_COND \in {"off", "lock", "warn"}
        /\ XPUT_AT \in {"idle", "frozen", "dead", "any"}
 
-\* d_count_unfreeze() at a place: it clears the bit whatever the count is
+\* d_clear_need_lock() at a place: it clears the bit whatever the count is
 Unfreeze(place, t) == IF NO_UNFREEZE = place THEN cnt
                       ELSE IF ~FIX_UNFREEZE_ATOMIC THEN reg[t].x
                       ELSE AndNot(cnt)
-\* d_unlock_frozen() at a place: a dead count is left alone and
-\* d_count_unfreeze() is called for every other one
+\* d_unlock_users() at a place: a dead count is left alone and
+\* d_clear_need_lock() is called for every other one
 UnlockFrozen(place, t) == IF IsDead(cnt) THEN cnt ELSE Unfreeze(place, t)
-\* VFS_WARN_ON_ONCE() of d_count_unfreeze() for a count that isn't frozen
+\* VFS_WARN_ON_ONCE() of d_clear_need_lock() for a count that isn't frozen
 UnfWarn(place) == IF NO_UNFREEZE = place \/ ~FIX_UNFREEZE_ATOMIC THEN {}
                   ELSE IF ~IsFrozen(cnt) THEN {"warn_unfreeze"}
                   ELSE {}
@@ -774,8 +774,8 @@ PutCondLocked(t) ==
     /\ UNCHANGED <<ilock, d, reg, hist>>
     /\ MemStep(t)
 
-\* fast_dput_slowpath(): WARN_ON_ONCE() for a count below zero that isn't
-\* frozen, atomic_long_inc(), preempt_enable().  If the task held a
+\* fast_dput_slowpath(): for a count below zero that isn't frozen,
+\* atomic_long_inc(), preempt_enable(), WARN_ON_ONCE(1).  If the task held a
 \* reference its dput() was balanced and came behind another task's that
 \* wasn't ("warn_balanced")
 PutWarn(t) ==
@@ -859,7 +859,7 @@ Retain(t) ==
 (* ---- dentry_kill() ------------------------------------------------------ *)
 (* entered at "k1" with ->d_lock held                                        *)
 
-\* lock_for_kill(): d_count_freeze_if_zero(), and for an idle dentry
+\* lock_for_kill(): d_set_need_lock_if_idle(), and for an idle dentry
 \* spin_trylock(&inode->i_lock)
 Kill1(t) ==
     LET frz == KILL = "freeze"
@@ -881,7 +881,7 @@ Kill1(t) ==
     /\ UNCHANGED <<d, own>>
     /\ MemStep(t)
 
-\* busy: d_count_unfreeze(), the unlocks
+\* busy: d_clear_need_lock(), the unlocks
 KillBusy(t) ==
     /\ pc[t] = "ku"
     /\ cnt' = IF KILL = "freeze" THEN Unfreeze("kill_busy", t) ELSE cnt
@@ -893,7 +893,7 @@ KillBusy(t) ==
     /\ UNCHANGED <<d, own, hist>>
     /\ MemStep(t)
 
-\* the trylock failed: d_count_unfreeze(), rcu_read_lock(), spin_unlock()
+\* the trylock failed: d_clear_need_lock(), rcu_read_lock(), spin_unlock()
 Kill3(t) ==
     /\ pc[t] = "k3"
     /\ cnt' = IF KILL = "freeze" THEN Unfreeze("kill_dance", t) ELSE cnt
@@ -924,7 +924,7 @@ Kill5(t) ==
     /\ MemStep(t)
 
 \* inode == dentry->d_inode or the dentry went negative, rcu_read_unlock(),
-\* and d_count_freeze_if_zero() again
+\* and d_set_need_lock_if_idle() again
 Kill6(t) ==
     LET frz == KILL = "freeze" /\ FIX_KILL_RECHECK
         idle == IF FIX_KILL_RECHECK /\ KILL # "cas" THEN cnt = 0 ELSE TRUE
@@ -1218,7 +1218,7 @@ Del1(t) ==
     /\ UNCHANGED <<cnt, dlock, d, reg, own, bad, hist>>
     /\ MemStep(t)
 
-\* d_lock_frozen(): spin_lock(&dentry->d_lock)
+\* d_lock_users(): spin_lock(&dentry->d_lock)
 Del2(t) ==
     /\ pc[t] = "x2"
     /\ dlock = NoTask
@@ -1228,7 +1228,7 @@ Del2(t) ==
     /\ UNCHANGED <<cnt, ilock, d, reg, own, hist>>
     /\ MemStep(t)
 
-\* d_lock_frozen(): d_count_freeze()
+\* d_lock_users(): d_set_need_lock()
 Del3(t) ==
     /\ pc[t] = "x3"
     /\ cnt' = IF FIX_DELETE_FREEZE THEN Or(cnt) ELSE cnt
@@ -1253,7 +1253,7 @@ Del4(t) ==
     /\ UNCHANGED <<cnt, dlock, ilock, reg>>
     /\ MemStep(t)
 
-\* d_unlock_frozen(): d_count_unfreeze() and spin_unlock(), one call for
+\* d_unlock_users(): d_clear_need_lock() and spin_unlock(), one call for
 \* the only user and one for a busy dentry; spin_unlock(&inode->i_lock).
 \* The count isn't dead here: whoever calls d_delete() holds a reference
 Del5(t) ==
@@ -1282,7 +1282,7 @@ Drop(t) ==
 
 \* ---- afs_unlink() ----
 
-\* d_lock_frozen(): spin_lock(&dentry->d_lock)
+\* d_lock_users(): spin_lock(&dentry->d_lock)
 Afs1(t) ==
     /\ pc[t] = "a1"
     /\ dlock = NoTask
@@ -1292,7 +1292,7 @@ Afs1(t) ==
     /\ UNCHANGED <<cnt, ilock, d, reg, own, hist>>
     /\ MemStep(t)
 
-\* d_lock_frozen(): d_count_freeze()
+\* d_lock_users(): d_set_need_lock()
 Afs2(t) ==
     /\ pc[t] = "a2"
     /\ cnt' = IF FIX_AFS_FREEZE THEN Or(cnt) ELSE cnt
@@ -1315,7 +1315,7 @@ Afs3(t) ==
     /\ UNCHANGED <<cnt, dlock, ilock, reg, own>>
     /\ MemStep(t)
 
-\* d_unlock_frozen(): d_count_unfreeze() and spin_unlock(), one call for a
+\* d_unlock_users(): d_clear_need_lock() and spin_unlock(), one call for a
 \* busy dentry and one for the only user
 Afs4(t) ==
     LET place == IF reg[t].x \in {0, 1} THEN "afs" ELSE "afs_busy" IN
@@ -1334,7 +1334,7 @@ Afs4(t) ==
 \* the target, or the caller of nfs_unlink(): what the count is compared to
 Mine(t) == IF own[t].kind \in {"afsmv", "nfsmv"} THEN 2 ELSE 1
 
-\* d_lock_frozen(): spin_lock(&new_dentry->d_lock)
+\* d_lock_users(): spin_lock(&new_dentry->d_lock)
 Amv1(t) ==
     /\ pc[t] = "am1"
     /\ dlock = NoTask
@@ -1344,7 +1344,7 @@ Amv1(t) ==
     /\ UNCHANGED <<cnt, ilock, d, reg, own, hist>>
     /\ MemStep(t)
 
-\* d_lock_frozen(): d_count_freeze()
+\* d_lock_users(): d_set_need_lock()
 Amv2(t) ==
     /\ pc[t] = "am2"
     /\ cnt' = IF FIX_AFSMV_FREEZE THEN Or(cnt) ELSE cnt
@@ -1367,7 +1367,7 @@ Amv3(t) ==
     /\ UNCHANGED <<cnt, dlock, ilock, reg, own>>
     /\ MemStep(t)
 
-\* d_unlock_frozen()
+\* d_unlock_users()
 Amv4(t) ==
     /\ pc[t] = "am4"
     /\ cnt' = IF FIX_AFSMV_FREEZE THEN UnlockFrozen("afsmv", t) ELSE cnt
@@ -1380,7 +1380,7 @@ Amv4(t) ==
 
 \* ---- nfs_unlink(), and nfs_rename() for its target ----
 
-\* d_lock_frozen(): spin_lock(&dentry->d_lock)
+\* d_lock_users(): spin_lock(&dentry->d_lock)
 Nfs1(t) ==
     /\ pc[t] = "nf1"
     /\ dlock = NoTask
@@ -1390,7 +1390,7 @@ Nfs1(t) ==
     /\ UNCHANGED <<cnt, ilock, d, reg, own, hist>>
     /\ MemStep(t)
 
-\* d_lock_frozen(): d_count_freeze()
+\* d_lock_users(): d_set_need_lock()
 Nfs2(t) ==
     /\ pc[t] = "nf2"
     /\ cnt' = IF FIX_NFS_FREEZE THEN Or(cnt) ELSE cnt
@@ -1413,7 +1413,7 @@ Nfs3(t) ==
     /\ UNCHANGED <<cnt, dlock, ilock, reg, own>>
     /\ MemStep(t)
 
-\* d_unlock_frozen(), one call for a busy dentry and one behind the block
+\* d_unlock_users(), one call for a busy dentry and one behind the block
 Nfs4(t) ==
     LET sole == reg[t].x <= Mine(t)
         place == IF sole THEN "nfs" ELSE "nfs_busy"
@@ -1450,7 +1450,7 @@ Ovl1(t) ==
     /\ UNCHANGED <<cnt, dlock, ilock, d, reg, own, hist>>
     /\ MemStep(t)
 
-\* d_lock_frozen(): spin_lock(&ret->d_lock)
+\* d_lock_users(): spin_lock(&ret->d_lock)
 Ovl2(t) ==
     /\ pc[t] = "ov2"
     /\ dlock = NoTask
@@ -1460,7 +1460,7 @@ Ovl2(t) ==
     /\ UNCHANGED <<cnt, ilock, d, reg, own, hist>>
     /\ MemStep(t)
 
-\* d_lock_frozen(): d_count_freeze()
+\* d_lock_users(): d_set_need_lock()
 Ovl3(t) ==
     /\ pc[t] = "ov3"
     /\ cnt' = IF FIX_OVL_FREEZE THEN Or(cnt) ELSE cnt
@@ -1483,7 +1483,7 @@ Ovl4(t) ==
     /\ UNCHANGED <<cnt, dlock, ilock, reg, own>>
     /\ MemStep(t)
 
-\* d_unlock_frozen(); the dput() comes next
+\* d_unlock_users(); the dput() comes next
 Ovl5(t) ==
     /\ pc[t] = "ov5"
     /\ cnt' = IF FIX_OVL_FREEZE THEN UnlockFrozen("ovl", t) ELSE cnt
@@ -1507,7 +1507,7 @@ Cifs1(t) ==
     /\ UNCHANGED <<cnt, dlock, ilock, reg, own, hist>>
     /\ MemStep(t)
 
-\* d_lock_frozen(): spin_lock(&dentry->d_lock)
+\* d_lock_users(): spin_lock(&dentry->d_lock)
 Cifs2(t) ==
     /\ pc[t] = "cf2"
     /\ dlock = NoTask
@@ -1517,7 +1517,7 @@ Cifs2(t) ==
     /\ UNCHANGED <<cnt, ilock, d, reg, own, hist>>
     /\ MemStep(t)
 
-\* d_lock_frozen(): d_count_freeze().  More than one reference: the silly
+\* d_lock_users(): d_set_need_lock().  More than one reference: the silly
 \* rename; else the unlink goes to the server as the only user
 Cifs3(t) ==
     LET sole == cnt <= 1 IN
@@ -1531,7 +1531,7 @@ Cifs3(t) ==
     /\ UNCHANGED <<dlock, ilock, own>>
     /\ MemStep(t)
 
-\* d_unlock_frozen()
+\* d_unlock_users()
 Cifs4(t) ==
     /\ pc[t] = "cf4"
     /\ cnt' = IF FIX_CIFS_FREEZE THEN UnlockFrozen("cifs", t) ELSE cnt
@@ -1584,7 +1584,7 @@ Fuse2(t) ==
     /\ UNCHANGED <<cnt, dlock, ilock, reg, bad, hist>>
     /\ MemStep(t)
 
-\* d_lock_frozen(fd->dentry): spin_lock()
+\* d_lock_users(fd->dentry): spin_lock()
 Fuse3(t) ==
     /\ pc[t] = "f3"
     /\ dlock = NoTask
@@ -1594,7 +1594,7 @@ Fuse3(t) ==
     /\ UNCHANGED <<cnt, ilock, d, reg, own, hist>>
     /\ MemStep(t)
 
-\* d_lock_frozen(): d_count_freeze(), which changes nothing if the dentry is
+\* d_lock_users(): d_set_need_lock(), which changes nothing if the dentry is
 \* dead
 Fuse4(t) ==
     /\ pc[t] = "f4"
@@ -1638,7 +1638,7 @@ Fuse6(t) ==
     /\ UNCHANGED <<cnt, dlock, ilock, own>>
     /\ MemStep(t)
 
-\* d_unlock_frozen()
+\* d_unlock_users()
 Fuse7(t) ==
     /\ pc[t] = "f7"
     /\ cnt' = IF FIX_FUSE_FREEZE THEN UnlockFrozen("fuse", t) ELSE cnt
@@ -1706,7 +1706,7 @@ Lru2(t) ==
     /\ UNCHANGED <<cnt, dlock, ilock, d, own, hist>>
     /\ MemStep(t)
 
-\* if (d_count_freeze(dentry))
+\* if (d_set_need_lock(dentry))
 Lru3(t) ==
     /\ pc[t] = "s3"
     /\ cnt' = Or(cnt)
@@ -1726,7 +1726,7 @@ Lru4(t) ==
     /\ UNCHANGED <<cnt, dlock, ilock, reg, own>>
     /\ MemStep(t)
 
-\* d_count_unfreeze(); for a count that isn't zero spin_unlock(), LRU_REMOVED
+\* d_clear_need_lock(); for a count that isn't zero spin_unlock(), LRU_REMOVED
 Lru5(t) ==
     LET busy == reg[t].x # 0 IN
     /\ pc[t] = "s5"
@@ -2261,7 +2261,7 @@ FreedDead == mem.st # "live" => IsDead(cnt) /\ d.lru = "none" /\ d.killed /\ ~d.
 \* none of the warnings fires: the one of the locked part of fast_dput(), the
 \* one for a frozen count seen with ->d_lock held, D_FLAG_VERIFY() in
 \* d_shrink_del(), the three of dentry_free() and the one of
-\* d_count_unfreeze() for a count that isn't frozen
+\* d_clear_need_lock() for a count that isn't frozen
 NoWarn == bad \cap {"warn_put", "warn_frozen", "warn_flags", "warn_free_alive",
                     "warn_free_positive", "warn_free_listed", "warn_unfreeze"} = {}
 

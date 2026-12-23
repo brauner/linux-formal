@@ -13,7 +13,7 @@ C DREF-F1-freeze-handover
  * nothing to do and P0 never takes ->d_lock.
  *
  * P1 is a shrinker: ->d_lock, lock_for_kill() with
- * d_count_freeze_if_zero(), which finds the count at zero (1:r0=0),
+ * d_set_need_lock_if_idle(), which finds the count at zero (1:r0=0),
  * d_mark_dead(), and then it reads what P0 changed, in ->d_prune() or
  * ->d_release() for example.
  *
@@ -33,12 +33,12 @@ C DREF-F1-freeze-handover
  * looks at when the dentry dies.  d_delete() is the same with a count
  * of one.
  *
- * Code (fs/dcache.c at 92389007fe2d):
- *    1201   count = atomic_long_dec_return_release(&dentry->__d_count);
- *     475   count = atomic_long_fetch_or(D_COUNT_FROZEN, &dentry->__d_count);
- *    1002   d_mark_dead(dentry);
- *    1009   dentry->d_op->d_prune(dentry);
- *    1023   dentry->d_op->d_release(dentry);
+ * Code (fs/dcache.c at 8892f3dccc93):
+ *    1188   count = atomic_long_dec_return_release(&dentry->__d_count);
+ *     474   count = atomic_long_fetch_or(D_COUNT_NEED_LOCK, &dentry->__d_count);
+ *     993   d_mark_dead(dentry);
+ *    1000   dentry->d_op->d_prune(dentry);
+ *    1014   dentry->d_op->d_release(dentry);
  *)
 
 {

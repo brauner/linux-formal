@@ -4,7 +4,7 @@ C DREF-A3r-lru-isolate-unfreeze-release
  * Expected: Never
  *
  * DREF-A3 with atomic_long_fetch_andnot_release() for the unfreeze:
- * release ordering is all that d_count_unfreeze() needs.  Whoever reads
+ * release ordering is all that d_clear_need_lock() needs.  Whoever reads
  * the unfrozen count in front of an smp_rmb() sees what was stored while
  * it was frozen.
  *)

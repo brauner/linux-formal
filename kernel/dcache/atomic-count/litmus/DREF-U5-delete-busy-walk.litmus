@@ -6,10 +6,10 @@ C DREF-U5-delete-busy-walk
  * A get against d_delete() of a dentry that somebody else holds, as
  * the series has it.
  *
- * P1 is d_delete() by a holder: d_lock_frozen() takes ->d_lock,
+ * P1 is d_delete() by a holder: d_lock_users() takes ->d_lock,
  * freezes the count and returns two (1:r0=2), so the dentry is only
  * taken off the hash: __d_drop() under the frozen count (the write to
- * ->d_seq stands for all of it), and d_unlock_frozen() unfreezes and
+ * ->d_seq stands for all of it), and d_unlock_users() unfreezes and
  * unlocks.
  *
  * P0 is the walk of DREF-U1 for a count of two.
@@ -25,11 +25,11 @@ C DREF-U5-delete-busy-walk
  * the unfreeze in front of __d_drop() the walk gets through
  * (DREF-U5o).
  *
- * Code (fs/dcache.c at 92389007fe2d):
- *    3114   if (d_lock_frozen(dentry) == 1) {
- *    3123   __d_drop(dentry);
- *    3124   d_unlock_frozen(dentry);
- *     515   if (atomic_long_read(&dentry->__d_count) >= 0)
+ * Code (fs/dcache.c at 8892f3dccc93):
+ *    3103   if (d_lock_users(dentry) == 1) {
+ *    3112   __d_drop(dentry);
+ *    3113   d_unlock_users(dentry);
+ *     510   if (atomic_long_read(&dentry->__d_count) >= 0)
  * fs/namei.c:
  *     886   if (unlikely(!dget_not_dead(path->dentry))) {
  *     890   return !read_seqcount_retry(&path->dentry->d_seq, seq);

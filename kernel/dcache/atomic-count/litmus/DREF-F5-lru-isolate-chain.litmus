@@ -17,10 +17,10 @@ C DREF-F5-lru-isolate-chain
  * unfreeze orders is inherited by every read-modify-write of the count
  * that follows, as in DREF-R5.
  *
- * Code (fs/dcache.c at 92389007fe2d):
- *    1582   if (d_count_freeze(dentry)) {
- *    1583   d_lru_isolate(lru, dentry);
- *    1584   d_count_unfreeze(dentry);
+ * Code (fs/dcache.c at 8892f3dccc93):
+ *    1571   if (d_set_need_lock(dentry)) {
+ *    1572   d_lru_isolate(lru, dentry);
+ *    1577   d_clear_need_lock(dentry);
  *)
 
 {

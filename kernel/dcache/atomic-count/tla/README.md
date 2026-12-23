@@ -4,17 +4,14 @@
 code of fs/dcache.c, include/linux/dcache.h, fs/namei.c, fs/libfs.c,
 fs/afs/dir.c, fs/ceph/mds_client.c, fs/nfs/dir.c, fs/overlayfs/namei.c,
 fs/smb/client/inode.c, fs/smb/client/dir.c and fs/fuse/dir.c at
-92389007fe2d that takes and drops references to it or freezes its
+8892f3dccc93 that takes and drops references to it or freezes its
 count, and up to six tasks that run it. `GET` picks
 the shape of dget_not_dead(): `"xadd"` is the unconditional increment
-that the series has (f8d7e3c77121) and the default, `"cas"` the cmpxchg
+that the series has (c91f0b5b7b9f) and the default, `"cas"` the cmpxchg
 loop that an earlier version of that patch had. The series doesn't have
 the loop anymore, and it is kept as a variant. Both are relaxed atomics.
 The decrements of fast_dput() and d_make_discardable() are release
 ones.
-
-Note that 9939985545d4 and 92389007fe2d aren't part of the series as it
-was sent and will be folded into it so their ids will change.
 
 A step is one access to something that another task can see, or a
 stretch under d_lock that nobody can look into. Every atomic operation
@@ -27,7 +24,7 @@ relaxed and a release decrement.
 
 The count is scaled from 64 bits to `BITS` bits with the layout of
 include/linux/dcache.h. With `BITS = 6`, the default: `FROZEN`
-(`D_COUNT_FROZEN`, the sign bit) is -32, the frozen counts are -32 to
+(`D_COUNT_NEED_LOCK`, the sign bit) is -32, the frozen counts are -32 to
 -17, the dead ones -16 to -9 with `DEAD` (`D_COUNT_DEAD`) at -12, and -8
 to -1 is what a count shows after a reference was dropped that nobody
 held. That is room for 15 references and for three gets at once that
@@ -46,7 +43,7 @@ states and the steps that aren't on the count are described in
 [`../../lockref-count/tla/README.md`](../../lockref-count/tla/README.md).
 
 Eight kinds of tasks are in this model only. `afsmv`, `nfsul`, `nfsmv`,
-`ovl`, `cifs` and `fuse` are the six other callers of d_lock_frozen():
+`ovl`, `cifs` and `fuse` are the six other callers of d_lock_users():
 afs_rename(), nfs_unlink(), nfs_rename(),
 ovl_lookup_positive_unlocked(), `__cifs_unlink()` and
 fuse_dentry_tree_work(). `reval` and `lreval` are a walk and a
@@ -75,19 +72,19 @@ holder that calls dput() twice, are in both models.
 | `PutCondLock`, `PutCondLocked` | no code of the series: what follows a decrement that was refused, see `PUT_COND` |
 | `PutFlags`, `PutHashed` | retain_dentry(dentry, false): READ_ONCE() of d_flags, then d_unhashed() and what the flags said |
 | `PutLocked`, `PutIdle`, `Retain` | fast_dput_slowpath(): rcu_read_lock(), preempt_enable(), spin_lock(), rcu_read_unlock(); `!d_idle()`; retain_dentry(dentry, true), or on to the kill. d_idle() is `Idle`: no references and not dead, with the frozen bit left out |
-| `Kill1`, `KillBusy` | lock_for_kill(): d_count_freeze_if_zero() is atomic_long_fetch_or() of `D_COUNT_FROZEN`; zero: spin_trylock() of i_lock; above zero: d_count_unfreeze() and the unlock; negative: dead already, nothing to unfreeze |
-| `Kill3` to `Kill6` | the trylock failed: d_count_unfreeze(), rcu_read_lock(), d_lock dropped, both locks in order, the inode again, and d_count_freeze_if_zero() again |
+| `Kill1`, `KillBusy` | lock_for_kill(): d_set_need_lock_if_idle() is atomic_long_fetch_or() of `D_COUNT_NEED_LOCK`; zero: spin_trylock() of i_lock; above zero: d_clear_need_lock() and the unlock; negative: dead already, nothing to unfreeze |
+| `Kill3` to `Kill6` | the trylock failed: d_clear_need_lock(), rcu_read_lock(), d_lock dropped, both locks in order, the inode again, and d_set_need_lock_if_idle() again |
 | `KillDead`, `KillDetach` | dentry_kill(): d_mark_dead() stores `D_COUNT_DEAD`; then `->d_prune()`, d_lru_del(), `__d_drop()` and dentry_unlink_inode(), which turns the dentry negative with `__dentry_unlink_inode()`, drops the locks and has no unfreeze, all in the d_lock hold of `KillDead` |
-| `Del2` to `Del5` | d_delete(): d_lock_frozen() is spin_lock() and d_count_freeze(); the only user: `__dentry_unlink_inode()` turns the dentry negative, else `__d_drop()`, both under the frozen count; then d_unlock_frozen(), which is d_count_unfreeze() and the unlock, in d_delete() itself for both, and the unlock of i_lock |
-| `Afs1` to `Afs4` | afs_unlink(): d_lock_frozen(); more than one reference: d_unlock_frozen() and the silly rename; else `__d_drop()` and d_unlock_frozen() |
-| `Amv1` to `Amv4` | afs_rename(): d_lock_frozen(); `__d_drop()` of the target whatever the count is; d_unlock_frozen(); more than the two references of the rename: the silly rename, later |
-| `Nfs1` to `Nfs5` | nfs_unlink() and nfs_rename(): d_lock_frozen(); more references than the caller's own: d_unlock_frozen() and the silly rename; else block_revalidate() sets DCACHE_NFSFS_BLOCKED under the frozen count, d_unlock_frozen(), and unblock_revalidate() when the server is done |
-| `Ovl1` to `Ovl5` | ovl_lookup_positive_unlocked(): d_flags_negative() and `d_count()` without the lock; d_lock_frozen(); the only user of a dentry that is still negative: `__d_drop()`; d_unlock_frozen() |
-| `Cifs1` to `Cifs6` | `__cifs_unlink()`: DCACHE_PRIVATE under d_lock; d_lock_frozen() for the look at the count, more than one reference: the silly rename; d_unlock_frozen(); store_release_wake_up() when the server is done. `Cifs5` is the flag set behind the look (`CIFS_ORDER`) |
-| `Fuse1` to `Fuse8` | fuse_dentry_tree_work(): the lock of the tree, the node out of it, d_lock_frozen(), DCACHE_OP_DELETE, `__move_to_shrink_list()` with its d_idle(), d_unlock_frozen(), the lock of the tree dropped, and shrink_dentry_list() for what was moved |
+| `Del2` to `Del5` | d_delete(): d_lock_users() is spin_lock() and d_set_need_lock(); the only user: `__dentry_unlink_inode()` turns the dentry negative, else `__d_drop()`, both under the frozen count; then d_unlock_users(), which is d_clear_need_lock() and the unlock, in d_delete() itself for both, and the unlock of i_lock |
+| `Afs1` to `Afs4` | afs_unlink(): d_lock_users(); more than one reference: d_unlock_users() and the silly rename; else `__d_drop()` and d_unlock_users() |
+| `Amv1` to `Amv4` | afs_rename(): d_lock_users(); `__d_drop()` of the target whatever the count is; d_unlock_users(); more than the two references of the rename: the silly rename, later |
+| `Nfs1` to `Nfs5` | nfs_unlink() and nfs_rename(): d_lock_users(); more references than the caller's own: d_unlock_users() and the silly rename; else block_revalidate() sets DCACHE_NFSFS_BLOCKED under the frozen count, d_unlock_users(), and unblock_revalidate() when the server is done |
+| `Ovl1` to `Ovl5` | ovl_lookup_positive_unlocked(): d_flags_negative() and `d_count()` without the lock; d_lock_users(); the only user of a dentry that is still negative: `__d_drop()`; d_unlock_users() |
+| `Cifs1` to `Cifs6` | `__cifs_unlink()`: DCACHE_PRIVATE under d_lock; d_lock_users() for the look at the count, more than one reference: the silly rename; d_unlock_users(); store_release_wake_up() when the server is done. `Cifs5` is the flag set behind the look (`CIFS_ORDER`) |
+| `Fuse1` to `Fuse8` | fuse_dentry_tree_work(): the lock of the tree, the node out of it, d_lock_users(), DCACHE_OP_DELETE, `__move_to_shrink_list()` with its d_idle(), d_unlock_users(), the lock of the tree dropped, and shrink_dentry_list() for what was moved |
 | `KillRelease`, `KillBucket` | `->d_release()` of a fuse dentry between the two d_lock holds of dentry_kill(): fuse_dentry_release() looks at the node without the lock of the tree, and fuse_dentry_tree_del_node() takes it |
 | `RevalWait`, `RevalUse` | `__nfs_lookup_revalidate()` and cifs_d_revalidate() behind the get of `reval` and `lreval`: wait_var_event() until the flag is clear, and the dentry is used until the dput() |
-| `Lru2` to `Lru5` | dentry_lru_isolate(): `d_count()`, d_count_freeze(), d_lru_isolate() if the frozen count isn't zero, d_count_unfreeze() |
+| `Lru2` to `Lru5` | dentry_lru_isolate(): `d_count()`, d_set_need_lock(), d_lru_isolate() if the frozen count isn't zero, d_clear_need_lock() |
 | `Col2`, `ColMove`, `Col4`, `ColVictim` | select_collect() and select_collect2(): `!d_count()`, and then d_idle() in `__move_to_shrink_list()`, a second look at a count that d_lock doesn't keep still |
 | `Col6`, `Prune3` | d_dead() of the victim in shrink_dcache_tree(); d_idle() in the `__move_to_shrink_list()` of d_prune_aliases() |
 | `Lput1`, `Lput3` | atomic_long_dec() under d_lock in d_del_child(); `!d_idle(parent)` |
@@ -112,7 +109,7 @@ isn't a reference yet. `Ledger` counts it.
 | `PUT_WAIT` | `"last"`: fast_dput_slowpath() takes d_lock for a frozen count only if no reference is left in it. With one left it is done | `"always"`: it takes d_lock for every frozen count, as the first version of the series had it: passes as well, but then d_delete() of a DCACHE_NORCU dentry that others hold is a use-after-free (`NoUAF`). `"never"`: it is done for every frozen count: `NotLost` |
 | `GET_ORDER` | `"rmb"`: the relaxed get and the smp_rmb() of read_seqcount_retry(): the second read of d_seq may come before the get while nothing writes the count in between | `"full"`: a fully ordered get, the read comes after it: passes as well. `"none"`: relaxed and no smp_rmb(), the read may come first whatever happens in between: `PositiveStays`, `WalkSees`. `"acquire"`: no smp_rmb() and an `_acquire` get, which is `"rmb"` for a get that needs no slowpath; the second look of the slowpath is a plain read and the read of d_seq may come before it: `PositiveStays` |
 | `PUT_ORDER` | `"rmb"`: atomic_long_dec_return_release() and the smp_rmb() of retain_dentry(): the look at d_flags may come before the decrement while nothing writes the count in between | `"full"`: atomic_long_dec_return(), the look comes after it, as the series had it at first: passes as well. `"none"`: no smp_rmb(), the look may come before the decrement whatever happens in between: `NotLost` |
-| `NO_UNFREEZE` | `"none"` | the d_count_unfreeze() that is missing: `"kill_busy"`, `"kill_dance"`, `"lru"`, `"delete"`, `"delete_busy"`, `"afs"`, `"afs_busy"`, `"afsmv"`, `"nfs"`, `"nfs_busy"`, `"ovl"`, `"cifs"`, `"fuse"`: `FreezeHeld` |
+| `NO_UNFREEZE` | `"none"` | the d_clear_need_lock() that is missing: `"kill_busy"`, `"kill_dance"`, `"lru"`, `"delete"`, `"delete_busy"`, `"afs"`, `"afs_busy"`, `"afsmv"`, `"nfs"`, `"nfs_busy"`, `"ovl"`, `"cifs"`, `"fuse"`: `FreezeHeld` |
 | `FIX_AFSMV_FREEZE` | afs_rename() freezes | spin_lock(): `SoleUser` |
 | `FIX_NFS_FREEZE` | nfs_unlink() and nfs_rename() freeze | `BlockHolds` against a walk, nothing against `__d_lookup()` alone |
 | `FIX_OVL_FREEZE` | ovl_lookup_positive_unlocked() freezes | `SoleUser` |
@@ -120,8 +117,8 @@ isn't a reference yet. `Ledger` counts it.
 | `CIFS_ORDER` | `"store"`: DCACHE_PRIVATE is set before the count is looked at | `"look"`: after it: `BlockHolds` |
 | `FIX_FUSE_FREEZE` | fuse_dentry_tree_work() freezes | `Reaped`: the last dput() looks at d_flags ahead of its decrement, see `PUT_ORDER`. With `"full"` it passes |
 | `FUSE_ORDER` | `"store"`: DCACHE_OP_DELETE before `__move_to_shrink_list()` | `"look"`: the other way around: passes with the freeze |
-| `FIX_UNFREEZE_ATOMIC` | d_count_unfreeze() clears the bit | it stores the count that the freeze returned: `Ledger` |
-| `FIX_FREEZE_DEAD` | d_count_freeze_if_zero() leaves a count alone that was negative already | it unfreezes a dead count: `Ledger` |
+| `FIX_UNFREEZE_ATOMIC` | d_clear_need_lock() clears the bit | it stores the count that the freeze returned: `Ledger` |
+| `FIX_FREEZE_DEAD` | d_set_need_lock_if_idle() leaves a count alone that was negative already | it unfreezes a dead count: `Ledger` |
 | `FIX_UNLINK_DEAD` | the kill has no unfreeze: dentry_unlink_inode() is the kill's alone, and d_delete() unfreezes by itself | the kill unfreezes, which is what the series would have if d_delete()'s unfreeze was in `__dentry_unlink_inode()`, the half that the two share: an unfreeze of a dead count, `Ledger`. The switch has its name from an earlier form of the series, where that unfreeze was in dentry_unlink_inode() behind a test for a dead count |
 | `FIX_SLOW_LOCK` | dget_not_dead_slowpath() takes d_lock before it says that a count is dead | it says so from a read without the lock, as the series had it at first: `FailUnhashed`, and `Terminates` with `PRIO` |
 | `FIX_SLOW_DEAD` | dget_not_dead_slowpath() fails for a dead count | `NoRefOnDead` |
@@ -210,8 +207,8 @@ dead (`NoFuseMove`, `NoFuseBusy`, `NoFuseDead`), and a task waits in
 `codemap.tsv` names the C code behind every step of `DentryAtomic.tla`
 and behind the operators the steps share: the file, the function, the
 part of it that the step does and its lines. The rows of model `atomic`
-are the series at 92389007fe2d. The rows of model `switch` are what
-differs at f8d7e3c77121, the patch that switches to the atomic count:
+are the series at 8892f3dccc93. The rows of model `switch` are what
+differs at c91f0b5b7b9f, the patch that switches to the atomic count:
 fast_dput() under rcu_read_lock(), which the last patch replaces. The
 rows of model `cas` are no code of the series: dget_not_dead() as a
 cmpxchg loop with its slowpath, as an earlier version of that patch had
@@ -262,7 +259,7 @@ the table with `RESULTS.txt`.
 |---|---|---|---|
 | `fixed_*` (56), `cas_*` (54) | pass | 40 to 103k | all properties hold in every layout with both shapes of the get |
 | `mix2`, `mix3`, `mix4`, `mix3_norcu`, `cas_mix2`, `cas_mix3`, `cas_mix3_norcu` | pass | 130k, 11.8M, 14.4M, 14k, 126k, 10.9M, 14k | and in every mix of two and three of the eighteen kinds from six initial states, of four of six kinds, and of three of the kinds that may touch a DCACHE_NORCU dentry |
-| `mixc2`, `mixc3_*` (8) | pass | 422k to 8.4M | with the six other callers of d_lock_frozen() and the two lookups that revalidate as well: in every mix of two of all twenty-six kinds from eight initial states, and of three with one of the eight |
+| `mixc2`, `mixc3_*` (8) | pass | 422k to 8.4M | with the six other callers of d_lock_users() and the two lookups that revalidate as well: in every mix of two of all twenty-six kinds from eight initial states, and of three with one of the eight |
 | `mix5` | pass | 51.4M | in every mix of five of walk, put, shrink and collect, with a count of seven bits |
 | `fixed_five_freezers`, `fixed_five_fuse`, `fixed_five_delete`, `fixed_six_freezers` | pass | 253k, 517k, 172k, 3.4M | and in scenes of five and six tasks: the LRU walk next to a d_walk() that kills, to fuse's work or to d_delete(), with one or two walks and two holders |
 | `live_*` (26) | pass | 97 to 12k | every task gets through |
@@ -294,7 +291,7 @@ the table with `RESULTS.txt`.
 | `no_put_shortcut`, `_mix3` | pass | 1098, 12.5M | fast_dput_slowpath() as the first version of the series had it, with d_lock for every frozen count: all properties hold, in a layout with two holders and the LRU walk and in every mix of three |
 | `no_unfreeze_*` (13) | `FreezeHeld` | | a count left frozen when d_lock is dropped |
 | `no_unfreeze_atomic*` (3) | `Ledger` | | a get or a put while the count is frozen is lost when the unfreeze stores the old count |
-| `no_freeze_dead`, `no_unlink_dead` | `Ledger` | | an unfreeze of a dead count clears its sign bit: a dead dentry with a count of references. The second is a kill that unfreezes, which the series doesn't have. d_unlock_frozen() leaves a dead count alone for the same reason, and no task of the model gets there |
+| `no_freeze_dead`, `no_unlink_dead` | `Ledger` | | an unfreeze of a dead count clears its sign bit: a dead dentry with a count of references. The second is a kill that unfreezes, which the series doesn't have. d_unlock_users() leaves a dead count alone for the same reason, and no task of the model gets there |
 | `no_slow_lock`, `_cas`, `_walk` | `FailUnhashed` | | the get reads a dead count while the killer still holds d_lock and the dentry is in the hash |
 | `no_slow_lock_prio`, `_cas` | `Terminates` | | and a lookup with priority over the killer finds the dentry again forever |
 | `no_slow_lock_mix3` | pass | 11.7M | nothing else breaks without the lock for a dead count |

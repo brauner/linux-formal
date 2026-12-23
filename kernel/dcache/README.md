@@ -54,7 +54,7 @@ What each protection is in the two models, and what TLC finds without it
 | Protection | lockref-count | atomic-count |
 |---|---|---|
 | the count holds still under d_lock | `FIX_LOCKREF`: the cmpxchg of lib/lockref.c only goes through while d_lock is free. Off: `NoRefOnDead` (the kill), `SoleUser` and `PositiveStays` (d_delete(), afs_unlink()), `NotLost` (the LRU walk) | (it doesn't; the four places below freeze) |
-| lock_for_kill() | (by d_lock) | `KILL`: d_count_freeze_if_zero(). A look at the count and a store: `NoRefOnDead`. A cmpxchg from zero to dead after a look: `NotLost` against the release decrement of dput() and its smp_rmb() (`no_kill_freeze_cas_release`), and against a fully ordered one once the stores to d_flags go through a store buffer (`sb_no_kill_freeze_cas`) |
+| lock_for_kill() | (by d_lock) | `KILL`: d_set_need_lock_if_idle(). A look at the count and a store: `NoRefOnDead`. A cmpxchg from zero to dead after a look: `NotLost` against the release decrement of dput() and its smp_rmb() (`no_kill_freeze_cas_release`), and against a fully ordered one once the stores to d_flags go through a store buffer (`sb_no_kill_freeze_cas`) |
 | dentry_lru_isolate() | (by d_lock) | `FIX_LRU_FREEZE`: `NotLost` |
 | d_delete() | (by d_lock) | `FIX_DELETE_FREEZE`: `SoleUser`, `PositiveStays` |
 | afs_unlink() | (by d_lock) | `FIX_AFS_FREEZE`: `SoleUser` |
@@ -119,7 +119,7 @@ The layouts (in both specifications; a task is one of the kinds of
 | `mix3_norcu` | every mix of three of the kinds that may touch a DCACHE_NORCU dentry |
 
 `atomic-count/` has eight kinds of tasks that the base doesn't have, the
-six other callers of d_lock_frozen() and two lookups that revalidate,
+six other callers of d_lock_users() and two lookups that revalidate,
 and these layouts for them:
 
 | Layout | Tasks |
@@ -185,35 +185,33 @@ of the base under d_lock its window is back (`imb_lock_*`).
 
 ## What the models cover
 
-Every function of fs/dcache.c and include/linux/dcache.h at 92389007fe2d
+Every function of fs/dcache.c and include/linux/dcache.h at 8892f3dccc93
 that reads or changes the count of a dentry, that calls one of the
 helpers of the count, or that the series changes, with the steps that
 stand for it in each model. The steps are from the three `codemap.tsv`,
 where each has its lines and a hash of its function. "new" and "changed"
-are against 998ad22a8d41, where the patches for the count start.
+are against 648cd7569a5f, where the patches for the count start.
 d_add_ci() and `__d_obtain_alias()` only take and drop references of
-their own with dget() and dput(). Note that 9939985545d4 and
-92389007fe2d aren't part of the series as it was sent and will be folded
-into it so their ids will change.
+their own with dget() and dput().
 
 **The count**
 
 | Function | Series | lockref-count | atomic-count | tree | Not modelled, because |
 |---|---|---|---|---|---|
-| `D_COUNT_FROZEN` | new |  | `FROZEN` |  |  |
+| `D_COUNT_NEED_LOCK` | new |  | `FROZEN` |  |  |
 | `D_COUNT_DEAD_MIN` | new |  | `DeadLo` |  |  |
 | `D_COUNT_DEAD` | new |  | `DEAD` |  |  |
 | `D_COUNT_DEAD_MAX` | new |  | `DeadHi` |  |  |
-| `__d_count_frozen()` | new |  | `IsFrozen` |  |  |
+| `__d_need_lock()` | new |  | `IsFrozen` |  |  |
 | `__d_count_dead()` | new |  | `IsDead` |  |  |
 | d_count() | changed | `Refs` | `Refs`, `Lru2`, `Col2` | `Cnt` |  |
 | d_dead() | new |  | `IsDead` |  |  |
 | d_idle() | new |  | `Idle` | `Idle` |  |
-| d_count_freeze() | new |  | `Or`, `Del3` |  |  |
-| d_count_unfreeze() | new |  | `AndNot`, `Unfreeze`, `Del5` |  |  |
-| d_lock_frozen() | new |  | `Del2`, `Del3`, `Afs1` +11 |  |  |
-| d_unlock_frozen() | new |  | `Del5`, `Afs4`, `Amv4` +4 |  |  |
-| d_count_freeze_if_zero() | new |  | `Kill1`, `KillBusy`, `Kill6` | `Kill1`, `Kill1u` |  |
+| d_set_need_lock() | new |  | `Or`, `Del3` |  |  |
+| d_clear_need_lock() | new |  | `AndNot`, `Unfreeze`, `Del5` |  |  |
+| d_lock_users() | new |  | `Del2`, `Del3`, `Afs1` +11 |  |  |
+| d_unlock_users() | new |  | `Del5`, `Afs4`, `Amv4` +4 |  |  |
+| d_set_need_lock_if_idle() | new |  | `Kill1`, `KillBusy`, `Kill6` | `Kill1`, `Kill1u` |  |
 | d_mark_dead() | new |  | `KillDead` | `Kill3` |  |
 | `__d_init()` | changed | `Init` | `Init` | `Init` |  |
 

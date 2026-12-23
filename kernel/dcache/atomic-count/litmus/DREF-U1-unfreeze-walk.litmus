@@ -5,10 +5,10 @@ C DREF-U1-unfreeze-walk
  *
  * A get against d_delete(), as the series has it.
  *
- * P1 is d_delete() by the only user: d_lock_frozen() takes ->d_lock,
+ * P1 is d_delete() by the only user: d_lock_users() takes ->d_lock,
  * freezes the count and returns one, __dentry_unlink_inode() turns the
  * dentry negative (the write to ->d_seq stands for all of it), and
- * d_unlock_frozen() unfreezes and unlocks.
+ * d_unlock_users() unfreezes and unlocks.
  *
  * P0 is a walk in RCU mode that found the dentry positive: it sampled
  * ->d_seq, takes its reference with dget_not_dead() and checks ->d_seq
@@ -28,13 +28,13 @@ C DREF-U1-unfreeze-walk
  * smp_rmb() of read_seqcount_retry() is between that read and the read
  * of ->d_seq.  The waiter has the lock.
  *
- * Code (fs/dcache.c at 92389007fe2d):
- *    3114   if (d_lock_frozen(dentry) == 1) {
- *    3119   d_unlock_frozen(dentry);
- *     515   if (atomic_long_read(&dentry->__d_count) >= 0)
+ * Code (fs/dcache.c at 8892f3dccc93):
+ *    3103   if (d_lock_users(dentry) == 1) {
+ *    3113   d_unlock_users(dentry);
+ *     510   if (atomic_long_read(&dentry->__d_count) >= 0)
  * include/linux/dcache.h:
- *     527   count = d_count_freeze(dentry);
- *     543   d_count_unfreeze(dentry);
+ *     479   count = d_set_need_lock(dentry);
+ *     494   d_clear_need_lock(dentry);
  * fs/namei.c:
  *     886   if (unlikely(!dget_not_dead(path->dentry))) {
  *     890   return !read_seqcount_retry(&path->dentry->d_seq, seq);

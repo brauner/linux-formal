@@ -19,17 +19,17 @@ C DREF-A3-lru-isolate-unfreeze
  *
  * The store to ->d_flags is between the freeze and the unfreeze, so here
  * it is the unfreeze that has to order it: "ordered like an unlock", as
- * the comment in d_count_unfreeze() says.  atomic_long_fetch_andnot() is
+ * the comment in d_clear_need_lock() says.  atomic_long_fetch_andnot() is
  * fully ordered.  On P0's side the smp_rmb() of retain_dentry() orders
  * the read of the count, which saw it unfrozen, before the read of
  * ->d_flags.
  *
- * Code (fs/dcache.c at 92389007fe2d):
- *    1582   if (d_count_freeze(dentry)) {
- *    1583   d_lru_isolate(lru, dentry);
- *    1584   d_count_unfreeze(dentry);
+ * Code (fs/dcache.c at 8892f3dccc93):
+ *    1571   if (d_set_need_lock(dentry)) {
+ *    1572   d_lru_isolate(lru, dentry);
+ *    1577   d_clear_need_lock(dentry);
  * include/linux/dcache.h:
- *     492   count = atomic_long_fetch_andnot(D_COUNT_FROZEN, &dentry->__d_count);
+ *     453   count = atomic_long_fetch_andnot(D_COUNT_NEED_LOCK, &dentry->__d_count);
  *)
 
 {

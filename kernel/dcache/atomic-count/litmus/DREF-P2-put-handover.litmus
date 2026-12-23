@@ -3,18 +3,18 @@ C DREF-P2-put-handover
 (*
  * Expected: Never
  *
- * DREF-P1 for the dput() that goes for ->d_lock, as 92389007fe2d has it
+ * DREF-P1 for the dput() that goes for ->d_lock, as 8892f3dccc93 has it
  * in fast_dput_slowpath(): rcu_read_lock() comes before preempt_enable(),
  * so the two read-side sections overlap, and spin_lock() touches the
  * dentry inside the second.  Overlapping sections are one section for
  * the memory model, written as a nested pair.  The read of ->d_flags
  * stands for spin_lock(&dentry->d_lock).
  *
- * Code (fs/dcache.c at 92389007fe2d):
- *    1159   rcu_read_lock();
- *    1150   preempt_enable();
- *    1161   spin_lock(&dentry->d_lock);
- *    1162   rcu_read_unlock();
+ * Code (fs/dcache.c at 8892f3dccc93):
+ *    1146   rcu_read_lock();
+ *    1147   preempt_enable();
+ *    1148   spin_lock(&dentry->d_lock);
+ *    1149   rcu_read_unlock();
  *)
 
 {

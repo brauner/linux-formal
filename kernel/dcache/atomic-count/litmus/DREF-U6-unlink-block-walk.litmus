@@ -5,10 +5,10 @@ C DREF-U6-unlink-block-walk
  *
  * A get against nfs_unlink(), as the series has it.
  *
- * P1 is nfs_unlink() by the only user: d_lock_frozen() takes ->d_lock,
+ * P1 is nfs_unlink() by the only user: d_lock_users() takes ->d_lock,
  * freezes the count and returns one, so there is no silly rename:
  * block_revalidate() sets DCACHE_NFSFS_BLOCKED in ->d_flags,
- * d_unlock_frozen() unfreezes and unlocks, and then the file is
+ * d_unlock_users() unfreezes and unlocks, and then the file is
  * removed on the server.  nfs_rename() does the same for a target that
  * nobody else holds.
  *
@@ -34,13 +34,13 @@ C DREF-U6-unlink-block-walk
  * with a look in its place the increment lands between the look and
  * the block (DREF-U6m).
  *
- * Code (fs/nfs/dir.c at 92389007fe2d):
- *    2662   if (d_lock_frozen(dentry) > 1 &&
- *    2682   block_revalidate(dentry);
- *    2684   d_unlock_frozen(dentry);
- *    1920   dentry->d_flags |= DCACHE_NFSFS_BLOCKED;
- *    2876   if (d_lock_frozen(new_dentry) > 2) {
- *    1892   !(smp_load_acquire(&dentry->d_flags) &
+ * Code (fs/nfs/dir.c at 8892f3dccc93):
+ *    2665   if (d_lock_users(dentry) > 1 &&
+ *    2685   block_revalidate(dentry);
+ *    2682   d_unlock_users(dentry);
+ *    1921   dentry->d_flags |= DCACHE_NFSFS_BLOCKED;
+ *    2879   if (d_lock_users(new_dentry) > 2) {
+ *    1893   !(smp_load_acquire(&dentry->d_flags) &
  * fs/namei.c:
  *    1017   if (unlikely(!dget_not_dead(dentry)))
  *    1019   if (read_seqcount_retry(&dentry->d_seq, nd->next_seq))

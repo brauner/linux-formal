@@ -5,11 +5,11 @@ C DREF-D2o-discard-flags-freeze
  *
  * DREF-D2 with d_make_discardable() as it was before: atomic_long_dec(),
  * and then finish_dput() went to lock_for_kill(), whose
- * d_count_freeze_if_zero() froze the count, found a reference and unfroze.
+ * d_set_need_lock_if_idle() froze the count, found a reference and unfroze.
  * The two are fully ordered and the store to ->d_flags is in front of
  * them.
  *
- * Bad outcome: d_count_freeze_if_zero() found a reference (1:r0=1), P0
+ * Bad outcome: d_set_need_lock_if_idle() found a reference (1:r0=1), P0
  * dropped the last one (0:r0=0) and read the old ->d_flags (0:r1=7).  A
  * decrement that comes while the count is frozen returns the frozen bit
  * (0:r0=-128) and P0 goes for ->d_lock.
